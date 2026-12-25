@@ -15,7 +15,7 @@ await Promise.all(sources.map(async topic=>{
 const tags=new Map()
 for(const post of seen.values())for(const entry of post.tags){
  const tag=entry.name.toLowerCase()
- if(!/^[a-z0-9]{3,36}$/.test(tag)||sources.includes(tag)||!/(bread|cake|cookie|chocolate|ginger|cinnamon|cheese|dessert|pastry|pastries|dough|biscuit|sugar|apple|berry|pie$|pudding|brownie|muffin|tart$|croissant|vanilla|hazelnut|pistachio|caramel|almond|brioche|macaron|donut|rolls$|bagel|glutenfree|focaccia|veganbak|shortbread|buns$|truffle|fruitcake)/.test(tag))continue
+ if(/policy|refusal|posting|stodon|iverse|sky$|challenge|consent|browser|privacy|tracking/.test(tag)||!/^[a-z0-9]{3,36}$/.test(tag)||sources.includes(tag)||!/(bread|cake|cookie|chocolate|ginger|cinnamon|cheese|dessert|pastry|pastries|dough|biscuit|sugar|apple|berry|pie$|pudding|brownie|muffin|tart$|croissant|vanilla|hazelnut|pistachio|caramel|almond|brioche|macaron|donut|rolls$|bagel|glutenfree|focaccia|veganbak|shortbread|buns$|truffle|fruitcake)/.test(tag))continue
  tags.set(tag,(tags.get(tag)||0)+1)
 }
 return Response.json({loaded,total:seen.size,asOf:new Date().toISOString(),tags:[...tags].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0])).slice(0,24)},{headers:{'Cache-Control':loaded?'public, s-maxage=7200':'no-store'}})
