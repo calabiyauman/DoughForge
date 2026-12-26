@@ -1,3 +1,4 @@
+import { library } from '@/lib/trends/videoLibrary'
 import { AppChrome } from '@/components/brand/AppChrome'
 import { isWorkspaceConfigured } from '@/lib/workspace/config'
 import { getWorkspaceActor } from '@/lib/workspace/session'
@@ -16,10 +17,11 @@ export default async function Page({searchParams}:{searchParams:{topic?:string; 
   const bakery=snapshot && roleAllows(snapshot.membership.role,'write-inventory')?snapshot:null
   const topic=typeof searchParams.topic==='string'?searchParams.topic.slice(0,100):''
   const video=typeof searchParams.video==='string' && /^[a-zA-Z0-9_-]{11}$/.test(searchParams.video)?searchParams.video:''
+  const study=library.find(group=>group.ids.includes(video))
   const today=bakery?calendarDateInTimeZone(new Date(),bakery.bakery.timezone):''
   return <AppChrome><main id="main-content" className="recipe-lab">
     <a href="/studio.html#videos">← Bakery videos</a>
-    <Lab topic={topic} video={video} bakeryId={bakery?.bakery.id}
+    <Lab topic={study?study.idea+'. '+study.trial:topic} video={video} bakeryId={bakery?.bakery.id}
       ai={Boolean(bakery && process.env.OPENAI_API_KEY?.trim())}
       stock={bakery?.ingredients.map(item=>({id:item.id,name:item.name,unit:item.unit,onHand:item.onHandQuantity,
         price:latestPrice(item,bakery.inventoryEvents,today)}))??[]}

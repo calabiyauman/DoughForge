@@ -107,3 +107,16 @@ body #root .card img{object-fit:cover}
 .video-grid article button{font-size:13px;padding:8px 10px}
 .video-grid img{width:100%;display:block;aspect-ratio:16/9;object-fit:cover;border-radius:10px;margin-bottom:10px;background:var(--paper)}
 .video-grid small{color:var(--quiet);overflow-wrap:anywhere}
+
+.video-controls input{min-width:0;width:100%;min-height:44px;font-size:16px}
+.video-grid article p{font-size:14px;margin:0;color:var(--quiet)}
+.video-grid article strong{line-height:1.35;font-size:17px}
+.video-grid article>a:first-of-type{font-size:16px}
+.video-links button.active{background:var(--ink);color:white}
+.video-links strong{margin-right:auto}
+.study-videos{display:flex;gap:10px;margin:12px 0}
+.study-videos a{flex:1;min-width:0;font-size:14px;color:var(--accent)}
+.study-videos img{display:block;width:100%;aspect-ratio:16/9;border-radius:8px;margin-bottom:6px}
+.study-videos~fieldset{min-width:0;border:1px solid var(--rule);margin:16px 0;padding:12px;border-radius:12px}
+.study-videos~fieldset legend{font-weight:bold;padding-inline:6px}
+.study-videos~fieldset output{display:block;color:var(--accent);font-weight:600;font-size:14px;margin-top:8px}

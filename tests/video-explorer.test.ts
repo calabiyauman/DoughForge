@@ -1,3 +1,5 @@
+import { library } from '../lib/trends/videoLibrary'
+import { entries } from '../lib/trends/uploads'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { readFileSync } from 'node:fs'
@@ -74,7 +76,7 @@ test('studio filters examples, saves a single source and starts a draft',async()
     document:{addEventListener:(key:string,f:Function)=>{handlers[key]=f},querySelector:()=>null},
     state,save:()=>saved++,date:()=>'',beginPlan:(title:string)=>{plan=title},
     esc:String,paintRadar:()=>{},queueMicrotask,URLSearchParams,AbortSignal,
-    fetch:async()=>({ok:true,json:async()=>({options,status:'unconfigured',videos:[]})})
+    fetch:async()=>({ok:true,json:async()=>({options,library,status:'unconfigured',videos:[]})})
   })
   ui.html()
   await new Promise(resolve=>setImmediate(resolve))
@@ -88,5 +90,23 @@ test('studio filters examples, saves a single source and starts a draft',async()
   assert.equal(saved,1)
   assert.equal(state.ideas[0].url,'https://www.youtube.com/watch?v=VuIT0RJDdZ8')
   click({videoPlan:'0'})
-  assert.equal(plan,'Sourdough')
+  assert.equal(plan,'Small sourdough boules')
+})
+
+test('every topic offers distinct original sources and a specific kitchen test',()=>{
+  const ids=library.flatMap(g=>g.ids)
+  assert.equal(new Set(ids).size,ids.length)
+  assert.ok(ids.length>=85)
+  assert.ok(library.every(g=>g.ids.length>=2&&g.ids.every(id=>/^[\w-]{11}$/.test(id))))
+  assert.equal(new Set(library.map(g=>g.trial)).size,40)
+  for(const group of library)assert.ok(parse('topic='+encodeURIComponent(group.name)))
+})
+
+test('channel parsing drops malformed and future entries and never invents views',()=>{
+  const feed='<feed><entry><yt:videoId>abcdefghijk</yt:videoId><published>2026-12-25T00:00:00Z</published><title>Bread &amp; rolls</title></entry></feed>'
+  const videos=entries(feed,'Sample',now.getTime())
+  assert.deepEqual(videos,[{title:'Bread & rolls',channel:'Sample',published:'2026-12-25T00:00:00Z',id:'abcdefghijk'}])
+  assert.deepEqual(entries(feed.replace('2026','2099'),'Sample',now.getTime()),[])
+  assert.deepEqual(entries(feed.replace('abcdefghijk','bad'),'Sample'),[])
+  assert.deepEqual(entries('<html>Unavailable</html>','Sample'),[])
 })

@@ -1,15 +1,7 @@
-import { TREND_TOPICS } from './topics'
+import { library } from './videoLibrary'
 import { asArray, asRecord } from './http'
 
-const topics = [
-  ...TREND_TOPICS.map(({ category, name }) => ({ category, name })),
-  { category: 'Cakes', name: 'Cake decorating' },
-  { category: 'Cookies', name: 'Stuffed cookies' },
-  { category: 'Pastries', name: 'Donuts' },
-  { category: 'Desserts', name: 'Dubai chocolate' },
-  { category: 'Drinks', name: 'Iced latte' },
-  { category: 'Drinks', name: 'Matcha latte' },
-]
+const topics = library.map(({name,category})=>({name,category}))
 export const options = {
   topics,
   countries: { US: 'United States', CA: 'Canada', GB: 'United Kingdom', AU: 'Australia',
