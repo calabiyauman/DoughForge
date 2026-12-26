@@ -1,12 +1,24 @@
 import {
   BAKERY_TONES,
+  FULFILLMENT_TYPES,
+  ITEM_FULFILLMENT,
+  REQUEST_STATUSES,
   WEEKDAYS,
   type BakeryHours,
   type BakeryTone,
   type CampaignDraftInput,
+  type CatalogItemInput,
+  type CatalogPhotoUpload,
+  type FulfillmentType,
+  type ItemFulfillment,
   type OnboardingInput,
+  type RequestStatus,
+  type SalesRow,
+  type ShopRequestInput,
+  type StorefrontInput,
   type Weekday,
 } from '@/lib/workspace/types'
+import { completeCatalogInput, DEFAULT_BAKERY_GOALS } from '@/lib/workspace/profile'
 import { WorkspaceValidationError } from '@/lib/workspace/errors'
 
 const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/
@@ -37,6 +49,13 @@ function readString(record: Record<string, unknown>, key: string, issues: string
 
 function isWeekday(value: string): value is Weekday {
   return (WEEKDAYS as readonly string[]).includes(value)
+}
+
+export function isCalendarDate(value: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false
+  const [year, month, day] = value.split('-').map(Number)
+  const date = new Date(Date.UTC(year, month - 1, day))
+  return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day
 }
 
 function isTone(value: string): value is BakeryTone {
@@ -78,6 +97,12 @@ export function parseOnboardingInput(value: unknown): OnboardingInput {
 
   const hours = parseHours(record.hours, issues)
   const locations = parseLocations(record.locations, issues)
+  const goals = parseGoals(record.goals, issues)
+  const voiceSample = typeof record.voiceSample === 'string' ? record.voiceSample.trim() : ''
+  if (voiceSample.length > 500) {
+    issues.push('voiceSample must be 500 characters or fewer.')
+  }
+  const defaultLeadTimeHours = parseNonNegativeInt(record.defaultLeadTimeHours, 24, 168, 'defaultLeadTimeHours', issues)
 
   if (issues.length > 0) {
     throw new WorkspaceValidationError(issues)
@@ -90,7 +115,292 @@ export function parseOnboardingInput(value: unknown): OnboardingInput {
     branding: { primaryColor },
     hours,
     locations,
+    goals,
+    voiceSample,
+    defaultLeadTimeHours,
   }
+}
+
+function parseGoals(value: unknown, issues: string[]) {
+  if (value == null) return { ...DEFAULT_BAKERY_GOALS }
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    issues.push('goals must be an object.')
+    return { ...DEFAULT_BAKERY_GOALS }
+  }
+  const record = value as Record<string, unknown>
+  return {
+    weeklyOrders: parseNonNegativeInt(record.weeklyOrders, DEFAULT_BAKERY_GOALS.weeklyOrders, 10000, 'goals.weeklyOrders', issues),
+    weeklyRevenueCents: parseNonNegativeInt(record.weeklyRevenueCents, DEFAULT_BAKERY_GOALS.weeklyRevenueCents, 10_000_000, 'goals.weeklyRevenueCents', issues),
+  }
+}
+
+function parseNonNegativeInt(value: unknown, fallback: number, max: number, label: string, issues: string[]): number {
+  if (value == null || value === '') return fallback
+  const numeric = typeof value === 'number' ? value : Number(value)
+  if (!Number.isInteger(numeric) || numeric < 0 || numeric > max) {
+    issues.push(`${label} must be an integer between 0 and ${max}.`)
+    return fallback
+  }
+  return numeric
+}
+
+export function parseCatalogItemInput(value: unknown): CatalogItemInput {
+  const record = asRecord(value)
+  const issues: string[] = []
+  const name = readString(record, 'name', issues, 80)
+  const priceCents = parseNonNegativeInt(record.priceCents, -1, 1_000_000, 'priceCents', issues)
+  if (priceCents < 0) {
+    issues.push('priceCents is required.')
+  }
+  let costCents: number | null | undefined
+  if (record.costCents === undefined) {
+    costCents = undefined
+  } else if (record.costCents === null || record.costCents === '') {
+    costCents = null
+  } else {
+    costCents = parseNonNegativeInt(record.costCents, -1, 1_000_000, 'costCents', issues)
+    if (costCents < 0) {
+      issues.push('costCents must be an integer between 0 and 1000000.')
+      costCents = null
+    }
+  }
+  const photoUrl = typeof record.photoUrl === 'string' ? record.photoUrl.trim() : ''
+  if (photoUrl && !/^https:\/\/[^\s]+$/i.test(photoUrl)) {
+    issues.push('photoUrl must be an https URL.')
+  }
+  const photoId = typeof record.photoId === 'string' ? record.photoId.trim() : ''
+  if (photoId.length > 80) {
+    issues.push('photoId must be 80 characters or fewer.')
+  }
+  const dailyCapacity = parseNonNegativeInt(record.dailyCapacity, 0, 10000, 'dailyCapacity', issues)
+  const leadTimeHours = parseNonNegativeInt(record.leadTimeHours, 24, 168, 'leadTimeHours', issues)
+  const description = typeof record.description === 'string' ? record.description.trim() : ''
+  if (description.length > 500) issues.push('description must be 500 characters or fewer.')
+  const category = typeof record.category === 'string' ? record.category.trim() : ''
+  const occasion = typeof record.occasion === 'string' ? record.occasion.trim() : ''
+  const priceNote = typeof record.priceNote === 'string' ? record.priceNote.trim() : ''
+  const noticeLabel = typeof record.noticeLabel === 'string' ? record.noticeLabel.trim() : ''
+  const ctaLabel = typeof record.ctaLabel === 'string' ? record.ctaLabel.trim() : ''
+  const fulfillmentValue = typeof record.fulfillment === 'string' ? record.fulfillment : 'both'
+  if (!(ITEM_FULFILLMENT as readonly string[]).includes(fulfillmentValue)) {
+    issues.push('fulfillment must be pickup, local_delivery, or both.')
+  }
+  const listedOnShop = record.listedOnShop !== false
+  if (issues.length > 0) {
+    throw new WorkspaceValidationError(issues)
+  }
+  return {
+    ...completeCatalogInput({
+      name,
+      priceCents,
+      photoUrl,
+      photoId,
+      dailyCapacity,
+      leadTimeHours,
+      description,
+      category,
+      occasion,
+      priceNote,
+      noticeLabel,
+      fulfillment: fulfillmentValue as ItemFulfillment,
+      listedOnShop,
+      ctaLabel,
+    }),
+    costCents,
+  }
+}
+
+export function parseStorefrontInput(value: unknown): StorefrontInput {
+  const record = asRecord(value)
+  const issues: string[] = []
+  const headline = readString(record, 'headline', issues, 120)
+  const intro = typeof record.intro === 'string' ? record.intro.trim() : ''
+  const banner = typeof record.banner === 'string' ? record.banner.trim() : ''
+  const pickupNote = typeof record.pickupNote === 'string' ? record.pickupNote.trim() : ''
+  const deliveryNote = typeof record.deliveryNote === 'string' ? record.deliveryNote.trim() : ''
+  const replyNote = typeof record.replyNote === 'string' ? record.replyNote.trim() : ''
+  const earliestRequestDate = typeof record.earliestRequestDate === 'string' ? record.earliestRequestDate.trim() : ''
+  if (earliestRequestDate && !isCalendarDate(earliestRequestDate)) {
+    issues.push('earliestRequestDate must be a real calendar date in YYYY-MM-DD.')
+  }
+  const deliveryFeeCents = parseNonNegativeInt(record.deliveryFeeCents, 0, 100000, 'deliveryFeeCents', issues)
+  const freeDeliveryOverCents = parseNonNegativeInt(record.freeDeliveryOverCents, 0, 1_000_000, 'freeDeliveryOverCents', issues)
+  const depositPercent = parseNonNegativeInt(record.depositPercent, 0, 100, 'depositPercent', issues)
+  if (intro.length > 500) issues.push('intro must be 500 characters or fewer.')
+  if (banner.length > 240) issues.push('banner must be 240 characters or fewer.')
+  if (issues.length > 0) {
+    throw new WorkspaceValidationError(issues)
+  }
+  return {
+    enabled: record.enabled !== false,
+    headline,
+    intro,
+    banner,
+    earliestRequestDate,
+    pickupNote,
+    deliveryNote,
+    deliveryFeeCents,
+    freeDeliveryOverCents,
+    depositPercent,
+    replyNote,
+  }
+}
+
+export function parseShopRequestInput(value: unknown): ShopRequestInput {
+  const record = asRecord(value)
+  const issues: string[] = []
+  const customerName = readString(record, 'customerName', issues, 80)
+  const email = readString(record, 'email', issues, 120).toLowerCase()
+  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    issues.push('email must be a valid address.')
+  }
+  const phone = typeof record.phone === 'string' ? record.phone.trim() : ''
+  if (phone.length > 40) issues.push('phone must be 40 characters or fewer.')
+  const fulfillment = typeof record.fulfillment === 'string' ? record.fulfillment : ''
+  if (!(FULFILLMENT_TYPES as readonly string[]).includes(fulfillment)) {
+    issues.push('fulfillment must be pickup or local_delivery.')
+  }
+  const preferredDate = typeof record.preferredDate === 'string' ? record.preferredDate.trim() : ''
+  if (!isCalendarDate(preferredDate)) {
+    issues.push('preferredDate must be a real calendar date in YYYY-MM-DD.')
+  }
+  const notes = typeof record.notes === 'string' ? record.notes.trim() : ''
+  if (notes.length > 1000) issues.push('notes must be 1000 characters or fewer.')
+  const items = Array.isArray(record.items) ? record.items : []
+  if (items.length === 0) issues.push('Add at least one item to the request.')
+  if (items.length > 20) issues.push('A request can include at most 20 items.')
+  const parsedItems = items.map((entry, index) => {
+    if (!entry || typeof entry !== 'object' || Array.isArray(entry)) {
+      issues.push(`items[${index}] must be an object.`)
+      return { catalogItemId: '', quantity: 0 }
+    }
+    const item = entry as Record<string, unknown>
+    const catalogItemId = typeof item.catalogItemId === 'string' ? item.catalogItemId.trim() : ''
+    const quantity = Number(item.quantity)
+    if (!catalogItemId) issues.push(`items[${index}] needs a catalog item.`)
+    if (!Number.isInteger(quantity) || quantity < 1 || quantity > 100) {
+      issues.push(`items[${index}] needs a whole-number quantity between 1 and 100.`)
+    }
+    return { catalogItemId, quantity }
+  })
+  if (issues.length > 0) {
+    throw new WorkspaceValidationError(issues)
+  }
+  return {
+    customerName,
+    email,
+    phone,
+    fulfillment: fulfillment as FulfillmentType,
+    preferredDate,
+    notes,
+    items: parsedItems,
+  }
+}
+
+export function parseRequestStatus(value: unknown): RequestStatus {
+  if (typeof value !== 'string' || !(REQUEST_STATUSES as readonly string[]).includes(value)) {
+    throw new WorkspaceValidationError(['status must be waitlisted, requested, confirmed, ready, completed, or declined.'])
+  }
+  return value as RequestStatus
+}
+
+export function parseInvoiceDepositInput(value: unknown): { amountCents: number } {
+  const record = asRecord(value)
+  const issues: string[] = []
+  const amountCents = parseNonNegativeInt(record.amountCents, -1, 1_000_000, 'amountCents', issues)
+  if (amountCents <= 0) {
+    issues.push('amountCents must be an integer between 1 and 1000000.')
+  }
+  if (issues.length > 0) {
+    throw new WorkspaceValidationError(issues)
+  }
+  return { amountCents }
+}
+
+export function parseProductionDate(value: unknown): string | undefined {
+  if (value == null || value === '') return undefined
+  if (typeof value !== 'string' || !isCalendarDate(value)) {
+    throw new WorkspaceValidationError(['date must be a real calendar date in YYYY-MM-DD.'])
+  }
+  return value
+}
+
+export function parseStorefrontSlug(value: unknown): string {
+  if (typeof value !== 'string' || !/^[a-z0-9-]{3,80}$/.test(value)) {
+    throw new WorkspaceValidationError(['Shop address is invalid.'])
+  }
+  return value
+}
+
+const PHOTO_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp'])
+const MAX_PHOTO_BYTES = 1_500_000
+
+export function parseCatalogPhotoUpload(contentType: string, bytes: Uint8Array): CatalogPhotoUpload {
+  const issues: string[] = []
+  const normalizedType = contentType.split(';')[0]?.trim().toLowerCase() ?? ''
+  if (!PHOTO_TYPES.has(normalizedType)) {
+    issues.push('Photo uploads must be JPEG, PNG, or WebP.')
+  }
+  if (bytes.byteLength === 0) {
+    issues.push('Photo upload is empty.')
+  } else if (bytes.byteLength > MAX_PHOTO_BYTES) {
+    issues.push('Photo uploads must be 1.5 MB or smaller.')
+  }
+  if (issues.length > 0) {
+    throw new WorkspaceValidationError(issues)
+  }
+  return { contentType: normalizedType, bytes }
+}
+
+export function parseSeedSampleCatalog(value: unknown): boolean {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false
+  return (value as Record<string, unknown>).seedSampleCatalog === true
+}
+
+export function parseSalesCsv(value: unknown): Array<Omit<SalesRow, 'id' | 'bakeryId' | 'importedAt'>> {
+  const csv = typeof value === 'string'
+    ? value
+    : value && typeof value === 'object' && !Array.isArray(value) && typeof (value as Record<string, unknown>).csv === 'string'
+      ? String((value as Record<string, unknown>).csv)
+      : ''
+  const lines = csv.split(/\r?\n/).map((line) => line.trim()).filter(Boolean)
+  if (lines.length < 2) {
+    throw new WorkspaceValidationError(['CSV sales import needs a header row and at least one data row.'])
+  }
+  const header = lines[0].split(',').map((cell) => cell.trim().toLowerCase())
+  const itemIndex = header.indexOf('item')
+  const quantityIndex = header.indexOf('quantity')
+  const revenueIndex = header.indexOf('revenue')
+  const dateIndex = header.indexOf('date')
+  if (itemIndex < 0 || quantityIndex < 0 || revenueIndex < 0 || dateIndex < 0) {
+    throw new WorkspaceValidationError(['CSV header must include item, quantity, revenue, and date.'])
+  }
+  if (lines.length > 501) {
+    throw new WorkspaceValidationError(['CSV sales import is limited to 500 rows.'])
+  }
+
+  const issues: string[] = []
+  const rows = lines.slice(1).map((line, index) => {
+    const cells = line.split(',').map((cell) => cell.trim())
+    const itemName = cells[itemIndex] ?? ''
+    const quantity = Number(cells[quantityIndex])
+    const revenue = Number(cells[revenueIndex])
+    const soldOn = cells[dateIndex] ?? ''
+    if (!itemName) issues.push(`Row ${index + 2} needs an item name.`)
+    if (!Number.isInteger(quantity) || quantity < 0) issues.push(`Row ${index + 2} needs a whole-number quantity.`)
+    if (!Number.isFinite(revenue) || revenue < 0) issues.push(`Row ${index + 2} needs a revenue amount.`)
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(soldOn)) issues.push(`Row ${index + 2} needs a date in YYYY-MM-DD.`)
+    return {
+      itemName,
+      quantity,
+      revenueCents: Math.round(revenue * 100),
+      soldOn,
+    }
+  })
+  if (issues.length > 0) {
+    throw new WorkspaceValidationError(issues)
+  }
+  return rows
 }
 
 function parseHours(value: unknown, issues: string[]): BakeryHours[] {
@@ -167,6 +477,22 @@ export function parseCampaignDraftInput(value: unknown): CampaignDraftInput {
     throw new WorkspaceValidationError(issues)
   }
   return { title, detail }
+}
+
+export function parseMarketingDraftInput(value: unknown): { catalogItemId: string; ownerNote: string } {
+  const record = asRecord(value)
+  const issues: string[] = []
+  const catalogItemId = readString(record, 'catalogItemId', issues, 80)
+  const ownerNote = typeof record.ownerNote === 'string' ? record.ownerNote.trim() : ''
+  if (record.ownerNote != null && typeof record.ownerNote !== 'string') {
+    issues.push('ownerNote must be a string.')
+  } else if (ownerNote.length > 240) {
+    issues.push('ownerNote must be 240 characters or fewer.')
+  }
+  if (issues.length > 0) {
+    throw new WorkspaceValidationError(issues)
+  }
+  return { catalogItemId, ownerNote }
 }
 
 export function parseBakeryId(value: unknown): string | undefined {

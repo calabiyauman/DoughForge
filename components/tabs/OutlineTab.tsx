@@ -284,7 +284,7 @@ export default function OutlineTab() {
           <div className="space-y-4">
             <textarea
               placeholder="Describe any shape you can imagine... (e.g., 'a majestic dragon breathing fire' or 'an elegant unicorn with flowing tail')"
-              className="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-purple-500 min-h-[100px] text-sm resize-none"
+              className="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 focus:border-primary-500 min-h-[100px] text-sm resize-none"
               value={aiDescription}
               onChange={(e) => setAiDescription(e.target.value)}
             />
@@ -295,7 +295,7 @@ export default function OutlineTab() {
               className={`w-full p-3 rounded-lg font-medium transition-all duration-200 flex items-center justify-center gap-2 ${
                 !aiDescription.trim() || isGenerating
                   ? 'bg-gray-200 text-gray-400 cursor-not-allowed'
-                  : 'bg-gradient-to-r from-purple-500 to-pink-500 text-white hover:from-purple-600 hover:to-pink-600 active:scale-95'
+                  : 'bg-primary-500 text-white hover:bg-primary-600 active:scale-95'
               }`}
             >
               {isGenerating ? (

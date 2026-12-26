@@ -11,12 +11,11 @@ test('workspace config fails closed when required environment names are missing'
 })
 
 test('workspace config rejects a short auth secret', () => {
-  assert.throws(
-    () => getWorkspaceConfig({
-      MONGODB_URI: 'mongodb://127.0.0.1:27017',
-      MONGODB_DB: 'doughforge',
-      BETTER_AUTH_SECRET: 'too-short',
-    }),
-    /at least 32 characters/
-  )
+  const env = {
+    MONGODB_URI: 'mongodb://127.0.0.1:27017',
+    MONGODB_DB: 'doughforge',
+    BETTER_AUTH_SECRET: 'too-short',
+  }
+  assert.equal(isWorkspaceConfigured(env), false)
+  assert.throws(() => getWorkspaceConfig(env), /at least 32 characters/)
 })

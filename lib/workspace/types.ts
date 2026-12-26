@@ -4,7 +4,7 @@ export type MembershipRole = (typeof MEMBERSHIP_ROLES)[number]
 export const BAKERY_TONES = ['Warm', 'Direct', 'Playful'] as const
 export type BakeryTone = (typeof BAKERY_TONES)[number]
 
-export const CAMPAIGN_STATUSES = ['draft'] as const
+export const CAMPAIGN_STATUSES = ['draft', 'approved'] as const
 export type CampaignStatus = (typeof CAMPAIGN_STATUSES)[number]
 
 export const WEEKDAYS = [
@@ -29,6 +29,38 @@ export interface BakeryBranding {
   primaryColor: string
 }
 
+export interface BakeryGoals {
+  weeklyOrders: number
+  weeklyRevenueCents: number
+}
+
+export const FULFILLMENT_TYPES = ['pickup', 'local_delivery'] as const
+export type FulfillmentType = (typeof FULFILLMENT_TYPES)[number]
+
+export const ITEM_FULFILLMENT = ['pickup', 'local_delivery', 'both'] as const
+export type ItemFulfillment = (typeof ITEM_FULFILLMENT)[number]
+
+export const REQUEST_STATUSES = ['waitlisted', 'requested', 'confirmed', 'ready', 'completed', 'declined'] as const
+export type RequestStatus = (typeof REQUEST_STATUSES)[number]
+
+export const INVOICE_STATUSES = ['open', 'deposit_recorded', 'recorded_paid', 'void'] as const
+export type InvoiceStatus = (typeof INVOICE_STATUSES)[number]
+
+export interface StorefrontSettings {
+  slug: string
+  enabled: boolean
+  headline: string
+  intro: string
+  banner: string
+  earliestRequestDate: string
+  pickupNote: string
+  deliveryNote: string
+  deliveryFeeCents: number
+  freeDeliveryOverCents: number
+  depositPercent: number
+  replyNote: string
+}
+
 export interface Bakery {
   id: string
   name: string
@@ -36,9 +68,87 @@ export interface Bakery {
   tone: BakeryTone
   branding: BakeryBranding
   hours: BakeryHours[]
+  goals: BakeryGoals
+  voiceSample: string
+  defaultLeadTimeHours: number
+  storefront: StorefrontSettings
   onboardingComplete: boolean
   createdAt: string
   updatedAt: string
+}
+
+export interface CatalogItem {
+  id: string
+  bakeryId: string
+  name: string
+  priceCents: number
+  costCents: number | null
+  photoUrl: string
+  photoId: string
+  dailyCapacity: number
+  leadTimeHours: number
+  description: string
+  category: string
+  occasion: string
+  priceNote: string
+  noticeLabel: string
+  fulfillment: ItemFulfillment
+  listedOnShop: boolean
+  ctaLabel: string
+  createdAt: string
+  updatedAt: string
+}
+
+export interface ShopRequestItem {
+  catalogItemId: string
+  name: string
+  quantity: number
+  unitPriceCents: number
+}
+
+export interface ShopRequest {
+  id: string
+  bakeryId: string
+  customerName: string
+  email: string
+  phone: string
+  fulfillment: FulfillmentType
+  preferredDate: string
+  notes: string
+  items: ShopRequestItem[]
+  estimatedSubtotalCents: number
+  estimatedDeliveryFeeCents: number
+  status: RequestStatus
+  createdAt: string
+  updatedAt: string
+}
+
+export interface CatalogPhoto {
+  id: string
+  bakeryId: string
+  contentType: string
+  byteSize: number
+  createdAt: string
+}
+
+export interface SalesRow {
+  id: string
+  bakeryId: string
+  itemName: string
+  quantity: number
+  revenueCents: number
+  soldOn: string
+  importedAt: string
+}
+
+export interface WorkspaceUsage {
+  catalogItems: number
+  campaignDrafts: number
+  salesRows: number
+  photoCount: number
+  photoBytes: number
+  estimatedStoredBytes: number
+  costNote: string
 }
 
 export interface Membership {
@@ -81,6 +191,81 @@ export interface WorkspaceSnapshot {
   membership: Membership
   locations: Location[]
   campaigns: Campaign[]
+  catalog: CatalogItem[]
+  sales: SalesRow[]
+  photos: CatalogPhoto[]
+  requests: ShopRequest[]
+  invoices: Invoice[]
+  usage: WorkspaceUsage
+  recommendations: LocalRecommendations
+}
+
+export interface LocalItemRecommendation {
+  catalogItemId: string | null
+  name: string
+  salesQuantity: number
+  salesRevenueCents: number
+  salesRows: number
+  averageSalePriceCents: number | null
+  catalogPriceCents: number | null
+  costCents: number | null
+  unitMarginCents: number | null
+  marginStatus: 'ok' | 'unavailable'
+  marginNote: string
+  leadTimeHours: number | null
+  postingWindow: string
+  sampleNote: string
+}
+
+export interface LocalRecommendations {
+  generatedForDate: string
+  timezone: string
+  lastSevenDaysQuantity: number
+  lastSevenDaysRevenueCents: number
+  weeklyOrderGoal: number
+  weeklyRevenueGoalCents: number
+  goalNote: string
+  items: LocalItemRecommendation[]
+  unavailable: string[]
+}
+
+export interface PublicCatalogItem {
+  id: string
+  name: string
+  priceCents: number
+  photoUrl: string
+  photoId: string
+  leadTimeHours: number
+  description: string
+  category: string
+  occasion: string
+  priceNote: string
+  noticeLabel: string
+  fulfillment: ItemFulfillment
+  ctaLabel: string
+}
+
+export interface PublicStorefront {
+  bakery: {
+    name: string
+    timezone: string
+    branding: BakeryBranding
+    hours: BakeryHours[]
+    locations: Array<{ name: string; city: string; region: string }>
+    storefront: StorefrontSettings
+  }
+  catalog: PublicCatalogItem[]
+}
+
+export interface PublicShopRequestReceipt {
+  id: string
+  customerName: string
+  fulfillment: FulfillmentType
+  preferredDate: string
+  items: ShopRequestItem[]
+  estimatedSubtotalCents: number
+  estimatedDeliveryFeeCents: number
+  status: RequestStatus
 }
 
 export interface OnboardingInput {
@@ -90,9 +275,123 @@ export interface OnboardingInput {
   branding: BakeryBranding
   hours: BakeryHours[]
   locations: Array<{ name: string; city: string; region: string }>
+  goals: BakeryGoals
+  voiceSample: string
+  defaultLeadTimeHours: number
+}
+
+export interface CatalogItemInput {
+  name: string
+  priceCents: number
+  costCents?: number | null
+  photoUrl: string
+  photoId: string
+  dailyCapacity: number
+  leadTimeHours: number
+  description?: string
+  category?: string
+  occasion?: string
+  priceNote?: string
+  noticeLabel?: string
+  fulfillment?: ItemFulfillment
+  listedOnShop?: boolean
+  ctaLabel?: string
+}
+
+export interface StorefrontInput {
+  enabled: boolean
+  headline: string
+  intro: string
+  banner: string
+  earliestRequestDate: string
+  pickupNote: string
+  deliveryNote: string
+  deliveryFeeCents: number
+  freeDeliveryOverCents: number
+  depositPercent: number
+  replyNote: string
+}
+
+export interface ShopRequestInput {
+  customerName: string
+  email: string
+  phone: string
+  fulfillment: FulfillmentType
+  preferredDate: string
+  notes: string
+  items: Array<{ catalogItemId: string; quantity: number }>
+}
+
+export interface CatalogPhotoUpload {
+  contentType: string
+  bytes: Uint8Array
 }
 
 export interface CampaignDraftInput {
   title: string
   detail: string
+}
+
+export interface MarketingDraftInput {
+  catalogItemId: string
+  ownerNote: string
+}
+
+export interface MarketingChannelDraft {
+  channel: 'facebook' | 'instagram' | 'email'
+  subject: string
+  body: string
+  characterCap: number
+  truncated: boolean
+}
+
+export interface GeneratedCampaignDraft {
+  campaign: Campaign
+  channels: MarketingChannelDraft[]
+  photoReady: boolean
+  photoNote: string
+  costNote: string
+  planningNote: string
+}
+
+export interface ProductionListItem {
+  catalogItemId: string
+  name: string
+  quantity: number
+}
+
+export interface ProductionListOrder {
+  id: string
+  customerName: string
+  fulfillment: FulfillmentType
+  status: RequestStatus
+  notes: string
+  items: ShopRequestItem[]
+}
+
+export interface ProductionList {
+  date: string
+  timezone: string
+  bakeryName: string
+  items: ProductionListItem[]
+  orders: ProductionListOrder[]
+}
+
+export interface Invoice {
+  id: string
+  bakeryId: string
+  requestId: string
+  customerName: string
+  items: ShopRequestItem[]
+  subtotalCents: number
+  deliveryFeeCents: number
+  totalCents: number
+  depositPercent: number
+  depositDueCents: number
+  depositRecordedCents: number
+  balanceDueCents: number
+  status: InvoiceStatus
+  note: string
+  createdAt: string
+  updatedAt: string
 }

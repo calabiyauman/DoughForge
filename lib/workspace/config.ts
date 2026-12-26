@@ -19,7 +19,13 @@ export function missingWorkspaceConfig(env: EnvMap = process.env): string[] {
 }
 
 export function isWorkspaceConfigured(env: EnvMap = process.env): boolean {
-  return missingWorkspaceConfig(env).length === 0
+  try {
+    getWorkspaceConfig(env)
+    return true
+  } catch (error) {
+    if (error instanceof WorkspaceConfigError) return false
+    throw error
+  }
 }
 
 export function getWorkspaceConfig(env: EnvMap = process.env): WorkspaceConfig {

@@ -1,11 +1,10 @@
 import './globals.css'
+import './brand.css'
 import type { Metadata } from 'next'
 
 export const metadata: Metadata = {
-  title: '🍪 Cookie Cutter Generator',
-  description: 'Design custom cookie cutters for 3D printing with real-time preview',
-  keywords: ['cookie cutter', '3D printing', 'SVG', 'STL', 'design tool'],
-  authors: [{ name: 'Cookie Cutter Generator' }],
+  title: 'DoughForge',
+  description: 'Plan weekly specials, turn bakery photos into posts and organize preorders.',
   icons: { icon: '/favicon.svg', shortcut: '/favicon.svg' },
 }
 

@@ -1,13 +1,19 @@
 import { randomUUID } from 'crypto'
-import type { Db, Document } from 'mongodb'
+import { Binary, type Db, type Document } from 'mongodb'
 import { getMongoDb } from '@/lib/workspace/mongo'
 import type { WorkspaceStore } from '@/lib/workspace/store'
-import type { Bakery, Campaign, Location, Membership, OnboardingInput } from '@/lib/workspace/types'
+import { defaultStorefront, normalizeBakery, normalizeCatalogItem } from '@/lib/workspace/profile'
+import type { Bakery, Campaign, CatalogItem, CatalogItemInput, CatalogPhoto, CatalogPhotoUpload, Invoice, Location, Membership, OnboardingInput, RequestStatus, SalesRow, ShopRequest, StorefrontSettings } from '@/lib/workspace/types'
 
 type BakeryDoc = Bakery & { _id: string }
 type MembershipDoc = Membership & { _id: string }
 type LocationDoc = Location & { _id: string }
 type CampaignDoc = Campaign & { _id: string }
+type CatalogDoc = CatalogItem & { _id: string }
+type PhotoDoc = CatalogPhoto & { _id: string; bytes: Binary }
+type SalesDoc = SalesRow & { _id: string }
+type RequestDoc = ShopRequest & { _id: string }
+type InvoiceDoc = Invoice & { _id: string }
 
 function fromBakery(doc: BakeryDoc): Bakery {
   const { _id, ...bakery } = doc
@@ -29,6 +35,36 @@ function fromCampaign(doc: CampaignDoc): Campaign {
   return { ...campaign, id: campaign.id || _id }
 }
 
+function fromCatalog(doc: CatalogDoc): CatalogItem {
+  const { _id, ...item } = doc
+  return normalizeCatalogItem({ ...item, id: item.id || _id })
+}
+
+function fromPhoto(doc: PhotoDoc): CatalogPhoto {
+  return {
+    id: doc.id || doc._id,
+    bakeryId: doc.bakeryId,
+    contentType: doc.contentType,
+    byteSize: doc.byteSize,
+    createdAt: doc.createdAt,
+  }
+}
+
+function fromSales(doc: SalesDoc): SalesRow {
+  const { _id, ...row } = doc
+  return { ...row, id: row.id || _id }
+}
+
+function fromRequest(doc: RequestDoc): ShopRequest {
+  const { _id, ...request } = doc
+  return { ...request, id: request.id || _id }
+}
+
+function fromInvoice(doc: InvoiceDoc): Invoice {
+  const { _id, ...invoice } = doc
+  return { ...invoice, id: invoice.id || _id }
+}
+
 type StringIdDoc = Document & { _id: string }
 
 export class MongoWorkspaceStore implements WorkspaceStore {
@@ -45,6 +81,13 @@ export class MongoWorkspaceStore implements WorkspaceStore {
       this.collection('locations').createIndex({ bakeryId: 1 }),
       this.collection('campaigns').createIndex({ bakeryId: 1, updatedAt: -1 }),
       this.collection('bakeries').createIndex({ updatedAt: -1 }),
+      this.collection('catalog').createIndex({ bakeryId: 1, name: 1 }),
+      this.collection('photos').createIndex({ bakeryId: 1, createdAt: -1 }),
+      this.collection('sales').createIndex({ bakeryId: 1, soldOn: -1 }),
+      this.collection('bakeries').createIndex({ 'storefront.slug': 1 }, { unique: true, sparse: true }),
+      this.collection('requests').createIndex({ bakeryId: 1, createdAt: -1 }),
+      this.collection('invoices').createIndex({ bakeryId: 1, createdAt: -1 }),
+      this.collection('invoices').createIndex({ requestId: 1 }, { unique: true }),
     ])
   }
 
@@ -60,7 +103,24 @@ export class MongoWorkspaceStore implements WorkspaceStore {
 
   async getBakery(bakeryId: string): Promise<Bakery | null> {
     const doc = await this.collection('bakeries').findOne({ id: bakeryId }) as BakeryDoc | null
-    return doc ? fromBakery(doc) : null
+    return doc ? normalizeBakery(fromBakery(doc)) : null
+  }
+
+  async findBakeryBySlug(slug: string): Promise<Bakery | null> {
+    const doc = await this.collection('bakeries').findOne({ 'storefront.slug': slug }) as BakeryDoc | null
+    if (doc) return normalizeBakery(fromBakery(doc))
+    const docs = await this.collection('bakeries').find({}).toArray() as BakeryDoc[]
+    return docs.map((entry) => normalizeBakery(fromBakery(entry))).find((bakery) => bakery.storefront.slug === slug) ?? null
+  }
+
+  async updateStorefront(bakeryId: string, storefront: StorefrontSettings, now: string) {
+    const bakery = await this.getBakery(bakeryId)
+    if (!bakery) {
+      throw new Error('Bakery missing from Mongo store.')
+    }
+    const updated = { ...bakery, storefront, updatedAt: now }
+    await this.collection('bakeries').updateOne({ id: bakeryId }, { $set: updated })
+    return updated
   }
 
   async listLocations(bakeryId: string): Promise<Location[]> {
@@ -86,10 +146,15 @@ export class MongoWorkspaceStore implements WorkspaceStore {
       tone: input.tone,
       branding: input.branding,
       hours: input.hours,
+      goals: input.goals,
+      voiceSample: input.voiceSample,
+      defaultLeadTimeHours: input.defaultLeadTimeHours,
+      storefront: defaultStorefront(input.name, ''),
       onboardingComplete: true,
       createdAt: now,
       updatedAt: now,
     }
+    bakery.storefront = defaultStorefront(input.name, bakery.id)
     const membership: Membership = {
       id: randomUUID(),
       bakeryId: bakery.id,
@@ -127,6 +192,9 @@ export class MongoWorkspaceStore implements WorkspaceStore {
       tone: input.tone,
       branding: input.branding,
       hours: input.hours,
+      goals: input.goals,
+      voiceSample: input.voiceSample,
+      defaultLeadTimeHours: input.defaultLeadTimeHours,
       onboardingComplete: true,
       updatedAt: now,
     }
@@ -167,9 +235,151 @@ export class MongoWorkspaceStore implements WorkspaceStore {
     if (!campaign) {
       throw new Error('Campaign missing from Mongo store.')
     }
-    const updated = { ...campaign, title, detail, updatedAt: now }
+    const updated = { ...campaign, title, detail, status: 'draft' as const, updatedAt: now }
     await this.collection('campaigns').updateOne({ id: campaignId }, { $set: updated })
     return updated
+  }
+
+  async updateCampaignStatus(campaignId: string, status: Campaign['status'], now: string) {
+    const campaign = await this.getCampaign(campaignId)
+    if (!campaign) {
+      throw new Error('Campaign missing from Mongo store.')
+    }
+    const updated = { ...campaign, status, updatedAt: now }
+    await this.collection('campaigns').updateOne({ id: campaignId }, { $set: updated })
+    return updated
+  }
+
+  async listCatalog(bakeryId: string): Promise<CatalogItem[]> {
+    const docs = await this.collection('catalog').find({ bakeryId }).sort({ name: 1 }).toArray() as CatalogDoc[]
+    return docs.map(fromCatalog)
+  }
+
+  async getCatalogItem(itemId: string): Promise<CatalogItem | null> {
+    const doc = await this.collection('catalog').findOne({ id: itemId }) as CatalogDoc | null
+    return doc ? fromCatalog(doc) : null
+  }
+
+  async createCatalogItem(bakeryId: string, input: CatalogItemInput, now: string) {
+    const item = normalizeCatalogItem({
+      id: randomUUID(),
+      bakeryId,
+      ...input,
+      createdAt: now,
+      updatedAt: now,
+    } as CatalogItem)
+    await this.collection('catalog').insertOne({ _id: item.id, ...item })
+    return item
+  }
+
+  async updateCatalogItem(itemId: string, input: CatalogItemInput, now: string) {
+    const item = await this.getCatalogItem(itemId)
+    if (!item) {
+      throw new Error('Catalog item missing from Mongo store.')
+    }
+    const updated = normalizeCatalogItem({ ...item, ...input, updatedAt: now })
+    await this.collection('catalog').updateOne({ id: itemId }, { $set: updated })
+    return updated
+  }
+
+  async listPhotos(bakeryId: string): Promise<CatalogPhoto[]> {
+    const docs = await this.collection('photos').find({ bakeryId }).sort({ createdAt: -1 }).toArray() as PhotoDoc[]
+    return docs.map(fromPhoto)
+  }
+
+  async getPhoto(photoId: string): Promise<CatalogPhoto | null> {
+    const doc = await this.collection('photos').findOne({ id: photoId }) as PhotoDoc | null
+    return doc ? fromPhoto(doc) : null
+  }
+
+  async getPhotoBytes(photoId: string): Promise<{ photo: CatalogPhoto; bytes: Uint8Array } | null> {
+    const doc = await this.collection('photos').findOne({ id: photoId }) as PhotoDoc | null
+    if (!doc) return null
+    return { photo: fromPhoto(doc), bytes: Uint8Array.from(doc.bytes.buffer) }
+  }
+
+  async createPhoto(bakeryId: string, upload: CatalogPhotoUpload, now: string) {
+    const photo: CatalogPhoto = {
+      id: randomUUID(),
+      bakeryId,
+      contentType: upload.contentType,
+      byteSize: upload.bytes.byteLength,
+      createdAt: now,
+    }
+    await this.collection('photos').insertOne({
+      _id: photo.id,
+      ...photo,
+      bytes: new Binary(Buffer.from(upload.bytes)),
+    })
+    return photo
+  }
+
+  async listSales(bakeryId: string): Promise<SalesRow[]> {
+    const docs = await this.collection('sales').find({ bakeryId }).sort({ soldOn: -1 }).toArray() as SalesDoc[]
+    return docs.map(fromSales)
+  }
+
+  async importSales(bakeryId: string, rows: Array<Omit<SalesRow, 'id' | 'bakeryId' | 'importedAt'>>, now: string) {
+    const imported: SalesRow[] = rows.map((row) => ({
+      id: randomUUID(),
+      bakeryId,
+      ...row,
+      importedAt: now,
+    }))
+    if (imported.length > 0) {
+      await this.collection('sales').insertMany(imported.map((row) => ({ _id: row.id, ...row })))
+    }
+    return imported
+  }
+
+  async listRequests(bakeryId: string): Promise<ShopRequest[]> {
+    const docs = await this.collection('requests').find({ bakeryId }).sort({ createdAt: -1 }).toArray() as RequestDoc[]
+    return docs.map(fromRequest)
+  }
+
+  async getRequest(requestId: string): Promise<ShopRequest | null> {
+    const doc = await this.collection('requests').findOne({ id: requestId }) as RequestDoc | null
+    return doc ? fromRequest(doc) : null
+  }
+
+  async createRequest(request: ShopRequest): Promise<ShopRequest> {
+    await this.collection('requests').insertOne({ _id: request.id, ...request })
+    return request
+  }
+
+  async updateRequestStatus(requestId: string, status: RequestStatus, now: string) {
+    const request = await this.getRequest(requestId)
+    if (!request) {
+      throw new Error('Request missing from Mongo store.')
+    }
+    const updated = { ...request, status, updatedAt: now }
+    await this.collection('requests').updateOne({ id: requestId }, { $set: updated })
+    return updated
+  }
+
+  async listInvoices(bakeryId: string): Promise<Invoice[]> {
+    const docs = await this.collection('invoices').find({ bakeryId }).sort({ createdAt: -1 }).toArray() as InvoiceDoc[]
+    return docs.map(fromInvoice)
+  }
+
+  async getInvoice(invoiceId: string): Promise<Invoice | null> {
+    const doc = await this.collection('invoices').findOne({ id: invoiceId }) as InvoiceDoc | null
+    return doc ? fromInvoice(doc) : null
+  }
+
+  async getInvoiceByRequest(requestId: string): Promise<Invoice | null> {
+    const doc = await this.collection('invoices').findOne({ requestId }) as InvoiceDoc | null
+    return doc ? fromInvoice(doc) : null
+  }
+
+  async createInvoice(invoice: Invoice): Promise<Invoice> {
+    await this.collection('invoices').insertOne({ _id: invoice.id, ...invoice })
+    return invoice
+  }
+
+  async updateInvoice(invoice: Invoice): Promise<Invoice> {
+    await this.collection('invoices').updateOne({ id: invoice.id }, { $set: invoice })
+    return invoice
   }
 }
 

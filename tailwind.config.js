@@ -9,24 +9,25 @@ module.exports = {
     extend: {
       colors: {
         primary: {
-          50: '#f0f9ff',
-          100: '#e0f2fe',
-          200: '#bae6fd',
-          300: '#7dd3fc',
-          400: '#38bdf8',
-          500: '#667eea',
-          600: '#5a67d8',
-          700: '#4c51bf',
-          800: '#3730a3',
-          900: '#312e81',
+          50: '#eef1ff',
+          100: '#dce2ff',
+          200: '#b8c4ff',
+          300: '#8a9bff',
+          400: '#5d74f0',
+          500: '#354edb',
+          600: '#344ddb',
+          700: '#2b40c4',
+          800: '#23349e',
+          900: '#1c2878',
         },
         secondary: {
-          500: '#764ba2',
-          600: '#6b46c1',
+          500: '#515665',
+          600: '#202435',
         }
       },
       fontFamily: {
-        sans: ['-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'sans-serif'],
+        sans: ['Arial', 'sans-serif'],
+        serif: ['Georgia', 'serif'],
       },
       animation: {
         'float': 'float 6s ease-in-out infinite',

@@ -7,10 +7,11 @@ export function middleware(request: NextRequest) {
     return NextResponse.next()
   }
 
+  const secret = process.env.BETTER_AUTH_SECRET?.trim() ?? ''
   const configured = Boolean(
     process.env.MONGODB_URI?.trim() &&
     process.env.MONGODB_DB?.trim() &&
-    process.env.BETTER_AUTH_SECRET?.trim()
+    secret.length >= 32
   )
   if (!configured) {
     return NextResponse.next()

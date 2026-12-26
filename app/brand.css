@@ -1,0 +1,157 @@
+:root {
+  --df-cream: #fbfaf6;
+  --df-text: #202435;
+  --df-muted: #515665;
+  --df-blue: #354edb;
+  --df-cta: #344ddb;
+  --df-line: #d9d9d9;
+  --df-card: #ffffff;
+  --df-shadow: 0 8px 40px #00000014;
+  --df-radius: 18px;
+}
+
+.df-shell {
+  min-height: 100vh;
+  background: var(--df-cream);
+  color: var(--df-text);
+  font-family: Arial, sans-serif;
+}
+
+.df-nav,
+.df-footer,
+.df-subnav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  max-width: 1440px;
+  margin: 0 auto;
+  padding: 25px 6vw;
+}
+
+.df-lockup {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 25px;
+  font-weight: 700;
+  letter-spacing: -1.2px;
+  text-decoration: none;
+  color: inherit;
+}
+
+.df-lockup svg {
+  width: 38px;
+  height: 38px;
+  flex: none;
+}
+
+.df-links {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 12px 20px;
+}
+
+.df-nav a,
+.df-footer a,
+.df-subnav a {
+  text-decoration: none;
+  color: inherit;
+  font-weight: 600;
+  font-size: 15px;
+}
+
+.df-nav a:hover,
+.df-footer a:hover,
+.df-subnav a:hover,
+.df-lockup:hover {
+  opacity: 0.8;
+}
+
+.df-subnav {
+  padding-top: 0;
+  padding-bottom: 8px;
+  justify-content: flex-start;
+  gap: 14px 20px;
+}
+
+.df-subnav a {
+  color: var(--df-blue);
+}
+
+.df-footer {
+  border-top: 1px solid var(--df-line);
+  margin-top: 24px;
+}
+
+.df-footer small {
+  margin: 0;
+  color: #616677;
+  font-size: 14px;
+}
+
+.df-cta,
+.df-shell button,
+.ws button,
+.ws .btn,
+.shop button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--df-cta);
+  color: #fff;
+  border: 0;
+  border-radius: 30px;
+  padding: 12px 20px;
+  font: 700 15px Arial, sans-serif;
+  cursor: pointer;
+}
+
+.df-cta {
+  text-decoration: none;
+  padding: 15px 24px;
+}
+
+.ws button.secondary,
+.shop button.secondary {
+  background: #fff;
+  color: var(--df-text);
+  border: 1px solid #d6dae5;
+}
+
+.ws h1,
+.shop h1,
+.df-shell h1 {
+  font: normal clamp(36px, 4vw, 52px) / 1.05 Georgia, serif;
+  letter-spacing: -0.04em;
+  color: var(--df-text);
+  margin: 0 0 12px;
+}
+
+.ws h2,
+.shop h2,
+.df-shell h2 {
+  font: normal 28px / 1.15 Georgia, serif;
+  letter-spacing: -0.03em;
+}
+
+.ws p,
+.shop p,
+.df-shell p {
+  color: var(--df-muted);
+  line-height: 1.55;
+}
+
+@media (max-width: 760px) {
+  .df-lockup {
+    font-size: 20px;
+  }
+
+  .df-nav a,
+  .df-subnav a {
+    font-size: 14px;
+  }
+}

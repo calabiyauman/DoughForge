@@ -2,8 +2,9 @@
 
 import { FormEvent, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
-import { authClient } from '@/lib/auth-client'
+import { AppChrome } from '@/components/brand/AppChrome'
 import { workspaceStyles } from '@/components/workspace/workspace.css'
+import { authClient } from '@/lib/auth-client'
 
 export function SignInForm() {
   const router = useRouter()
@@ -28,12 +29,7 @@ export function SignInForm() {
   }
 
   return (
-    <main className="ws">
-      <style>{workspaceStyles}</style>
-      <header>
-        <strong>DoughForge</strong>
-        <a href="/">Back to demo</a>
-      </header>
+    <AppChrome className="ws auth" styles={workspaceStyles} footerNote="Public studio demo stays available without an account.">
       <main>
         <h1>Sign in</h1>
         <p>Open the authenticated bakery workspace. The public studio demo stays available without an account.</p>
@@ -45,6 +41,6 @@ export function SignInForm() {
           <small>Need an account? <a href="/sign-up">Create one</a></small>
         </form>
       </main>
-    </main>
+    </AppChrome>
   )
 }

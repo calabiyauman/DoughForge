@@ -1,0 +1,43 @@
+# Campaign approval and production lists
+
+Experimental workspace steps for reviewing drafts and baking confirmed orders. Nothing is sent, posted, or billed.
+
+## Campaign approval
+
+- New and generated campaign drafts start as `draft`
+- Owners and managers can approve a draft at `POST /api/workspace/campaigns/[id]/approve`
+- Employees can write drafts. They cannot approve them
+- Editing an approved draft returns it to `draft`, so approval stays explicit
+- Approval does not send email, SMS, or social posts
+
+## Request status and pickup confirmation
+
+Owners and managers can move a request through:
+
+- `waitlisted` → `requested` or `declined`
+- `requested` → `confirmed` or `declined`
+- `confirmed` → `ready` or `declined`
+- `ready` → `completed`
+
+Employees can read requests. They cannot change status. Invalid jumps, such as `requested` to `ready`, are rejected.
+
+## Production lists
+
+- `/workspace/shop` shows a printable production list for a bakery calendar date
+- `GET /api/workspace/production?date=YYYY-MM-DD` returns the same list for a signed-in bakery member
+- The list includes `confirmed` and `ready` orders only
+- Another bakery cannot read the list
+- Impossible dates such as `2026-02-31` are rejected
+
+## Tests
+
+```bash
+npm test
+npm run typecheck
+```
+
+`tests/workspace-approval-production.test.ts` covers approval roles, edit-after-approve, request transitions, tenant-scoped production lists, and public shop omission of customer names.
+
+## Out of scope
+
+SMS, publishing, payments, and production deploy. Waitlists, invoices, and recorded deposits are in `Documentation/bakery-waitlists-invoices.md`.

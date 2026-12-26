@@ -35,4 +35,4 @@ Optional Meta Pixel and Google Ads tags use those same events. Prefer server-sid
 
 ## Current status
 
-Not started. Milestone 1 still needs a live re-login demo and review before this work begins.
+Experimental request-shop pages now exist at `/shop` and `/shop/[slug]`, with bakery editing at `/workspace/shop`. Website import, custom domains, payments, and ads tracking stay later work.

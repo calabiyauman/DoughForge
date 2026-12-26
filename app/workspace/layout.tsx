@@ -1,22 +1,36 @@
 import { redirect } from 'next/navigation'
+import { AppChrome } from '@/components/brand/AppChrome'
 import { isWorkspaceConfigured } from '@/lib/workspace/config'
-
-export const dynamic = 'force-dynamic'
 import { getWorkspaceActor } from '@/lib/workspace/session'
 import { workspaceStyles } from '@/components/workspace/workspace.css'
 import { WorkspaceSignOut } from '@/components/workspace/WorkspaceSignOut'
 
+export const dynamic = 'force-dynamic'
+export const metadata = {
+  title: 'Bakery workspace | DoughForge',
+  description: 'Authenticated bakery workspace for shop settings, catalog, and order requests.',
+}
+
+function WorkspaceSubnav() {
+  return (
+    <div className="df-subnav">
+      <a href="/workspace">Workspace home</a>
+      <a href="/workspace/onboarding">Onboarding</a>
+      <a href="/workspace/shop">Shop settings</a>
+    </div>
+  )
+}
+
 export default async function WorkspaceLayout({ children }: { children: React.ReactNode }) {
   if (!isWorkspaceConfigured()) {
     return (
-      <main className="ws">
-        <style>{workspaceStyles}</style>
-        <header><strong>DoughForge</strong><a href="/">Back to demo</a></header>
+      <AppChrome className="ws" styles={workspaceStyles} footerNote="Workspace stays closed until required environment names are set.">
         <main>
           <h1>Workspace unavailable</h1>
           <p>The bakery workspace fails closed until MONGODB_URI, MONGODB_DB, and BETTER_AUTH_SECRET are set.</p>
+          <p><a href="/studio.html">Open the bakery studio</a> · <a href="/shop">Visit the sample shop</a></p>
         </main>
-      </main>
+      </AppChrome>
     )
   }
 
@@ -26,19 +40,15 @@ export default async function WorkspaceLayout({ children }: { children: React.Re
   }
 
   return (
-    <div className="ws">
-      <style>{workspaceStyles}</style>
-      <header>
-        <strong>DoughForge workspace</strong>
-        <div>
-          <a href="/workspace">Home</a>
-          {' · '}
-          <a href="/cutter">Cookie cutter</a>
-          {' · '}
-          <WorkspaceSignOut />
-        </div>
-      </header>
+    <AppChrome
+      className="ws"
+      styles={workspaceStyles}
+      workspaceHref="/workspace"
+      trailing={<WorkspaceSignOut />}
+      subnav={<WorkspaceSubnav />}
+      footerNote="Authenticated bakery workspace"
+    >
       {children}
-    </div>
+    </AppChrome>
   )
 }

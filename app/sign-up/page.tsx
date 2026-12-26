@@ -2,8 +2,9 @@
 
 import { FormEvent, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { authClient } from '@/lib/auth-client'
+import { AppChrome } from '@/components/brand/AppChrome'
 import { workspaceStyles } from '@/components/workspace/workspace.css'
+import { authClient } from '@/lib/auth-client'
 
 export default function SignUpPage() {
   const router = useRouter()
@@ -28,12 +29,7 @@ export default function SignUpPage() {
   }
 
   return (
-    <main className="ws">
-      <style>{workspaceStyles}</style>
-      <header>
-        <strong>DoughForge</strong>
-        <a href="/">Back to demo</a>
-      </header>
+    <AppChrome className="ws auth" styles={workspaceStyles} footerNote="Existing browser demo records are never uploaded.">
       <main>
         <h1>Create a bakery account</h1>
         <p>The first account becomes the bakery owner. Existing browser demo records are never uploaded.</p>
@@ -46,6 +42,6 @@ export default function SignUpPage() {
           <small>Already registered? <a href="/sign-in">Sign in</a></small>
         </form>
       </main>
-    </main>
+    </AppChrome>
   )
 }

@@ -1,0 +1,39 @@
+import { notFound } from 'next/navigation'
+import { AppChrome } from '@/components/brand/AppChrome'
+import { ShopClient } from '@/components/shop/ShopClient'
+import { shopStyles } from '@/components/shop/shop.css'
+import { isWorkspaceConfigured } from '@/lib/workspace/config'
+import { getMongoWorkspaceStore } from '@/lib/workspace/mongoStore'
+import { getPublicStorefront } from '@/lib/workspace/service'
+import { parseStorefrontSlug } from '@/lib/workspace/validation'
+import { WorkspaceError } from '@/lib/workspace/errors'
+
+export const dynamic = 'force-dynamic'
+export const metadata = {
+  title: 'Bakery shop | DoughForge',
+  description: 'Request cakes, cupcakes, and cookies. No payment is taken on this page.',
+}
+
+export default async function BakeryShopPage({ params }: { params: { slug: string } }) {
+  if (!isWorkspaceConfigured()) {
+    return (
+      <AppChrome className="shop" styles={shopStyles} footerNote="Live bakery shops stay closed until workspace storage is configured.">
+        <main>
+          <h1>Shop unavailable</h1>
+          <p>Live bakery shops fail closed until MONGODB_URI, MONGODB_DB, and BETTER_AUTH_SECRET are set.</p>
+          <p><a href="/shop">Open the sample shop</a></p>
+        </main>
+      </AppChrome>
+    )
+  }
+
+  try {
+    const slug = parseStorefrontSlug(params.slug)
+    const store = await getMongoWorkspaceStore()
+    const storefront = await getPublicStorefront(store, slug)
+    return <ShopClient storefront={storefront} slug={slug} />
+  } catch (error) {
+    if (error instanceof WorkspaceError && error.status === 404) notFound()
+    throw error
+  }
+}

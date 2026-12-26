@@ -1,6 +1,6 @@
 # Bakery workspace (milestone 1)
 
-Authenticated multi-bakery workspace for DoughForge. The public marketing page, `/studio.html` demo, trends APIs, and `/cutter` remain available without sign-in.
+Authenticated multi-bakery workspace for DoughForge. The public marketing page, `/studio.html` demo, trends APIs, and `/cutter` remain available without sign-in. Workspace, sign-in, and fail-closed screens use the shared DoughForge chrome in `Documentation/design-system.md`.
 
 ## What this adds
 
@@ -21,7 +21,7 @@ Set these in local `.env.local` or the host environment. Do not commit values.
 - `BETTER_AUTH_SECRET` (at least 32 characters)
 - `BETTER_AUTH_URL` (local example: `http://localhost:3000`)
 
-If any required name is missing, `/workspace` and `/api/auth/*` return an unavailable/fail-closed response. `/`, `/cutter`, and `/studio.html` keep working.
+If any required name is missing, or `BETTER_AUTH_SECRET` is shorter than 32 characters, `/workspace` and `/api/auth/*` return an unavailable/fail-closed response. `/`, `/cutter`, and `/studio.html` keep working.
 
 ## Local development
 
@@ -46,10 +46,13 @@ Onboarding can fill sample values for Kay & Rose, Johnsonburg and Kane PA, `Amer
 ## Routes
 
 - `/sign-in`, `/sign-up`
-- `/workspace`, `/workspace/onboarding`
+- `/workspace`, `/workspace/onboarding`, `/workspace/shop`
+- `/shop`, `/shop/[slug]`
 - `/api/auth/*`
-- `/api/workspace`, `/api/workspace/onboarding`, `/api/workspace/campaigns`
+- `/api/workspace`, `/api/workspace/onboarding`, `/api/workspace/campaigns`, `/api/workspace/campaigns/generate`, `/api/workspace/campaigns/[id]/approve`, `/api/workspace/production`, `/api/workspace/invoices`, `/api/workspace/invoices/[id]/deposit`
+- `/api/workspace/catalog`, `/api/workspace/sales`, `/api/workspace/export`
+- `/api/workspace/photos`, `/api/workspace/health`
 
 ## Out of scope for this milestone
 
-Catalog, payments, SMS, social publishing, website import or site creation, ads analytics, production deploy, and live Kay & Rose data. Website and ads tracking plans live in `Documentation/bakery-websites-and-ads-analytics.md`.
+Payments, SMS, social publishing, website import or site creation, ads analytics, production deploy, and live Kay & Rose data. Website and ads tracking plans live in `Documentation/bakery-websites-and-ads-analytics.md`. Experimental catalog, sales CSV, and backup work is in `Documentation/bakery-catalog-onboarding.md`. Workspace local recommendations are in `Documentation/bakery-local-recommendations.md`. Experimental marketing drafts are in `Documentation/bakery-marketing-drafts.md`. Campaign approval and production lists are in `Documentation/bakery-approval-and-production.md`. Waitlists, invoices, and recorded deposits are in `Documentation/bakery-waitlists-invoices.md`.
