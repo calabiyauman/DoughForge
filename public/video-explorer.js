@@ -14,7 +14,8 @@ const videoExplorer = (() => {
     busy=true
     paintRadar()
     try{
-      const r=await fetch('/api/trends/videos?'+new URLSearchParams(filters),{signal:AbortSignal.timeout(12000)})
+      const params=mode==='live'?new URLSearchParams(filters):'library=1'
+      const r=await fetch('/api/trends/videos?'+params,{signal:AbortSignal.timeout(12000)})
       if(!r.ok)throw Error()
       const data=await r.json()
       if(!data.options||!Array.isArray(data.videos)||!Array.isArray(data.library))throw Error()
@@ -87,23 +88,23 @@ const videoExplorer = (() => {
     const prompt=filters.topic||(filters.category?'bakery '+filters.category:'bakery baking')
     const links='<div class="video-links">'+link('https://www.youtube.com/results?search_query='+encodeURIComponent(prompt),'Search YouTube')+
       link('https://ads.tiktok.com/business/creativecenter/','TikTok Creative Center')+'</div></section>'
-    if(mode==='live'&&response.status!=='ok')return header+tabs+'<p>'+
+    if(mode==='live'&&!['ok','ready'].includes(response.status))return header+tabs+'<p>'+
       (response.status==='limited'?'Search limit reached. Try again in an hour.':response.status==='unconfigured'?'Live search needs a YouTube API key.':'Live search is temporarily unavailable.')+
       '</p>'+button('data-video-search','Retry connection')+links
     if(mode==='recent'&&fetching)return header+tabs+'<p role="status">Checking baking channels…</p></section>'
     if(mode==='recent'&&!recent?.videos.length)return header+tabs+'<p>No channel feeds returned videos. The baking library is still available.</p>'+button('data-video-retry','Check again')+links
-    const dirty=mode==='live'&&Object.keys(filters).some(k=>String(response.query[k])!==filters[k])
+    const dirty=mode==='live'&&(response.status==='ready'||Object.keys(filters).some(k=>String(response.query[k])!==filters[k]))
     rows=dirty?[]:filtered()
     const caption=mode==='library'?'Reference videos · Curated tutorials with DoughForge test ideas. These are not trend rankings.':
       mode==='recent'?'Newest first · '+recent.available+' of '+recent.total+' channel feeds returned uploads. These are publication dates, not growth rankings.':
-      'Country means playback availability. View counts are worldwide totals. Checked '+new Date(response.checkedAt).toLocaleString()
+      'Country filters playback availability. Views are worldwide totals.'+(dirty?'':' Checked '+new Date(response.checkedAt).toLocaleString())
     const action=mode==='live'?button('data-video-search','Search videos'):mode==='library'&&order==='mix'?button('data-video-mix','Show a different mix'):''
     return header+tabs+'<p>'+caption+'</p>'+controls(response.options)+
-      '<div class="video-links"><strong role="status">'+(dirty?'Apply your search':rows.length+' videos')+'</strong>'+action+
+      '<div data-video-results><div class="video-links"><strong role="status">'+(dirty?'Choose filters and press Search videos':rows.length+' videos')+'</strong>'+action+
       button('data-video-clear','Clear filters')+'</div>'+
       (!dirty&&!rows.length?'<p>No matches. Try another topic or clear the filters.</p>':'')+
       '<div class="video-grid">'+rows.slice(0,limit).map(card).join('')+'</div>'+
-      (rows.length>limit?button('data-video-more','Show '+Math.min(12,rows.length-limit)+' more'):'')+links
+      (rows.length>limit?button('data-video-more','Show '+Math.min(12,rows.length-limit)+' more'):'')+'</div>'+links
   }
 
 function compare(row){
@@ -163,12 +164,15 @@ function compare(row){
   document.addEventListener('input',e=>{
     if(e.target.dataset.videoKeyword===undefined)return
     keyword=e.target.value
-    const cursor=e.target.selectionStart
+    if(e.isComposing)return
+    // Keep the search field mounted so mobile keyboards and selection survive.
     limit=12
-    paintRadar()
-    const input=document.querySelector('[data-video-keyword]')
-    input?.focus({preventScroll:true})
-    input?.setSelectionRange(cursor,cursor)
+    const results=document.querySelector('[data-video-results]')
+    if(!results)return
+    const next=document.createElement('template')
+    next.innerHTML=html()
+    const replacement=next.content.querySelector('[data-video-results]')
+    if(replacement)results.replaceChildren(...replacement.childNodes)
   })
   document.addEventListener('change',e=>{
     const key=e.target.dataset.videoFilter

@@ -110,3 +110,60 @@ test('channel parsing drops malformed and future entries and never invents views
   assert.deepEqual(entries(feed.replace('abcdefghijk','bad'),'Sample'),[])
   assert.deepEqual(entries('<html>Unavailable</html>','Sample'),[])
 })
+
+test('library never calls YouTube or discloses a configured key',async()=>{
+  const key=process.env.YOUTUBE_API_KEY, original=globalThis.fetch
+  let calls=0
+  try {
+    globalThis.fetch=async()=>{calls++;throw Error('unexpected upstream')}
+    for(const configured of [false,true]){
+      process.env.YOUTUBE_API_KEY=configured?'test-only-placeholder':' '
+      const response=await GET(new Request('https://example.org/?library=1'))
+      const data=await response.json()
+      assert.equal(data.status,configured?'ready':'unconfigured')
+      assert.doesNotMatch(JSON.stringify(data),/test-only-placeholder/)
+      assert.equal(data.library.length,40)
+      assert.deepEqual(data.videos,[])
+    }
+    for(const query of ['library=1&days=7','library=1&library=1','library=0']){
+      assert.equal((await GET(new Request('https://example.org/?'+query))).status,400)
+    }
+    assert.equal(calls,0)
+  }finally{
+    globalThis.fetch=original
+    if(key===undefined)delete process.env.YOUTUBE_API_KEY
+    else process.env.YOUTUBE_API_KEY=key
+  }
+})
+
+test('live search is explicit and hides stale cards after a filter change',async()=>{
+  const handlers:Record<string,Function>={},requests:string[]=[]
+  const ui=runInNewContext(readFileSync('public/video-explorer.js','utf8')+'\nvideoExplorer',{
+    document:{addEventListener:(k:string,f:Function)=>{handlers[k]=f},querySelector:()=>null},
+    state:{ideas:[]},esc:String,paintRadar:()=>{},queueMicrotask,URLSearchParams,AbortSignal,
+    fetch:async(url:string)=>{
+      requests.push(url)
+      const query=Object.fromEntries(new URL(url,'https://example.org').searchParams)
+      return {ok:true,json:async()=>query.library?{status:'ready',library,options,videos:[]}:
+        {status:'ok',library,options,query,checkedAt:now.toISOString(),videos:[{id:'aaaaaaaaaaa',title:'Live match',published:now.toISOString(),channel:'Test'}]}}
+    }
+  })
+  ui.html()
+  await new Promise(resolve=>setImmediate(resolve))
+  const click=(dataset:object)=>handlers.click({target:{closest:()=>({dataset})}})
+  const filter=(videoFilter:string,value:string)=>handlers.change({target:{dataset:{videoFilter},value}})
+  click({videoMode:'live'})
+  filter('country','CA')
+  filter('category','Cookies')
+  filter('topic','Macarons')
+  filter('days','3')
+  filter('order','date')
+  assert.doesNotMatch(ui.html(),/Invalid Date|Live match/)
+  assert.deepEqual(requests,['/api/trends/videos?library=1'])
+  await click({videoSearch:''})
+  assert.match(requests[1],/category=Cookies&topic=Macarons&country=CA&days=3&order=date/)
+  assert.match(ui.html(),/Live match/)
+  filter('country','US')
+  assert.doesNotMatch(ui.html(),/Live match/)
+  assert.equal(requests.length,2)
+})
