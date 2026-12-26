@@ -3,7 +3,7 @@ import { Binary, type Db, type Document } from 'mongodb'
 import { getMongoDb } from '@/lib/workspace/mongo'
 import type { WorkspaceStore } from '@/lib/workspace/store'
 import { defaultStorefront, normalizeBakery, normalizeCatalogItem } from '@/lib/workspace/profile'
-import type { Bakery, Campaign, CatalogItem, CatalogItemInput, CatalogPhoto, CatalogPhotoUpload, Invoice, Location, Membership, OnboardingInput, RequestStatus, SalesRow, ShopRequest, StorefrontSettings } from '@/lib/workspace/types'
+import type { Bakery, Campaign, CatalogItem, CatalogItemInput, CatalogPhoto, CatalogPhotoUpload, Ingredient, IngredientInput, InventoryEvent, Invoice, Location, Membership, OnboardingInput, Recipe, RequestStatus, SalesRow, ShopRequest, StorefrontSettings } from '@/lib/workspace/types'
 
 type BakeryDoc = Bakery & { _id: string }
 type MembershipDoc = Membership & { _id: string }
@@ -14,6 +14,9 @@ type PhotoDoc = CatalogPhoto & { _id: string; bytes: Binary }
 type SalesDoc = SalesRow & { _id: string }
 type RequestDoc = ShopRequest & { _id: string }
 type InvoiceDoc = Invoice & { _id: string }
+type IngredientDoc = Ingredient & { _id: string }
+type RecipeDoc = Recipe & { _id: string }
+type InventoryEventDoc = InventoryEvent & { _id: string }
 
 function fromBakery(doc: BakeryDoc): Bakery {
   const { _id, ...bakery } = doc
@@ -65,6 +68,21 @@ function fromInvoice(doc: InvoiceDoc): Invoice {
   return { ...invoice, id: invoice.id || _id }
 }
 
+function fromIngredient(doc: IngredientDoc): Ingredient {
+  const { _id, ...ingredient } = doc
+  return { ...ingredient, id: ingredient.id || _id }
+}
+
+function fromRecipe(doc: RecipeDoc): Recipe {
+  const { _id, ...recipe } = doc
+  return { ...recipe, id: recipe.id || _id }
+}
+
+function fromInventoryEvent(doc: InventoryEventDoc): InventoryEvent {
+  const { _id, ...event } = doc
+  return { ...event, id: event.id || _id }
+}
+
 type StringIdDoc = Document & { _id: string }
 
 export class MongoWorkspaceStore implements WorkspaceStore {
@@ -88,6 +106,9 @@ export class MongoWorkspaceStore implements WorkspaceStore {
       this.collection('requests').createIndex({ bakeryId: 1, createdAt: -1 }),
       this.collection('invoices').createIndex({ bakeryId: 1, createdAt: -1 }),
       this.collection('invoices').createIndex({ requestId: 1 }, { unique: true }),
+      this.collection('ingredients').createIndex({ bakeryId: 1, name: 1 }),
+      this.collection('recipes').createIndex({ bakeryId: 1, catalogItemId: 1 }, { unique: true }),
+      this.collection('inventoryEvents').createIndex({ bakeryId: 1, createdAt: -1 }),
     ])
   }
 
@@ -380,6 +401,66 @@ export class MongoWorkspaceStore implements WorkspaceStore {
   async updateInvoice(invoice: Invoice): Promise<Invoice> {
     await this.collection('invoices').updateOne({ id: invoice.id }, { $set: invoice })
     return invoice
+  }
+
+  async listIngredients(bakeryId: string): Promise<Ingredient[]> {
+    const docs = await this.collection('ingredients').find({ bakeryId }).sort({ name: 1 }).toArray() as IngredientDoc[]
+    return docs.map(fromIngredient)
+  }
+
+  async getIngredient(ingredientId: string): Promise<Ingredient | null> {
+    const doc = await this.collection('ingredients').findOne({ id: ingredientId }) as IngredientDoc | null
+    return doc ? fromIngredient(doc) : null
+  }
+
+  async createIngredient(bakeryId: string, input: IngredientInput, now: string): Promise<Ingredient> {
+    const ingredient: Ingredient = {
+      id: randomUUID(),
+      bakeryId,
+      name: input.name,
+      unit: input.unit,
+      onHandQuantity: input.onHandQuantity,
+      costPerUnitCents: input.costPerUnitCents ?? null,
+      createdAt: now,
+      updatedAt: now,
+    }
+    await this.collection('ingredients').insertOne({ _id: ingredient.id, ...ingredient })
+    return ingredient
+  }
+
+  async updateIngredient(ingredient: Ingredient): Promise<Ingredient> {
+    await this.collection('ingredients').updateOne({ id: ingredient.id }, { $set: ingredient })
+    return ingredient
+  }
+
+  async listRecipes(bakeryId: string): Promise<Recipe[]> {
+    const docs = await this.collection('recipes').find({ bakeryId }).sort({ catalogItemName: 1 }).toArray() as RecipeDoc[]
+    return docs.map(fromRecipe)
+  }
+
+  async getRecipe(recipeId: string): Promise<Recipe | null> {
+    const doc = await this.collection('recipes').findOne({ id: recipeId }) as RecipeDoc | null
+    return doc ? fromRecipe(doc) : null
+  }
+
+  async getRecipeByCatalogItem(bakeryId: string, catalogItemId: string): Promise<Recipe | null> {
+    const doc = await this.collection('recipes').findOne({ bakeryId, catalogItemId }) as RecipeDoc | null
+    return doc ? fromRecipe(doc) : null
+  }
+
+  async saveRecipe(recipe: Recipe): Promise<Recipe> {
+    await this.collection('recipes').replaceOne({ id: recipe.id }, { _id: recipe.id, ...recipe }, { upsert: true })
+    return recipe
+  }
+
+  async listInventoryEvents(bakeryId: string): Promise<InventoryEvent[]> {
+    const docs = await this.collection('inventoryEvents').find({ bakeryId }).sort({ createdAt: -1 }).toArray() as InventoryEventDoc[]
+    return docs.map(fromInventoryEvent)
+  }
+
+  async createInventoryEvent(event: InventoryEvent): Promise<InventoryEvent> {
+    await this.collection('inventoryEvents').insertOne({ _id: event.id, ...event })
+    return event
   }
 }
 

@@ -1,6 +1,8 @@
 import {
   BAKERY_TONES,
   FULFILLMENT_TYPES,
+  INGREDIENT_UNITS,
+  INVENTORY_EVENT_KINDS,
   ITEM_FULFILLMENT,
   REQUEST_STATUSES,
   WEEKDAYS,
@@ -10,14 +12,22 @@ import {
   type CatalogItemInput,
   type CatalogPhotoUpload,
   type FulfillmentType,
+  type IngredientInput,
+  type IngredientUnit,
+  type InventoryEventInput,
+  type InventoryEventKind,
   type ItemFulfillment,
   type OnboardingInput,
+  type RecipeInput,
   type RequestStatus,
   type SalesRow,
+  type BakerySiteInput,
   type ShopRequestInput,
   type StorefrontInput,
+  type WebsiteImportInput,
   type Weekday,
 } from '@/lib/workspace/types'
+import { parsePublicWebsiteUrl } from '@/lib/workspace/websiteImport'
 import { completeCatalogInput, DEFAULT_BAKERY_GOALS } from '@/lib/workspace/profile'
 import { WorkspaceValidationError } from '@/lib/workspace/errors'
 
@@ -325,6 +335,47 @@ export function parseProductionDate(value: unknown): string | undefined {
   return value
 }
 
+export function parseBakerySiteInput(value: unknown): BakerySiteInput {
+  const record = asRecord(value)
+  const issues: string[] = []
+  const about = typeof record.about === 'string' ? record.about.trim() : ''
+  if (record.about != null && typeof record.about !== 'string') {
+    issues.push('about must be a string.')
+  } else if (about.length > 800) {
+    issues.push('about must be 800 characters or fewer.')
+  }
+  if (issues.length > 0) {
+    throw new WorkspaceValidationError(issues)
+  }
+  return {
+    siteEnabled: record.siteEnabled !== false,
+    about,
+  }
+}
+
+export function parseWebsiteImportInput(value: unknown): WebsiteImportInput {
+  const record = asRecord(value)
+  const issues: string[] = []
+  const url = typeof record.url === 'string' ? record.url.trim() : ''
+  const html = typeof record.html === 'string' ? record.html : ''
+  if (record.url != null && typeof record.url !== 'string') issues.push('url must be a string.')
+  if (record.html != null && typeof record.html !== 'string') issues.push('html must be a string.')
+  if (!url && !html.trim()) issues.push('Provide a public https url or pasted HTML.')
+  if (url) {
+    try {
+      parsePublicWebsiteUrl(url)
+    } catch (error) {
+      if (error instanceof WorkspaceValidationError) issues.push(...error.issues)
+      else issues.push('url must be a public https address.')
+    }
+  }
+  if (html.length > 512_000) issues.push('html must be 512000 characters or fewer.')
+  if (issues.length > 0) {
+    throw new WorkspaceValidationError(issues)
+  }
+  return { url, html }
+}
+
 export function parseStorefrontSlug(value: unknown): string {
   if (typeof value !== 'string' || !/^[a-z0-9-]{3,80}$/.test(value)) {
     throw new WorkspaceValidationError(['Shop address is invalid.'])
@@ -501,4 +552,95 @@ export function parseBakeryId(value: unknown): string | undefined {
     throw new WorkspaceValidationError(['bakeryId must be a string.'])
   }
   return value.trim()
+}
+
+function parsePositiveQuantity(value: unknown, label: string, issues: string[]): number {
+  const quantity = parseNonNegativeInt(value, -1, 1_000_000, label, issues)
+  if (quantity <= 0) {
+    issues.push(`${label} must be an integer between 1 and 1000000.`)
+  }
+  return quantity
+}
+
+export function parseIngredientInput(value: unknown): IngredientInput {
+  const record = asRecord(value)
+  const issues: string[] = []
+  const name = readString(record, 'name', issues, 80)
+  const unitValue = typeof record.unit === 'string' ? record.unit : ''
+  if (!(INGREDIENT_UNITS as readonly string[]).includes(unitValue)) {
+    issues.push(`unit must be ${INGREDIENT_UNITS.join(', ')}.`)
+  }
+  const onHandQuantity = parseNonNegativeInt(record.onHandQuantity, 0, 1_000_000, 'onHandQuantity', issues)
+  let costPerUnitCents: number | null = null
+  if (record.costPerUnitCents != null && record.costPerUnitCents !== '') {
+    costPerUnitCents = parseNonNegativeInt(record.costPerUnitCents, -1, 1_000_000, 'costPerUnitCents', issues)
+    if (costPerUnitCents < 0) {
+      issues.push('costPerUnitCents must be an integer between 0 and 1000000.')
+      costPerUnitCents = null
+    }
+  }
+  if (issues.length > 0) {
+    throw new WorkspaceValidationError(issues)
+  }
+  return {
+    name,
+    unit: unitValue as IngredientUnit,
+    onHandQuantity,
+    costPerUnitCents,
+  }
+}
+
+export function parseRecipeInput(value: unknown): RecipeInput {
+  const record = asRecord(value)
+  const issues: string[] = []
+  const catalogItemId = readString(record, 'catalogItemId', issues, 80)
+  const yieldQuantity = parsePositiveQuantity(record.yieldQuantity ?? 1, 'yieldQuantity', issues)
+  const notes = typeof record.notes === 'string' ? record.notes.trim() : ''
+  if (notes.length > 500) issues.push('notes must be 500 characters or fewer.')
+  if (!Array.isArray(record.ingredients) || record.ingredients.length === 0) {
+    issues.push('ingredients must include at least one line.')
+  }
+  const ingredients = Array.isArray(record.ingredients)
+    ? record.ingredients.map((entry, index) => {
+      const line = entry && typeof entry === 'object' && !Array.isArray(entry) ? entry as Record<string, unknown> : {}
+      const ingredientId = typeof line.ingredientId === 'string' ? line.ingredientId.trim() : ''
+      if (!ingredientId) issues.push(`ingredients[${index}].ingredientId is required.`)
+      const quantity = parsePositiveQuantity(line.quantity, `ingredients[${index}].quantity`, issues)
+      return { ingredientId, quantity }
+    })
+    : []
+  if (ingredients.length > 40) issues.push('ingredients must contain 40 lines or fewer.')
+  if (issues.length > 0) {
+    throw new WorkspaceValidationError(issues)
+  }
+  return { catalogItemId, yieldQuantity, notes, ingredients }
+}
+
+export function parseInventoryEventInput(value: unknown, expectedKind?: InventoryEventKind): InventoryEventInput {
+  const record = asRecord(value)
+  const issues: string[] = []
+  const ingredientId = readString(record, 'ingredientId', issues, 80)
+  const kindValue = expectedKind ?? (typeof record.kind === 'string' ? record.kind : '')
+  if (!(INVENTORY_EVENT_KINDS as readonly string[]).includes(kindValue)) {
+    issues.push('kind must be purchase or waste.')
+  }
+  const quantity = parsePositiveQuantity(record.quantity, 'quantity', issues)
+  const occurredOn = typeof record.occurredOn === 'string' ? record.occurredOn.trim() : ''
+  if (!isCalendarDate(occurredOn)) {
+    issues.push('occurredOn must be a real calendar date in YYYY-MM-DD.')
+  }
+  const note = typeof record.note === 'string' ? record.note.trim() : ''
+  if (note.length > 240) issues.push('note must be 240 characters or fewer.')
+  let costCents: number | null = null
+  if (record.costCents != null && record.costCents !== '') {
+    costCents = parseNonNegativeInt(record.costCents, -1, 1_000_000, 'costCents', issues)
+    if (costCents < 0) {
+      issues.push('costCents must be an integer between 0 and 1000000.')
+      costCents = null
+    }
+  }
+  if (issues.length > 0) {
+    throw new WorkspaceValidationError(issues)
+  }
+  return { ingredientId, kind: kindValue as InventoryEventKind, quantity, costCents, occurredOn, note }
 }

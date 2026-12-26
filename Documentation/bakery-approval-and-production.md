@@ -26,8 +26,12 @@ Employees can read requests. They cannot change status. Invalid jumps, such as `
 - `/workspace/shop` shows a printable production list for a bakery calendar date
 - `GET /api/workspace/production?date=YYYY-MM-DD` returns the same list for a signed-in bakery member
 - The list includes `confirmed` and `ready` orders only
+- When a kitchen recipe exists, the list also shows scaled ingredient needs and shortfalls
+- Confirming an order does not subtract inventory
+- Catalog items without a recipe are listed under missing recipes
 - Another bakery cannot read the list
 - Impossible dates such as `2026-02-31` are rejected
+- Recipes, purchases, inventory, and waste are in `Documentation/bakery-recipes-inventory.md`
 
 ## Tests
 

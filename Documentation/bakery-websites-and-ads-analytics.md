@@ -35,4 +35,4 @@ Optional Meta Pixel and Google Ads tags use those same events. Prefer server-sid
 
 ## Current status
 
-Experimental request-shop pages now exist at `/shop` and `/shop/[slug]`, with bakery editing at `/workspace/shop`. Website import, custom domains, payments, and ads tracking stay later work.
+Experimental request-shop pages now exist at `/shop` and `/shop/[slug]`, with bakery editing at `/workspace/shop`. Experimental branded sites now exist at `/site` and `/site/[slug]`, with import preview at `/workspace/site`. See `Documentation/bakery-branded-sites.md`. Custom domains, payments, and ads tracking stay later work.

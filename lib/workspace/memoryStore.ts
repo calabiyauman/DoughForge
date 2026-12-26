@@ -1,7 +1,7 @@
 import { randomUUID } from 'crypto'
 import type { WorkspaceStore } from '@/lib/workspace/store'
 import { defaultStorefront, normalizeBakery, normalizeCatalogItem } from '@/lib/workspace/profile'
-import type { Bakery, Campaign, CatalogItem, CatalogItemInput, CatalogPhoto, CatalogPhotoUpload, Invoice, Location, Membership, OnboardingInput, RequestStatus, SalesRow, ShopRequest, StorefrontSettings } from '@/lib/workspace/types'
+import type { Bakery, Campaign, CatalogItem, CatalogItemInput, CatalogPhoto, CatalogPhotoUpload, Ingredient, IngredientInput, InventoryEvent, Invoice, Location, Membership, OnboardingInput, Recipe, RequestStatus, SalesRow, ShopRequest, StorefrontSettings } from '@/lib/workspace/types'
 
 export class MemoryWorkspaceStore implements WorkspaceStore {
   private bakeries = new Map<string, Bakery>()
@@ -13,6 +13,9 @@ export class MemoryWorkspaceStore implements WorkspaceStore {
   private sales: SalesRow[] = []
   private requests: ShopRequest[] = []
   private invoices: Invoice[] = []
+  private ingredients: Ingredient[] = []
+  private recipes: Recipe[] = []
+  private inventoryEvents: InventoryEvent[] = []
 
   async findMembershipsByUser(userId: string): Promise<Membership[]> {
     return this.memberships.filter((membership) => membership.userId === userId)
@@ -288,6 +291,69 @@ export class MemoryWorkspaceStore implements WorkspaceStore {
   async updateInvoice(invoice: Invoice): Promise<Invoice> {
     this.invoices = this.invoices.map((entry) => entry.id === invoice.id ? invoice : entry)
     return invoice
+  }
+
+  async listIngredients(bakeryId: string): Promise<Ingredient[]> {
+    return this.ingredients
+      .filter((ingredient) => ingredient.bakeryId === bakeryId)
+      .sort((a, b) => a.name.localeCompare(b.name))
+  }
+
+  async getIngredient(ingredientId: string): Promise<Ingredient | null> {
+    return this.ingredients.find((ingredient) => ingredient.id === ingredientId) ?? null
+  }
+
+  async createIngredient(bakeryId: string, input: IngredientInput, now: string): Promise<Ingredient> {
+    const ingredient: Ingredient = {
+      id: randomUUID(),
+      bakeryId,
+      name: input.name,
+      unit: input.unit,
+      onHandQuantity: input.onHandQuantity,
+      costPerUnitCents: input.costPerUnitCents ?? null,
+      createdAt: now,
+      updatedAt: now,
+    }
+    this.ingredients.push(ingredient)
+    return ingredient
+  }
+
+  async updateIngredient(ingredient: Ingredient): Promise<Ingredient> {
+    this.ingredients = this.ingredients.map((entry) => entry.id === ingredient.id ? ingredient : entry)
+    return ingredient
+  }
+
+  async listRecipes(bakeryId: string): Promise<Recipe[]> {
+    return this.recipes
+      .filter((recipe) => recipe.bakeryId === bakeryId)
+      .sort((a, b) => a.catalogItemName.localeCompare(b.catalogItemName))
+  }
+
+  async getRecipe(recipeId: string): Promise<Recipe | null> {
+    return this.recipes.find((recipe) => recipe.id === recipeId) ?? null
+  }
+
+  async getRecipeByCatalogItem(bakeryId: string, catalogItemId: string): Promise<Recipe | null> {
+    return this.recipes.find((recipe) => recipe.bakeryId === bakeryId && recipe.catalogItemId === catalogItemId) ?? null
+  }
+
+  async saveRecipe(recipe: Recipe): Promise<Recipe> {
+    const existing = this.recipes.find((entry) => entry.id === recipe.id)
+    this.recipes = existing
+      ? this.recipes.map((entry) => entry.id === recipe.id ? recipe : entry)
+      : [...this.recipes, recipe]
+    return recipe
+  }
+
+  async listInventoryEvents(bakeryId: string): Promise<InventoryEvent[]> {
+    return this.inventoryEvents
+      .filter((event) => event.bakeryId === bakeryId)
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+  }
+
+  async createInventoryEvent(event: InventoryEvent): Promise<InventoryEvent> {
+    this.inventoryEvents.push(event)
+    return event
   }
 
   async ensureIndexes(): Promise<void> {

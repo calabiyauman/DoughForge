@@ -77,6 +77,8 @@ test('request status moves through confirm, ready, and completed, and production
   const listed = await getProductionList(store, owner, preferredDate)
   assert.equal(listed.items[0]?.quantity, 2)
   assert.equal(listed.orders[0]?.customerName, 'Alex Baker')
+  assert.equal(listed.missingRecipes.includes(item.name), true)
+  assert.equal(listed.ingredients.length, 0)
 
   const otherList = await getProductionList(store, otherOwner, preferredDate)
   assert.equal(otherList.orders.length, 0)

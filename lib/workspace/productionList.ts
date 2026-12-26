@@ -1,8 +1,15 @@
-import type { Bakery, ProductionList, RequestStatus, ShopRequest } from '@/lib/workspace/types'
+import { buildIngredientNeeds } from '@/lib/workspace/inventory'
+import type { Bakery, Ingredient, ProductionList, Recipe, RequestStatus, ShopRequest } from '@/lib/workspace/types'
 
 const PRODUCTION_STATUSES: readonly RequestStatus[] = ['confirmed', 'ready']
 
-export function buildProductionList(bakery: Bakery, requests: ShopRequest[], date: string): ProductionList {
+export function buildProductionList(
+  bakery: Bakery,
+  requests: ShopRequest[],
+  date: string,
+  recipes: Recipe[] = [],
+  ingredients: Ingredient[] = []
+): ProductionList {
   const orders = requests
     .filter((request) => request.preferredDate === date && PRODUCTION_STATUSES.includes(request.status))
     .sort((left, right) => left.customerName.localeCompare(right.customerName) || left.createdAt.localeCompare(right.createdAt))
@@ -24,11 +31,15 @@ export function buildProductionList(bakery: Bakery, requests: ShopRequest[], dat
     }
   }
 
+  const items = [...quantities.values()].sort((left, right) => left.name.localeCompare(right.name))
+  const needs = buildIngredientNeeds(items, recipes, ingredients)
   return {
     date,
     timezone: bakery.timezone,
     bakeryName: bakery.name,
-    items: [...quantities.values()].sort((left, right) => left.name.localeCompare(right.name)),
+    items,
     orders,
+    ingredients: needs.ingredients,
+    missingRecipes: needs.missingRecipes,
   }
 }

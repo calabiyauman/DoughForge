@@ -17,6 +17,9 @@ export const DEFAULT_STOREFRONT: Omit<StorefrontSettings, 'slug'> = {
   freeDeliveryOverCents: 2500,
   depositPercent: 0,
   replyNote: 'No payment is taken here. After you request this order, we confirm timing, availability, and final pricing.',
+  siteEnabled: true,
+  about: '',
+  importedFromUrl: '',
 }
 
 export function slugifyBakeryName(name: string, bakeryId: string): string {
@@ -42,6 +45,9 @@ export function normalizeBakery(bakery: Bakery): Bakery {
       ...bakery.storefront,
       slug: bakery.storefront?.slug || slugifyBakeryName(bakery.name, bakery.id),
       depositPercent: Number.isFinite(bakery.storefront?.depositPercent) ? bakery.storefront.depositPercent : 0,
+      siteEnabled: bakery.storefront?.siteEnabled !== false,
+      about: bakery.storefront?.about ?? '',
+      importedFromUrl: bakery.storefront?.importedFromUrl ?? '',
     },
   }
 }

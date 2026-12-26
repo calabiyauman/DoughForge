@@ -46,6 +46,12 @@ export type RequestStatus = (typeof REQUEST_STATUSES)[number]
 export const INVOICE_STATUSES = ['open', 'deposit_recorded', 'recorded_paid', 'void'] as const
 export type InvoiceStatus = (typeof INVOICE_STATUSES)[number]
 
+export const INGREDIENT_UNITS = ['g', 'kg', 'oz', 'lb', 'ml', 'l', 'each', 'cup', 'tbsp', 'tsp'] as const
+export type IngredientUnit = (typeof INGREDIENT_UNITS)[number]
+
+export const INVENTORY_EVENT_KINDS = ['purchase', 'waste'] as const
+export type InventoryEventKind = (typeof INVENTORY_EVENT_KINDS)[number]
+
 export interface StorefrontSettings {
   slug: string
   enabled: boolean
@@ -59,6 +65,9 @@ export interface StorefrontSettings {
   freeDeliveryOverCents: number
   depositPercent: number
   replyNote: string
+  siteEnabled: boolean
+  about: string
+  importedFromUrl: string
 }
 
 export interface Bakery {
@@ -196,6 +205,9 @@ export interface WorkspaceSnapshot {
   photos: CatalogPhoto[]
   requests: ShopRequest[]
   invoices: Invoice[]
+  ingredients: Ingredient[]
+  recipes: Recipe[]
+  inventoryEvents: InventoryEvent[]
   usage: WorkspaceUsage
   recommendations: LocalRecommendations
 }
@@ -243,6 +255,46 @@ export interface PublicCatalogItem {
   noticeLabel: string
   fulfillment: ItemFulfillment
   ctaLabel: string
+}
+
+export interface PublicBakerySite {
+  bakery: {
+    name: string
+    timezone: string
+    branding: BakeryBranding
+    hours: BakeryHours[]
+    locations: Array<{ name: string; city: string; region: string }>
+    storefront: StorefrontSettings
+  }
+  catalog: PublicCatalogItem[]
+  shopOpen: boolean
+}
+
+export interface WebsiteMenuCue {
+  name: string
+  priceCents: number | null
+  description: string
+}
+
+export interface WebsiteImportPreview {
+  sourceUrl: string
+  name: string
+  intro: string
+  hoursNotes: string[]
+  locations: Array<{ name: string; city: string; region: string }>
+  menuCues: WebsiteMenuCue[]
+  photoUrls: string[]
+  notes: string[]
+}
+
+export interface WebsiteImportInput {
+  url: string
+  html: string
+}
+
+export interface BakerySiteInput {
+  siteEnabled: boolean
+  about: string
 }
 
 export interface PublicStorefront {
@@ -369,12 +421,23 @@ export interface ProductionListOrder {
   items: ShopRequestItem[]
 }
 
+export interface ProductionIngredientNeed {
+  ingredientId: string
+  name: string
+  unit: IngredientUnit
+  quantityNeeded: number
+  onHandQuantity: number
+  shortfall: number
+}
+
 export interface ProductionList {
   date: string
   timezone: string
   bakeryName: string
   items: ProductionListItem[]
   orders: ProductionListOrder[]
+  ingredients: ProductionIngredientNeed[]
+  missingRecipes: string[]
 }
 
 export interface Invoice {
@@ -394,4 +457,70 @@ export interface Invoice {
   note: string
   createdAt: string
   updatedAt: string
+}
+
+export interface Ingredient {
+  id: string
+  bakeryId: string
+  name: string
+  unit: IngredientUnit
+  onHandQuantity: number
+  costPerUnitCents: number | null
+  createdAt: string
+  updatedAt: string
+}
+
+export interface IngredientInput {
+  name: string
+  unit: IngredientUnit
+  onHandQuantity: number
+  costPerUnitCents?: number | null
+}
+
+export interface RecipeIngredient {
+  ingredientId: string
+  name: string
+  quantity: number
+  unit: IngredientUnit
+}
+
+export interface Recipe {
+  id: string
+  bakeryId: string
+  catalogItemId: string
+  catalogItemName: string
+  yieldQuantity: number
+  ingredients: RecipeIngredient[]
+  notes: string
+  createdAt: string
+  updatedAt: string
+}
+
+export interface RecipeInput {
+  catalogItemId: string
+  yieldQuantity: number
+  notes: string
+  ingredients: Array<{ ingredientId: string; quantity: number }>
+}
+
+export interface InventoryEvent {
+  id: string
+  bakeryId: string
+  ingredientId: string
+  ingredientName: string
+  kind: InventoryEventKind
+  quantity: number
+  costCents: number | null
+  occurredOn: string
+  note: string
+  createdAt: string
+}
+
+export interface InventoryEventInput {
+  ingredientId: string
+  kind: InventoryEventKind
+  quantity: number
+  costCents: number | null
+  occurredOn: string
+  note: string
 }

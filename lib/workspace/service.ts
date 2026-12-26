@@ -13,6 +13,7 @@ import { buildMarketingDrafts, formatCampaignDetail } from '@/lib/workspace/mark
 import { buildProductionList } from '@/lib/workspace/productionList'
 import { requestFitsCapacity, reservedQuantity } from '@/lib/workspace/capacity'
 import { applyRecordedDeposit, buildInvoiceFromRequest } from '@/lib/workspace/invoices'
+import { fetchPublicWebsiteHtml, parseWebsiteHtml } from '@/lib/workspace/websiteImport'
 import type { WorkspaceStore } from '@/lib/workspace/store'
 import { emptyUsage, snapshotUsageJson, usageFromSnapshotParts } from '@/lib/workspace/usage'
 import type {
@@ -21,19 +22,29 @@ import type {
   CatalogItem,
   CatalogItemInput,
   CatalogPhoto,
+  BakerySiteInput,
   CatalogPhotoUpload,
   GeneratedCampaignDraft,
+  Ingredient,
+  IngredientInput,
+  InventoryEvent,
+  InventoryEventInput,
   Invoice,
   MarketingDraftInput,
   Membership,
   OnboardingInput,
   ProductionList,
+  PublicBakerySite,
   PublicStorefront,
+  Recipe,
+  RecipeInput,
   RequestStatus,
   SalesRow,
   ShopRequest,
   ShopRequestInput,
   StorefrontInput,
+  WebsiteImportInput,
+  WebsiteImportPreview,
   WorkspaceActor,
   WorkspaceSnapshot,
 } from '@/lib/workspace/types'
@@ -82,6 +93,9 @@ async function buildSnapshot(store: WorkspaceStore, membership: Membership): Pro
   const locations = await store.listLocations(bakery.id)
   const requests = await store.listRequests(bakery.id)
   const invoices = await store.listInvoices(bakery.id)
+  const ingredients = await store.listIngredients(bakery.id)
+  const recipes = await store.listRecipes(bakery.id)
+  const inventoryEvents = await store.listInventoryEvents(bakery.id)
   const usage = usageFromSnapshotParts(
     snapshotUsageJson({ bakery, locations, campaigns, catalog, sales, photos }),
     catalog.length,
@@ -99,6 +113,9 @@ async function buildSnapshot(store: WorkspaceStore, membership: Membership): Pro
     photos,
     requests,
     invoices,
+    ingredients,
+    recipes,
+    inventoryEvents,
     usage,
     recommendations: buildLocalRecommendations(bakery, catalog, sales),
   }
@@ -435,6 +452,48 @@ export async function getPublicStorefront(store: WorkspaceStore, slug: string): 
   }
 }
 
+export async function getPublicBakerySite(store: WorkspaceStore, slug: string): Promise<PublicBakerySite> {
+  const bakery = await store.findBakeryBySlug(slug)
+  if (!bakery || !bakery.onboardingComplete || !bakery.storefront.siteEnabled) {
+    throw new WorkspaceNotFoundError('This bakery site is not available.')
+  }
+  const catalog = (await store.listCatalog(bakery.id)).filter((item) => item.listedOnShop).map(toPublicCatalogItem)
+  const locations = await store.listLocations(bakery.id)
+  return {
+    bakery: {
+      name: bakery.name,
+      timezone: bakery.timezone,
+      branding: bakery.branding,
+      hours: bakery.hours,
+      locations: locations.map((location) => ({ name: location.name, city: location.city, region: location.region })),
+      storefront: bakery.storefront,
+    },
+    catalog,
+    shopOpen: bakery.storefront.enabled,
+  }
+}
+
+export async function getPublicBakerySitePhoto(
+  store: WorkspaceStore,
+  slug: string,
+  photoId: string
+): Promise<{ photo: CatalogPhoto; bytes: Uint8Array }> {
+  const site = await getPublicBakerySite(store, slug)
+  const bakery = await store.findBakeryBySlug(slug)
+  if (!bakery) {
+    throw new WorkspaceNotFoundError('This bakery site is not available.')
+  }
+  const listed = site.catalog.some((item) => item.photoId === photoId)
+  if (!listed) {
+    throw new WorkspaceNotFoundError('Catalog photo was not found.')
+  }
+  const stored = await store.getPhotoBytes(photoId)
+  if (!stored || stored.photo.bakeryId !== bakery.id) {
+    throw new WorkspaceNotFoundError('Catalog photo was not found.')
+  }
+  return stored
+}
+
 export async function getPublicStorefrontPhoto(
   store: WorkspaceStore,
   slug: string,
@@ -613,7 +672,9 @@ export async function getProductionList(
   }
   const productionDate = date ?? calendarDateInTimeZone(new Date(), bakery.timezone)
   const requests = await store.listRequests(bakery.id)
-  return buildProductionList(bakery, requests, productionDate)
+  const recipes = await store.listRecipes(bakery.id)
+  const ingredients = await store.listIngredients(bakery.id)
+  return buildProductionList(bakery, requests, productionDate, recipes, ingredients)
 }
 
 function assertRequestTransition(from: RequestStatus, to: RequestStatus): void {
@@ -737,6 +798,262 @@ export async function createPublicShopRequest(
     createdAt: now,
     updatedAt: now,
   })
+}
+
+async function requireInventoryMembership(
+  store: WorkspaceStore,
+  actor: WorkspaceActor | null,
+  action: 'read-inventory' | 'write-inventory',
+  bakeryId?: string
+) {
+  const user = requireActor(actor)
+  const membership = await resolveMembership(store, user.userId, bakeryId)
+  if (!membership) {
+    throw new WorkspaceForbiddenError()
+  }
+  assertMembershipAction(membership, membership.bakeryId, action)
+  return membership
+}
+
+export async function addIngredient(
+  store: WorkspaceStore,
+  actor: WorkspaceActor | null,
+  input: IngredientInput,
+  bakeryId?: string
+): Promise<Ingredient> {
+  const membership = await requireInventoryMembership(store, actor, 'write-inventory', bakeryId)
+  const existing = await store.listIngredients(membership.bakeryId)
+  if (existing.some((ingredient) => ingredient.name.toLowerCase() === input.name.toLowerCase())) {
+    throw new WorkspaceValidationError(['An ingredient with that name already exists.'])
+  }
+  return store.createIngredient(membership.bakeryId, input, nowIso())
+}
+
+export async function updateIngredient(
+  store: WorkspaceStore,
+  actor: WorkspaceActor | null,
+  ingredientId: string,
+  input: IngredientInput,
+  bakeryId?: string
+): Promise<Ingredient> {
+  const membership = await requireInventoryMembership(store, actor, 'write-inventory', bakeryId)
+  const ingredient = await store.getIngredient(ingredientId)
+  if (!ingredient || ingredient.bakeryId !== membership.bakeryId) {
+    throw new WorkspaceNotFoundError('Ingredient was not found.')
+  }
+  const existing = await store.listIngredients(membership.bakeryId)
+  if (existing.some((entry) => entry.id !== ingredient.id && entry.name.toLowerCase() === input.name.toLowerCase())) {
+    throw new WorkspaceValidationError(['An ingredient with that name already exists.'])
+  }
+  return store.updateIngredient({
+    ...ingredient,
+    name: input.name,
+    unit: input.unit,
+    onHandQuantity: input.onHandQuantity,
+    costPerUnitCents: input.costPerUnitCents ?? null,
+    updatedAt: nowIso(),
+  })
+}
+
+export async function saveRecipe(
+  store: WorkspaceStore,
+  actor: WorkspaceActor | null,
+  input: RecipeInput,
+  bakeryId?: string
+): Promise<Recipe> {
+  const membership = await requireInventoryMembership(store, actor, 'write-inventory', bakeryId)
+  const catalogItem = await store.getCatalogItem(input.catalogItemId)
+  if (!catalogItem || catalogItem.bakeryId !== membership.bakeryId) {
+    throw new WorkspaceNotFoundError('Catalog item was not found.')
+  }
+  const bakeryIngredients = await store.listIngredients(membership.bakeryId)
+  const merged = new Map<string, number>()
+  for (const line of input.ingredients) {
+    merged.set(line.ingredientId, (merged.get(line.ingredientId) ?? 0) + line.quantity)
+  }
+  const lines = [...merged.entries()].map(([ingredientId, quantity]) => {
+    const ingredient = bakeryIngredients.find((entry) => entry.id === ingredientId)
+    if (!ingredient) {
+      throw new WorkspaceValidationError(['One of the recipe ingredients is not in this bakery inventory.'])
+    }
+    return {
+      ingredientId: ingredient.id,
+      name: ingredient.name,
+      quantity,
+      unit: ingredient.unit,
+    }
+  })
+  const now = nowIso()
+  const existing = await store.getRecipeByCatalogItem(membership.bakeryId, catalogItem.id)
+  return store.saveRecipe({
+    id: existing?.id ?? randomUUID(),
+    bakeryId: membership.bakeryId,
+    catalogItemId: catalogItem.id,
+    catalogItemName: catalogItem.name,
+    yieldQuantity: input.yieldQuantity,
+    ingredients: lines,
+    notes: input.notes,
+    createdAt: existing?.createdAt ?? now,
+    updatedAt: now,
+  })
+}
+
+async function recordInventoryEvent(
+  store: WorkspaceStore,
+  actor: WorkspaceActor | null,
+  kind: InventoryEvent['kind'],
+  input: InventoryEventInput,
+  bakeryId?: string
+): Promise<{ ingredient: Ingredient; event: InventoryEvent }> {
+  const membership = await requireInventoryMembership(store, actor, 'write-inventory', bakeryId)
+  const ingredient = await store.getIngredient(input.ingredientId)
+  if (!ingredient || ingredient.bakeryId !== membership.bakeryId) {
+    throw new WorkspaceNotFoundError('Ingredient was not found.')
+  }
+  let onHandQuantity = ingredient.onHandQuantity
+  switch (kind) {
+    case 'purchase':
+      onHandQuantity += input.quantity
+      break
+    case 'waste':
+      if (input.quantity > ingredient.onHandQuantity) {
+        throw new WorkspaceValidationError(['Waste quantity cannot exceed the amount on hand.'])
+      }
+      onHandQuantity -= input.quantity
+      break
+    default: {
+      const exhaustive: never = kind
+      return exhaustive
+    }
+  }
+  const now = nowIso()
+  const updated = await store.updateIngredient({ ...ingredient, onHandQuantity, updatedAt: now })
+  const event = await store.createInventoryEvent({
+    id: randomUUID(),
+    bakeryId: membership.bakeryId,
+    ingredientId: ingredient.id,
+    ingredientName: ingredient.name,
+    kind,
+    quantity: input.quantity,
+    costCents: kind === 'purchase' ? (input.costCents ?? null) : null,
+    occurredOn: input.occurredOn,
+    note: input.note,
+    createdAt: now,
+  })
+  return { ingredient: updated, event }
+}
+
+export async function recordIngredientPurchase(
+  store: WorkspaceStore,
+  actor: WorkspaceActor | null,
+  input: InventoryEventInput,
+  bakeryId?: string
+) {
+  return recordInventoryEvent(store, actor, 'purchase', input, bakeryId)
+}
+
+export async function recordIngredientWaste(
+  store: WorkspaceStore,
+  actor: WorkspaceActor | null,
+  input: InventoryEventInput,
+  bakeryId?: string
+) {
+  return recordInventoryEvent(store, actor, 'waste', input, bakeryId)
+}
+
+export async function updateBakerySiteSettings(
+  store: WorkspaceStore,
+  actor: WorkspaceActor | null,
+  input: BakerySiteInput,
+  bakeryId?: string
+) {
+  const user = requireActor(actor)
+  const membership = await resolveMembership(store, user.userId, bakeryId)
+  if (!membership) {
+    throw new WorkspaceForbiddenError()
+  }
+  assertMembershipAction(membership, membership.bakeryId, 'update-storefront')
+  const bakery = await store.getBakery(membership.bakeryId)
+  if (!bakery) {
+    throw new WorkspaceNotFoundError('Bakery profile was not found.')
+  }
+  return store.updateStorefront(bakery.id, {
+    ...bakery.storefront,
+    siteEnabled: input.siteEnabled,
+    about: input.about,
+  }, nowIso())
+}
+
+export async function previewWebsiteImport(
+  store: WorkspaceStore,
+  actor: WorkspaceActor | null,
+  input: WebsiteImportInput,
+  bakeryId?: string
+): Promise<WebsiteImportPreview> {
+  const user = requireActor(actor)
+  const membership = await resolveMembership(store, user.userId, bakeryId)
+  if (!membership) {
+    throw new WorkspaceForbiddenError()
+  }
+  assertMembershipAction(membership, membership.bakeryId, 'update-storefront')
+  if (input.html.trim()) {
+    return parseWebsiteHtml(input.html, input.url)
+  }
+  const fetched = await fetchPublicWebsiteHtml(input.url)
+  return parseWebsiteHtml(fetched.html, fetched.sourceUrl)
+}
+
+export async function applyWebsiteImport(
+  store: WorkspaceStore,
+  actor: WorkspaceActor | null,
+  input: WebsiteImportInput,
+  bakeryId?: string
+): Promise<{ bakeryName: string; createdItems: string[]; skippedItems: string[]; preview: WebsiteImportPreview }> {
+  const preview = await previewWebsiteImport(store, actor, input, bakeryId)
+  const user = requireActor(actor)
+  const membership = await resolveMembership(store, user.userId, bakeryId)
+  if (!membership) {
+    throw new WorkspaceForbiddenError()
+  }
+  assertMembershipAction(membership, membership.bakeryId, 'update-storefront')
+  assertMembershipAction(membership, membership.bakeryId, 'write-catalog')
+  const bakery = await store.getBakery(membership.bakeryId)
+  if (!bakery) {
+    throw new WorkspaceNotFoundError('Bakery profile was not found.')
+  }
+  await store.updateStorefront(bakery.id, {
+    ...bakery.storefront,
+    headline: preview.name || bakery.storefront.headline,
+    intro: preview.intro || bakery.storefront.intro,
+    about: preview.intro || bakery.storefront.about,
+    importedFromUrl: preview.sourceUrl,
+  }, nowIso())
+
+  const catalog = await store.listCatalog(bakery.id)
+  const existingNames = new Set(catalog.map((item) => item.name.toLowerCase()))
+  const createdItems: string[] = []
+  const skippedItems: string[] = []
+  for (const cue of preview.menuCues) {
+    if (existingNames.has(cue.name.toLowerCase())) {
+      skippedItems.push(cue.name)
+      continue
+    }
+    await store.createCatalogItem(bakery.id, {
+      name: cue.name,
+      priceCents: cue.priceCents ?? 0,
+      photoUrl: '',
+      photoId: '',
+      dailyCapacity: 12,
+      leadTimeHours: bakery.defaultLeadTimeHours,
+      description: cue.description,
+      category: 'Imported',
+      priceNote: cue.priceCents == null ? 'Confirm this imported price before listing.' : 'Imported price cue. Confirm before relying on it.',
+      listedOnShop: cue.priceCents != null,
+    }, nowIso())
+    existingNames.add(cue.name.toLowerCase())
+    createdItems.push(cue.name)
+  }
+  return { bakeryName: bakery.name, createdItems, skippedItems, preview }
 }
 
 export { emptyUsage }

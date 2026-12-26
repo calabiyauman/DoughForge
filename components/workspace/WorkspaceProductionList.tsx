@@ -41,6 +41,21 @@ export function WorkspaceProductionList({ initial }: { initial: ProductionList }
           ))}
         </ul>
       )}
+      {production.missingRecipes.length > 0 ? (
+        <p className="muted">Missing recipes: {production.missingRecipes.join(', ')}</p>
+      ) : null}
+      {production.ingredients.length > 0 ? (
+        <ul>
+          {production.ingredients.map((need) => (
+            <li key={need.ingredientId}>
+              <strong>{need.quantityNeeded} {need.unit} {need.name}</strong>
+              {' · '}
+              on hand {need.onHandQuantity} {need.unit}
+              {need.shortfall > 0 ? ` · short ${need.shortfall} ${need.unit}` : ''}
+            </li>
+          ))}
+        </ul>
+      ) : production.items.length > 0 ? <p className="muted">No scaled ingredient needs yet. Add kitchen recipes for these items.</p> : null}
       {production.orders.length > 0 ? (
         <ul>
           {production.orders.map((order) => (

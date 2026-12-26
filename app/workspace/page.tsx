@@ -49,7 +49,7 @@ export default async function WorkspacePage() {
         </p>
         <p className="muted">Estimated stored data: {snapshot.usage.estimatedStoredBytes} bytes. {snapshot.usage.costNote}</p>
       </div>
-      <p><a href={`/shop/${snapshot.bakery.storefront.slug}`}>Open public shop</a> · <a href="/workspace/shop">Edit shop and reservations</a></p>
+      <p><a href={`/site/${snapshot.bakery.storefront.slug}`}>Open bakery site</a> · <a href={`/shop/${snapshot.bakery.storefront.slug}`}>Open public shop</a> · <a href="/workspace/shop">Edit shop and reservations</a> · <a href="/workspace/kitchen">Kitchen inventory</a> · <a href="/workspace/site">Edit bakery site</a></p>
       <div className="card">
         <h2>Local recommendations</h2>
         <p>{snapshot.recommendations.goalNote}</p>

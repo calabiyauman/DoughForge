@@ -31,7 +31,7 @@ export default async function WorkspaceShopPage() {
     <main>
       <h1>Shop and reservations</h1>
       <p>Edit the public request shop, then confirm incoming orders, manage the waitlist, record invoices, and print the production list. Customers send a request. No payment is taken on this page.</p>
-      <p><a href={shopPath}>Open public shop</a></p>
+      <p><a href={shopPath}>Open public shop</a> · <a href={`/site/${snapshot.bakery.storefront.slug}`}>Open bakery site</a></p>
       <div className="card">
         <h2>Public shop settings</h2>
         <WorkspaceStorefrontForm settings={snapshot.bakery.storefront} canWrite={roleAllows(role, 'update-storefront')} />
@@ -42,7 +42,7 @@ export default async function WorkspaceShopPage() {
       </div>
       <div className="card">
         <h2>Production list</h2>
-        <p>Confirmed and ready orders for the selected bakery date. Print this list for the bake table. Waitlisted, requested, declined, and completed orders stay off the list.</p>
+        <p>Confirmed and ready orders for the selected bakery date. Print this list for the bake table. Recipe quantities are scaled from kitchen recipes when they exist. Waitlisted, requested, declined, and completed orders stay off the list.</p>
         <WorkspaceProductionList initial={production} />
       </div>
       <div className="card">

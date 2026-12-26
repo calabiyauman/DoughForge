@@ -9,7 +9,12 @@ import type {
   Membership,
   OnboardingInput,
   CampaignStatus,
+  Ingredient,
+  IngredientInput,
+  InventoryEvent,
   Invoice,
+  Recipe,
+  RecipeInput,
   RequestStatus,
   SalesRow,
   ShopRequest,
@@ -56,5 +61,15 @@ export interface WorkspaceStore {
   getInvoiceByRequest(requestId: string): Promise<Invoice | null>
   createInvoice(invoice: Invoice): Promise<Invoice>
   updateInvoice(invoice: Invoice): Promise<Invoice>
+  listIngredients(bakeryId: string): Promise<Ingredient[]>
+  getIngredient(ingredientId: string): Promise<Ingredient | null>
+  createIngredient(bakeryId: string, input: IngredientInput, now: string): Promise<Ingredient>
+  updateIngredient(ingredient: Ingredient): Promise<Ingredient>
+  listRecipes(bakeryId: string): Promise<Recipe[]>
+  getRecipe(recipeId: string): Promise<Recipe | null>
+  getRecipeByCatalogItem(bakeryId: string, catalogItemId: string): Promise<Recipe | null>
+  saveRecipe(recipe: Recipe): Promise<Recipe>
+  listInventoryEvents(bakeryId: string): Promise<InventoryEvent[]>
+  createInventoryEvent(event: InventoryEvent): Promise<InventoryEvent>
   ensureIndexes(): Promise<void>
 }

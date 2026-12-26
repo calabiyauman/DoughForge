@@ -31,6 +31,8 @@ If any required name is missing, or `BETTER_AUTH_SECRET` is shorter than 32 char
 4. `npm run dev`
 5. Open `/sign-up`, complete onboarding, save a campaign draft, sign out, and sign back in.
 
+`.npmrc` sets `legacy-peer-deps=true` so a clean install can keep Better Auth on Zod 4 while the OpenAI package still lists an optional Zod 3 peer. The app does not import Zod directly.
+
 Tests use an in-memory store and do not need Atlas:
 
 ```bash
@@ -46,13 +48,14 @@ Onboarding can fill sample values for Kay & Rose, Johnsonburg and Kane PA, `Amer
 ## Routes
 
 - `/sign-in`, `/sign-up`
-- `/workspace`, `/workspace/onboarding`, `/workspace/shop`
-- `/shop`, `/shop/[slug]`
+- `/workspace`, `/workspace/onboarding`, `/workspace/shop`, `/workspace/kitchen`, `/workspace/site`
+- `/shop`, `/shop/[slug]`, `/site`, `/site/[slug]`
 - `/api/auth/*`
-- `/api/workspace`, `/api/workspace/onboarding`, `/api/workspace/campaigns`, `/api/workspace/campaigns/generate`, `/api/workspace/campaigns/[id]/approve`, `/api/workspace/production`, `/api/workspace/invoices`, `/api/workspace/invoices/[id]/deposit`
+- `/api/workspace`, `/api/workspace/onboarding`, `/api/workspace/campaigns`, `/api/workspace/campaigns/generate`, `/api/workspace/campaigns/[id]/approve`, `/api/workspace/production`, `/api/workspace/invoices`, `/api/workspace/invoices/[id]/deposit`, `/api/workspace/ingredients`, `/api/workspace/ingredients/[id]`, `/api/workspace/recipes`, `/api/workspace/inventory/purchase`, `/api/workspace/inventory/waste`
 - `/api/workspace/catalog`, `/api/workspace/sales`, `/api/workspace/export`
-- `/api/workspace/photos`, `/api/workspace/health`
+- `/api/workspace/photos`, `/api/workspace/health`, `/api/workspace/site`, `/api/workspace/site/import`, `/api/workspace/site/import/apply`
+- `/api/site/[slug]`, `/api/site/[slug]/photos/[id]`
 
 ## Out of scope for this milestone
 
-Payments, SMS, social publishing, website import or site creation, ads analytics, production deploy, and live Kay & Rose data. Website and ads tracking plans live in `Documentation/bakery-websites-and-ads-analytics.md`. Experimental catalog, sales CSV, and backup work is in `Documentation/bakery-catalog-onboarding.md`. Workspace local recommendations are in `Documentation/bakery-local-recommendations.md`. Experimental marketing drafts are in `Documentation/bakery-marketing-drafts.md`. Campaign approval and production lists are in `Documentation/bakery-approval-and-production.md`. Waitlists, invoices, and recorded deposits are in `Documentation/bakery-waitlists-invoices.md`.
+Payments, SMS, social publishing, ads analytics, production deploy, and live Kay & Rose data. Website and ads tracking plans live in `Documentation/bakery-websites-and-ads-analytics.md`. Experimental catalog, sales CSV, and backup work is in `Documentation/bakery-catalog-onboarding.md`. Workspace local recommendations are in `Documentation/bakery-local-recommendations.md`. Experimental marketing drafts are in `Documentation/bakery-marketing-drafts.md`. Campaign approval and production lists are in `Documentation/bakery-approval-and-production.md`. Waitlists, invoices, and recorded deposits are in `Documentation/bakery-waitlists-invoices.md`. Recipes, ingredient purchases, inventory, and waste are in `Documentation/bakery-recipes-inventory.md`. Branded sites and website import are in `Documentation/bakery-branded-sites.md`.

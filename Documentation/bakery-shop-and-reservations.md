@@ -27,12 +27,13 @@ Signed-in owners and managers can:
 - Print a production list of confirmed and ready orders for a bakery date
 - Read local invoices and record deposits received outside DoughForge
 
-Employees can read requests, the production list, and invoices. They cannot change shop settings, request status, or recorded amounts. See `Documentation/bakery-approval-and-production.md` and `Documentation/bakery-waitlists-invoices.md`.
+Employees can read requests, the production list, invoices, and kitchen inventory. They cannot change shop settings, request status, or recorded amounts. See `Documentation/bakery-approval-and-production.md`, `Documentation/bakery-waitlists-invoices.md`, and `Documentation/bakery-recipes-inventory.md`.
 
 ## Routes
 
 - `/shop`, `/shop/[slug]`
-- `/workspace/shop`
+- `/site`, `/site/[slug]`
+- `/workspace/shop`, `/workspace/site`
 - `/api/storefront/[slug]`, `/api/storefront/[slug]/requests`, `/api/storefront/[slug]/photos/[id]`
 - `/api/workspace/storefront`, `/api/workspace/requests`, `/api/workspace/requests/[id]`, `/api/workspace/production`
 - `/api/workspace/invoices`, `/api/workspace/invoices/[id]/deposit`

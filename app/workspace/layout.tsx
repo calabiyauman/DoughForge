@@ -17,6 +17,8 @@ function WorkspaceSubnav() {
       <a href="/workspace">Workspace home</a>
       <a href="/workspace/onboarding">Onboarding</a>
       <a href="/workspace/shop">Shop settings</a>
+      <a href="/workspace/kitchen">Kitchen</a>
+      <a href="/workspace/site">Bakery site</a>
     </div>
   )
 }
