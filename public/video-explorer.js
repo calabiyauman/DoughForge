@@ -52,6 +52,7 @@ const videoExplorer = (() => {
     return '<article>'+link(url,'<img loading="lazy" referrerpolicy="no-referrer" alt="" src="https://i.ytimg.com/vi/'+esc(row.id)+'/mqdefault.jpg">'+esc(row.title))+
       (row.published?'<small>'+esc(row.channel)+' · '+new Date(row.published).toLocaleDateString()+'</small>':'')+
       (metrics?'<small>'+esc(metrics)+'</small>':'')+
+      '<a href="/recipe-lab?video='+esc(row.id)+'&amp;topic='+encodeURIComponent(response.status==='ok'?filters.topic||filters.category||row.title:row.title)+'">Develop recipe →</a>'+
       '<div><button type="button" data-video-save="'+i+'" '+(saved?'disabled>Saved':'>Save idea')+'</button>'+
       '<button type="button" data-video-plan="'+i+'">Plan campaign</button></div></article>'
   }

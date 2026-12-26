@@ -1,0 +1,18 @@
+.df-shell .recipe-lab{max-width:1060px;margin:24px auto 64px;padding:0 18px;color:var(--ink)}
+.recipe-lab h1,.recipe-lab h2{font:400 clamp(28px,4vw,42px)/1.15 var(--display);margin:14px 0}
+.recipe-lab h2{font-size:clamp(24px,3vw,32px)}
+.recipe-lab p{margin:12px 0;color:var(--quiet);line-height:1.55}
+.recipe-lab section{padding:clamp(16px,3vw,32px);background:white;border:1px solid var(--rule);border-radius:18px;margin:20px 0}
+.recipe-lab article{border-block-start:1px solid var(--rule);padding:16px 0}
+.recipe-lab fieldset,.recipe-lab label{min-width:0}
+.recipe-lab label{display:grid;gap:5px;font-size:14px;font-weight:600;margin:8px 0}
+.recipe-lab :is(input,textarea,select){width:100%;min-width:0;border:1px solid #b8bbc5;border-radius:8px;padding:10px;font-size:16px;font-weight:400;background:white}
+.recipe-lab a{color:var(--accent);text-decoration:underline}
+.recipe-lab button{background:var(--accent);color:white;padding:11px 16px;border-radius:10px;font-weight:600;margin:4px;min-height:44px}
+.recipe-lab .quiet{color:var(--accent);background:#eff2ff}
+.recipe-lab button:disabled{opacity:.55}
+.recipe-lab .lab-grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,185px),1fr))}
+.recipe-lab dl{padding:20px;background:#202436;color:white;border-radius:12px}
+.recipe-lab dd{font-size:25px;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.recipe-lab .lab-status{position:sticky;bottom:12px;background:#eff2ff;border:1px solid var(--accent);padding:10px;border-radius:12px;color:var(--ink)}
+@media print{.recipe-lab button,.recipe-lab .lab-status,body:has(.recipe-lab) :is(header,footer,nav){display:none}.recipe-lab dl{color:black;background:white}.recipe-lab article{break-inside:avoid}.recipe-lab textarea{height:12em}}
