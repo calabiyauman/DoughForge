@@ -89,6 +89,7 @@ export default async function WorkspacePage() {
       <div className="card">
         <h2>Local recommendations</h2>
         <p>Weekly goal · {snapshot.bakery.goals.weeklyOrders} orders · ${(snapshot.bakery.goals.weeklyRevenueCents / 100).toFixed(2)} in sales</p>
+        <a href="/studio.html#videos">Browse bakery videos →</a>
         <a href="/studio.html#trends">Explore public trends in the demo →</a>
         <p>{snapshot.recommendations.goalNote}</p>
         {snapshot.recommendations.unavailable.map((note) => <p key={note} className="muted">{note}</p>)}
