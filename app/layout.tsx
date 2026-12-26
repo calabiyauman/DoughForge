@@ -24,6 +24,7 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en">
+      <head><link rel="stylesheet" href="/bakery.css" /></head>
       <body className="font-sans antialiased">
         <SkipLink />
         <MarketingConsentBanner />

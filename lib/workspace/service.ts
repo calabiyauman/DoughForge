@@ -7,7 +7,7 @@ import {
   WorkspaceNotFoundError,
   WorkspaceValidationError,
 } from '@/lib/workspace/errors'
-import { assertKillSwitchOpen } from '@/lib/workspace/killSwitch'
+import { assertKillSwitchOpen, isKillSwitchSurfaceDisabled } from '@/lib/workspace/killSwitch'
 import {
   catalogItemIsPubliclyListed,
   expiredShopMessage,
@@ -401,8 +401,13 @@ export async function generateCampaignDraft(
   const sales = await store.listSales(bakery.id)
   const recommendations = buildLocalRecommendations(bakery, catalog, sales)
   const recommendation = recommendations.items.find((entry) => entry.catalogItemId === item.id) ?? null
+  const today = calendarDateInTimeZone(new Date(), bakery.timezone)
+  const canOrder = !isKillSwitchSurfaceDisabled('public-shop')
+    && shopLinkState(bakery.storefront, today) === 'open'
+    && catalogItemIsPubliclyListed(item, seasonalWindowIsOpen(bakery.storefront, today))
   const drafts = buildMarketingDrafts({
     bakery,
+    canOrder,
     locations,
     item,
     recommendation,

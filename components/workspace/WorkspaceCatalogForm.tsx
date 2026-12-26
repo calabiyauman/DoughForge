@@ -1,5 +1,6 @@
 'use client'
 
+import { useRouter } from 'next/navigation'
 import { FormEvent, useState } from 'react'
 import type { CatalogItem, ItemFulfillment, Location } from '@/lib/workspace/types'
 
@@ -28,7 +29,7 @@ function emptyDraft(locations: Location[]) {
     priceNote: '',
     noticeLabel: '',
     fulfillment: 'both' as ItemFulfillment,
-    listedOnShop: true,
+    listedOnShop: false,
     seasonal: false,
     ctaLabel: 'Add to request',
   }
@@ -43,6 +44,8 @@ export function WorkspaceCatalogForm({
   locations: Location[]
   canWrite: boolean
 }) {
+  const router = useRouter()
+  const [saved, setSaved] = useState('')
   const [catalog, setCatalog] = useState(items)
   const [editingId, setEditingId] = useState('')
   const [draft, setDraft] = useState(() => emptyDraft(locations))
@@ -50,6 +53,7 @@ export function WorkspaceCatalogForm({
   const [pending, setPending] = useState(false)
 
   function startEdit(item: CatalogItem) {
+    setSaved('')
     setEditingId(item.id)
     setDraft({
       name: item.name,
@@ -131,6 +135,8 @@ export function WorkspaceCatalogForm({
         : [...current, payload.item]
       return next.sort((a, b) => a.name.localeCompare(b.name))
     })
+    setSaved(payload.item.name)
+    router.refresh()
     setEditingId('')
     setDraft(emptyDraft(locations))
   }
@@ -144,6 +150,7 @@ export function WorkspaceCatalogForm({
 
   return (
     <div>
+      {saved && <p role="status">{saved} saved. <a href="#campaigns">Plan a campaign →</a></p>}
       {canWrite ? (
         <form onSubmit={onSubmit}>
           <label>Item name<input value={draft.name} onChange={(event) => setDraft((current) => ({ ...current, name: event.target.value }))} required /></label>
@@ -199,7 +206,7 @@ export function WorkspaceCatalogForm({
               />
             </label>
           ))}
-          {error ? <p className="error">{error}</p> : null}
+          {error ? <p role="alert" className="error">{error}</p> : null}
           <button type="submit" disabled={pending}>{pending ? 'Saving…' : editingId ? 'Save catalog item' : 'Add catalog item'}</button>
         </form>
       ) : (

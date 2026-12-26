@@ -30,13 +30,9 @@ export default async function WorkspaceShopPage() {
   return (
     <main id="main-content">
       <h1>Shop and reservations</h1>
-      <p>Edit the public request shop, then confirm incoming orders, manage the waitlist, record invoices, and print the production list. Customers send a request. No payment is taken on this page.</p>
+      <p>Review requests, plan the bake and record deposits. Recording a deposit does not charge the customer.</p>
       <p><a href={shopPath}>Open public shop</a> · <a href={`/site/${snapshot.bakery.storefront.slug}`}>Open bakery site</a></p>
-      <div className="card">
-        <h2>Public shop settings</h2>
-        <WorkspaceStorefrontForm settings={snapshot.bakery.storefront} canWrite={roleAllows(role, 'update-storefront')} />
-      </div>
-      <div className="card">
+      <div className="card" id="requests">
         <h2>Incoming requests</h2>
         <WorkspaceRequestInbox requests={snapshot.requests} canWrite={roleAllows(role, 'write-requests')} />
       </div>
@@ -48,6 +44,10 @@ export default async function WorkspaceShopPage() {
       <div className="card">
         <h2>Invoices and deposits</h2>
         <WorkspaceInvoiceList invoices={snapshot.invoices} canWrite={roleAllows(role, 'write-invoices')} />
+      </div>
+      <div className="card">
+        <h2>Public shop settings</h2>
+        <WorkspaceStorefrontForm settings={snapshot.bakery.storefront} canWrite={roleAllows(role, 'update-storefront')} />
       </div>
     </main>
   )

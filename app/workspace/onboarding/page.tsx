@@ -19,12 +19,12 @@ export default async function OnboardingPage() {
 
   return (
     <main id="main-content">
-      <h1>Bakery onboarding</h1>
+      <h1>{snapshot ? 'Bakery profile' : 'Set up your bakery'}</h1>
       {newOnboardingDisabled ? (
         <p>{killSwitchMessage('new-onboarding')} Existing bakery owners can still open the workspace and export data.</p>
       ) : (
         <>
-          <p>Three short steps cover bakery details, locations and hours, then goals and voice. You can start from the Kay & Rose pilot fixture, which is sample data only.</p>
+          <p>Set your locations, hours and weekly goals. These details guide your product listings and drafts.</p>
           <WorkspaceOnboardingForm initial={snapshot} />
         </>
       )}

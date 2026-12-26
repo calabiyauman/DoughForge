@@ -15,13 +15,14 @@ export const metadata = {
 function WorkspaceSubnav() {
   return (
     <div className="df-subnav">
-      <a href="/workspace">Workspace home</a>
-      <a href="/workspace/onboarding">Onboarding</a>
-      <a href="/workspace/shop">Shop settings</a>
+      <a href="/workspace">Overview</a>
+      <a href="/workspace#campaigns">Campaigns</a>
+      <a href="/workspace#catalog">Products</a>
+      <a href="/workspace/onboarding">Bakery profile</a>
+      <a href="/workspace/shop">Orders &amp; pickup</a>
       <a href="/workspace/kitchen">Kitchen</a>
       <a href="/workspace/site">Bakery site</a>
-      <a href="/workspace/context">AI context</a>
-      <a href="/workspace">Ads</a>
+      <a href="/workspace/context">Bakery notes</a>
       <a href="/workspace/support">Support</a>
     </div>
   )

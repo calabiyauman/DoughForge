@@ -1,5 +1,6 @@
 'use client'
 
+import { useRouter } from 'next/navigation'
 import { FormEvent, useState } from 'react'
 import type { Campaign, CatalogItem, MarketingChannelDraft } from '@/lib/workspace/types'
 
@@ -27,10 +28,13 @@ export function WorkspaceCampaignForm({
   catalog: CatalogItem[]
   canApprove: boolean
 }) {
+  const router = useRouter()
   const [items, setItems] = useState(campaigns)
   const [title, setTitle] = useState('')
   const [detail, setDetail] = useState('')
-  const [catalogItemId, setCatalogItemId] = useState(catalog[0]?.id ?? '')
+  const [chosen, setCatalogItemId] = useState('')
+  const product = catalog.find(item => item.id === chosen) ?? catalog[0]
+  const catalogItemId = product?.id ?? ''
   const [ownerNote, setOwnerNote] = useState('')
   const [channels, setChannels] = useState<MarketingChannelDraft[]>([])
   const [photoNote, setPhotoNote] = useState('')
@@ -52,6 +56,7 @@ export function WorkspaceCampaignForm({
       setError(payload.error || 'Could not save the campaign draft.')
       return
     }
+    router.refresh()
     setItems((current) => [payload.campaign, ...current])
     setTitle('')
     setDetail('')
@@ -72,6 +77,7 @@ export function WorkspaceCampaignForm({
       setError(payload.error || 'Could not generate the campaign draft.')
       return
     }
+    router.refresh()
     setItems((current) => [payload.campaign, ...current])
     setChannels(payload.channels ?? [])
     setPhotoNote(payload.photoNote ?? '')
@@ -92,48 +98,54 @@ export function WorkspaceCampaignForm({
       setError(payload.error || 'Could not approve the campaign draft.')
       return
     }
+    router.refresh()
     setItems((current) => current.map((campaign) => campaign.id === id ? payload.campaign : campaign))
   }
 
   return (
     <div>
-      <form onSubmit={onGenerate}>
+      {catalog.length === 0 ? <p><a href="#catalog">View the catalog</a> or write a draft below.</p> : <form onSubmit={onGenerate}>
         <label>Catalog item
-          <select value={catalogItemId} onChange={(event) => setCatalogItemId(event.target.value)} required>
-            {catalog.length === 0 ? <option value="">Add a catalog item first</option> : null}
+          <select value={catalogItemId} onChange={(event) => { setCatalogItemId(event.target.value); setChannels([]); setPhotoNote('') }} required>
             {catalog.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
           </select>
         </label>
-        <label>Owner note<textarea value={ownerNote} onChange={(event) => setOwnerNote(event.target.value)} rows={2} placeholder="Optional fact the bakery wants in the draft" /></label>
+        {product?.photoId && <img src={`/api/workspace/photos/${product.photoId}`} alt={product.name} className="thumb" />}
+        {product && <p>{product.name} · ${(product.priceCents / 100).toFixed(2)} · {product.leadTimeHours} hours of notice</p>}
+        <label>What makes this special today?<textarea value={ownerNote} onChange={(event) => setOwnerNote(event.target.value)} rows={2} placeholder="For example, we picked the berries this morning." /></label>
         <button type="submit" disabled={pending || !catalogItemId}>{pending ? 'Generating…' : 'Generate Facebook, Instagram, and email drafts'}</button>
-      </form>
+      </form>}
       {photoNote ? <p className="muted">{photoNote}</p> : null}
       {channels.map((channel) => (
         <p key={channel.channel}>
           <strong>{channelLabel(channel.channel)}</strong>
           {channel.subject ? <> · {channel.subject}</> : null}
           <br />
-          <span className="muted">{channel.body}</span>
+          <span className="muted draft-copy">{channel.body}</span>
         </p>
       ))}
-      <form onSubmit={onSubmit}>
+      <form id="manual-draft" onSubmit={onSubmit}>
+        <h3>Write your own draft</h3>
         <label>Campaign title<input value={title} onChange={(event) => setTitle(event.target.value)} required /></label>
         <label>Details<textarea value={detail} onChange={(event) => setDetail(event.target.value)} rows={4} /></label>
-        {error ? <p className="error">{error}</p> : null}
+        {error ? <p role="alert" className="error">{error}</p> : null}
         <button type="submit" disabled={pending}>{pending ? 'Saving…' : 'Save draft'}</button>
       </form>
-      <ul>
+      <h3 id="saved-drafts">Saved campaigns</h3>
+      {items.length === 0 && <p>Your first saved campaign will appear here.</p>}
+      <ul className="draft-list">
         {items.map((campaign) => (
           <li key={campaign.id}>
-            <strong>{campaign.title}</strong> · {campaign.status}
-            <br />
-            <span className="muted">{campaign.detail}</span>
+            <details>
+              <summary>{campaign.title} · {campaign.status}</summary>
+              <p className="draft-copy">{campaign.detail}</p>
             {canApprove && campaign.status === 'draft' ? (
               <>
                 <br />
                 <button type="button" className="secondary" disabled={pending} onClick={() => void onApprove(campaign.id)}>Approve draft</button>
               </>
             ) : null}
+            </details>
           </li>
         ))}
       </ul>

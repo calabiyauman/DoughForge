@@ -1,6 +1,10 @@
 # DoughForge commercial launch handoff
 
-Start work now on milestone 1. This is a multi-bakery SaaS with Kay & Rose as pilot. Help busy bakers use their own pictures and actual specials to turn seasonal demand into profitable orders. Measure time saved and incremental contribution after costs. Track progress in this file. Future milestones are planning context, not permission for external side effects.
+Use [the first-release checklist](Documentation/first-release.md) for current scope, acceptance checks and pilot blockers. Earlier milestone notes are historical. Local account registration and fresh login passed before this redesign. Candidate preview validation is still open.
+
+## Product direction
+
+This is a multi-bakery SaaS with Kay & Rose as pilot. Help busy bakers use their own pictures and actual specials to turn seasonal demand into profitable orders. Measure time saved and incremental contribution after costs. Track progress in this file. Future milestones are planning context, not permission for external side effects.
 
 ## Working safely
 

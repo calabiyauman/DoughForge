@@ -102,6 +102,7 @@ export function buildMarketingDrafts(input: {
   bakery: Bakery
   locations: Location[]
   item: CatalogItem
+  canOrder?: boolean
   recommendation?: LocalItemRecommendation | null
   ownerNote?: string
 }): {
@@ -114,9 +115,9 @@ export function buildMarketingDrafts(input: {
   const { bakery, locations, item } = input
   const ownerNote = input.ownerNote?.trim() ?? ''
   const price = money(item.priceCents)
-  const pickup = pickupLine(locations)
+  const pickup = item.fulfillment === 'local_delivery' ? 'Local delivery.' : pickupLine(locations)
   const notice = item.noticeLabel || `${item.leadTimeHours}-hour notice`
-  const shopPath = bakery.storefront.enabled && item.listedOnShop ? `/shop/${bakery.storefront.slug}` : ''
+  const shopPath = input.canOrder !== false && bakery.storefront.enabled && item.listedOnShop ? `/shop/${bakery.storefront.slug}` : ''
   const description = item.description.trim()
   const lead = toneLead(bakery.tone, bakery.name, item.name)
   const facts = [description, `${item.name} starts at ${price}.`, pickup, notice, shopPath ? `Request this item at ${shopPath}.` : '']

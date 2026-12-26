@@ -1,14 +1,45 @@
 import { FirstPartyAnalyticsBeacon } from '@/components/analytics/FirstPartyAnalyticsBeacon'
+import { AppChrome } from '@/components/brand/AppChrome'
 
-export const metadata = {title:'DoughForge | Bakery marketing studio',description:'Plan weekly specials, turn bakery photos into posts and organize preorders.'}
-export default function Home(){return <>
-<FirstPartyAnalyticsBeacon path="/" surface="doughforge" />
-<main className="df" id="main-content">
-<style>{`
-body:has(.df){margin:0;background:#fbfaf6;color:#202435}.df{font-family:Arial,sans-serif;max-width:1440px;margin:auto;padding:0 6vw 40px}.df nav,.df footer{display:flex;align-items:center;justify-content:space-between;padding:25px 0;gap:16px;flex-wrap:wrap}.df strong{font-size:25px;letter-spacing:-1.2px;display:flex;align-items:center;gap:9px}.df strong svg{width:38px}.df{overflow-x:clip;max-width:100%}.df a{display:inline-flex;align-items:center;min-height:44px;text-decoration:none;color:inherit;font-weight:600;font-size:15px}.df .links{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:12px 20px}.df .cta{display:inline-flex;align-items:center;background:#344ddb;color:white;border-radius:30px;padding:15px 24px;min-height:44px}.df section{display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:6%;padding:36px 0 60px}.df h1{font:normal clamp(56px,6.4vw,105px)/.99 Georgia,serif;letter-spacing:-.06em;margin:0;color:#202435}.df em{color:#354edb}.df p{font:normal 19px/1.55 Arial,sans-serif;color:#515665;max-width:480px;margin:24px 0 30px}.df figure{position:relative;margin:0;max-width:100%}.df img{width:100%;max-width:100%;height:clamp(450px,42vw,630px);object-fit:cover;border-radius:28px}.df figcaption{position:absolute;bottom:6%;left:-5%;background:white;border-radius:18px;padding:18px 22px;box-shadow:0 8px 40px #0002;color:#222733;font-size:16px;width:min(340px,94%)}.df small{display:block;color:#616677;font-size:14px;margin:12px 0}.df figcaption b{display:block;color:#354edb;margin-bottom:5px;font-size:14px}.df footer{border-top:1px solid #d9d9d9;flex-wrap:wrap}.df footer small{margin:0}.df a:hover{opacity:.8}.df a:focus-visible{outline:2px solid #354edb;outline-offset:2px}@media(max-width:760px){.df{padding-left:5vw;padding-right:5vw}.df section{display:flex;flex-direction:column;gap:28px;align-items:stretch;padding:25px 0}.df strong{font-size:20px}.df img{height:390px}.df figcaption{left:3%;right:3%;width:auto}.df p{font-size:17px;max-width:100%}.df nav a{font-size:14px}.df h1{font-size:clamp(40px,12vw,56px)}}
-`}</style>
-<nav><strong><svg viewBox="0 0 40 40"><rect width="40" height="40" rx="12" fill="#354edb"/><path d="M8 26C4 12 24 6 32 17Q36 24 30 29H11Z" fill="white"/><path d="M13 12l4 7m4-8 4 7" stroke="#354edb" strokeWidth="3" strokeLinecap="round"/></svg>DoughForge</strong><div className="links"><a href="/studio.html">Studio</a><a href="/studio.html#trends">Trends</a><a href="/shop">Shop</a><a href="/sign-in">Workspace</a><a href="/cutter">Cookie cutter</a></div></nav>
-<section><div><h1>Fresh out of<br/>the oven.<br/><em>Ready to post.</em></h1><p>Share a photo and a few details about your bakery’s special. DoughForge drafts your social posts and email, then helps you plan pickups and track preorders.</p><a className="cta" href="/studio.html">Try the bakery studio</a><small>Free demo · No sign-in · Saves on this device</small></div>
-<figure><img src="https://www.kayandrose.com/featured/strawberry-bow-cakes.jpg" alt="Strawberry bow cakes from Kay and Rose Bakery"/><figcaption><b>Today’s photo prompt</b>Before you box those cakes, can you snap a photo and share the pickup details?</figcaption></figure></section>
-<footer><small>Photography by Kay &amp; Rose Bakery</small><a href="/studio.html#trends">Explore bakery trends</a></footer></main>
-</>}
+export const metadata = {
+  title: 'DoughForge | Bakery marketing studio',
+  description: 'Plan weekly specials, draft posts from bakery photos and organize preorders.',
+}
+
+export default function Home() {
+  return (
+    <AppChrome className="landing" footerNote="Photography by Kay & Rose Bakery">
+      <FirstPartyAnalyticsBeacon path="/" surface="doughforge" />
+      <main id="main-content">
+        <section className="showcase">
+          <div>
+            <span className="overline">Marketing for independent bakeries</span>
+            <h1>Fresh out of<br />the oven.<br /><em>Ready to post.</em></h1>
+            <p>See what’s trending, choose a special and turn a bakery photo into social posts and an email. Review your drafts and organize pickups in one place.</p>
+            <a className="df-cta" href="/studio.html">Try the bakery studio <span aria-hidden="true">→</span></a>
+            <small>No sign-in needed. Demo changes stay in this browser.</small>
+          </div>
+          <figure>
+            <img src="https://www.kayandrose.com/featured/strawberry-bow-cakes.jpg" alt="Strawberry bow cakes from Kay & Rose Bakery" />
+            <figcaption><span className="overline">Sample draft</span>Strawberry bow cakes are back for Saturday. Which pickup spot works for you, Johnsonburg or Kane?</figcaption>
+          </figure>
+        </section>
+        <section className="journey" aria-label="Plan a special">
+          <a href="/studio.html#trends"><span className="overline">01 · Plan</span>Explore bakery trends ↗</a>
+          <a href="/studio.html#photos"><span className="overline">02 · Create</span>Start with a photo ↗</a>
+          <a href="/shop"><span className="overline">03 · Preorders</span>Visit the sample shop ↗</a>
+        </section>
+        <section className="welcome" aria-labelledby="workspace-title">
+          <div>
+            <span className="overline">Your bakery workspace</span>
+            <h2 id="workspace-title">Keep the whole team on the same page.</h2>
+            <p>Save products, review drafts and manage order requests by location. Demo data stays separate. You decide what to share.</p>
+          </div>
+          <a className="df-cta" href="/sign-up">Set up your bakery →</a>
+        </section>
+        <style>{`.landing .tool-link{min-height:44px}`}</style>
+        <a href="/cutter" className="tool-link">Design a cookie cutter</a>
+      </main>
+    </AppChrome>
+  )
+}

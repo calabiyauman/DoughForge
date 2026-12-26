@@ -26,7 +26,7 @@ export function WorkspaceOnboardingForm({ initial }: { initial: WorkspaceSnapsho
   const [weeklyRevenue, setWeeklyRevenue] = useState(String(((initial?.bakery.goals.weeklyRevenueCents ?? 120000) / 100).toFixed(2)))
   const [voiceSample, setVoiceSample] = useState(initial?.bakery.voiceSample ?? '')
   const [defaultLeadTimeHours, setDefaultLeadTimeHours] = useState(String(initial?.bakery.defaultLeadTimeHours ?? 24))
-  const [seedSampleCatalog, setSeedSampleCatalog] = useState((initial?.catalog.length ?? 0) === 0)
+  const [seedSampleCatalog, setSeedSampleCatalog] = useState(false)
   const [error, setError] = useState('')
   const [pending, setPending] = useState(false)
 
@@ -37,7 +37,7 @@ export function WorkspaceOnboardingForm({ initial }: { initial: WorkspaceSnapsho
   ]
 
   function applyPilotFixture() {
-    setName(KAY_AND_ROSE_PILOT_FIXTURE.name)
+    setName('Sample Bakery')
     setTimezone(KAY_AND_ROSE_PILOT_FIXTURE.timezone)
     setTone(KAY_AND_ROSE_PILOT_FIXTURE.tone)
     setPrimaryColor(KAY_AND_ROSE_PILOT_FIXTURE.branding.primaryColor)
@@ -47,7 +47,7 @@ export function WorkspaceOnboardingForm({ initial }: { initial: WorkspaceSnapsho
     setWeeklyRevenue(String((KAY_AND_ROSE_PILOT_FIXTURE.goals.weeklyRevenueCents / 100).toFixed(2)))
     setVoiceSample(KAY_AND_ROSE_PILOT_FIXTURE.voiceSample)
     setDefaultLeadTimeHours(String(KAY_AND_ROSE_PILOT_FIXTURE.defaultLeadTimeHours))
-    setSeedSampleCatalog(true)
+    setSeedSampleCatalog(false)
   }
 
   async function saveProfile() {
@@ -93,7 +93,7 @@ export function WorkspaceOnboardingForm({ initial }: { initial: WorkspaceSnapsho
 
   return (
     <form onSubmit={onSubmit}>
-      <p className="muted">Most bakeries can finish these three steps in under 15 minutes. The Kay & Rose fixture fills sample values only.</p>
+      <p className="muted">Step {step + 1} of {STEPS.length} · {STEPS[step]}</p>
       <div className="steps">
         {STEPS.map((label, index) => (
           <button key={label} type="button" className={index === step ? '' : 'secondary'} onClick={() => setStep(index)}>
@@ -106,7 +106,7 @@ export function WorkspaceOnboardingForm({ initial }: { initial: WorkspaceSnapsho
           <li key={item.label}>{item.done ? 'Ready' : 'Needed'} · {item.label}</li>
         ))}
       </ul>
-      <button type="button" className="secondary" onClick={applyPilotFixture}>Use Kay & Rose pilot fixture</button>
+      {!initial && step === 0 && <button type="button" className="secondary" onClick={applyPilotFixture}>Fill in a sample bakery</button>}
       {step === 0 ? (
         <>
           <label>Bakery name<input value={name} onChange={(event) => setName(event.target.value)} required /></label>
@@ -158,7 +158,7 @@ export function WorkspaceOnboardingForm({ initial }: { initial: WorkspaceSnapsho
           <label>Voice sample<textarea value={voiceSample} onChange={(event) => setVoiceSample(event.target.value)} rows={3} /></label>
           <label>
             <input type="checkbox" checked={seedSampleCatalog} onChange={(event) => setSeedSampleCatalog(event.target.checked)} />
-            Add sample catalog items if this bakery has none yet
+            Add sample products to an empty catalog. They will be listed publicly.
           </label>
         </>
       ) : null}

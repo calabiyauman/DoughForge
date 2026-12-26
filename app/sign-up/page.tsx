@@ -32,7 +32,7 @@ export default function SignUpPage() {
     <AppChrome className="ws auth" styles={workspaceStyles} footerNote="Existing browser demo records are never uploaded.">
       <main id="main-content">
         <h1>Create a bakery account</h1>
-        <p>The first account becomes the bakery owner. Existing browser demo records are never uploaded.</p>
+        <p>Set up your bakery as its owner. Your demo photos and drafts stay in this browser.</p>
         <form onSubmit={onSubmit}>
           <label htmlFor="sign-up-name">Name<input id="sign-up-name" autoComplete="name" value={name} onChange={(event) => setName(event.target.value)} required /></label>
           <label htmlFor="sign-up-email">Email<input id="sign-up-email" type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} required /></label>
