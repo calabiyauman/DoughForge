@@ -146,54 +146,27 @@
 }
 
 .df-consent {
-  position: relative;
-  z-index: 40;
-  margin: 0;
-  padding: 16px 6vw 20px;
-  background: #202435;
-  color: #fbfaf6;
-  box-shadow: 0 8px 30px #00000022;
-}
-.df-consent h2 {
-  margin: 0 0 8px;
-  font: normal 22px/1.2 Georgia, serif;
-  color: #fbfaf6;
-}
-.df-consent p {
-  margin: 0 0 12px;
-  color: #d9dbe6;
-  max-width: 820px;
-}
-.df-consent-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-}
-.df-consent button {
-  border: 0;
-  border-radius: 30px;
-  min-height: 44px;
-  min-width: 44px;
-  padding: 12px 18px;
-  background: #344ddb;
-  color: white;
-  font-weight: 700;
-  cursor: pointer;
-}
-.df-consent button.secondary {
-  background: white;
+  margin: 12px auto;
+  max-width: 740px;
+  padding: 16px 20px;
   color: #202435;
+  background: white;
+  border: 1px solid #e3dfd6;
+  border-radius: 16px;
 }
-.df-consent-quiet {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
+.df-consent h2 { font: 600 17px/1.35 var(--face); }
+.df-consent p { margin: 6px 0 12px; color: #585c69; font-size: 14px; }
+.df-consent-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.df-consent button,.df-consent-quiet button {
+  min-height: 44px;
+  padding: 8px 14px;
+  border: 1px solid #b8bbc5;
+  border-radius: 10px;
+  font-weight: 600;
 }
-.df-consent-quiet p {
-  margin: 0;
-}
+.df-consent-quiet { text-align: right; padding-inline: 4vw; }
+.df-consent-quiet button { font-size: 13px; border: none; color: #585c69; text-decoration: underline; }
+@media print { .df-consent,.df-consent-quiet { display: none; } }
 
 @layer utilities {
   .text-shadow {

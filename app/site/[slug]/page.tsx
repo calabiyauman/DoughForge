@@ -38,7 +38,7 @@ export default async function BakerySitePage({ params }: { params: { slug: strin
     return (
       <>
         <FirstPartyAnalyticsBeacon path={`/site/${slug}`} surface="site" slug={slug} />
-        <BakeryAdsTags tags={adsTags} />
+        <BakeryAdsTags slug={slug} tags={adsTags} />
         <SiteClient site={site} slug={slug} />
       </>
     )

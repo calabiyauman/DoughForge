@@ -1,7 +1,6 @@
 import './globals.css'
 import './brand.css'
 import type { Metadata } from 'next'
-import { MarketingConsentBanner } from '@/components/analytics/MarketingConsentBanner'
 import { SkipLink } from '@/components/brand/SkipLink'
 
 export const metadata: Metadata = {
@@ -27,7 +26,6 @@ export default function RootLayout({
       <head><link rel="stylesheet" href="/bakery.css" /></head>
       <body className="font-sans antialiased">
         <SkipLink />
-        <MarketingConsentBanner />
         {children}
       </body>
     </html>

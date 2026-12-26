@@ -4,6 +4,12 @@ Open /recipe-lab from a Videos card or Kitchen. Anyone can calculate a test batc
 
 The existing server OPENAI_API_KEY enables generation. OPENAI_RECIPE_MODEL defaults to gpt-5.4-mini independently of shape generation. No YouTube key is needed for manual recipes. The draft endpoint uses MongoDB hourly counters for up to eight attempts per bakery and 60 across the database. These count attempts including failed requests. Configure spend controls independently. Monitor and periodically purge old recipeLabLimits counters.
 
+## Quick start
+
+Try the cookie example without signing in. For local costing paste one ingredient per line, such as "250 g flour" or "2 each eggs". Include "Makes 12" or fill in the yield afterward. Enter a quote like "$12 for 5 lb" when asked. Exact inventory matches use compatible units. Check prior purchase units before accepting prices.
+
+With AI enabled, start from text or an authorized photo. Revise a draft with a request like "Make 24 instead". The current method, quantities, ingredient names, yield and requested change go to OpenAI. Supplier and inventory records stay in DoughForge. The most recent AI revision can be undone in this tab. Review changes before saving.
+
 ## Pilot checks
 
 - Compare 1,200 g flour from a $11 bag weighing 10 kg with a second quote. Expect $1.32 used. With 200 g on hand expect one full bag to buy.

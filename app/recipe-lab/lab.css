@@ -16,3 +16,25 @@
 .recipe-lab dd{font-size:25px;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
 .recipe-lab .lab-status{position:sticky;bottom:12px;background:#eff2ff;border:1px solid var(--accent);padding:10px;border-radius:12px;color:var(--ink)}
 @media print{.recipe-lab button,.recipe-lab .lab-status,body:has(.recipe-lab) :is(header,footer,nav){display:none}.recipe-lab dl{color:black;background:white}.recipe-lab article{break-inside:avoid}.recipe-lab textarea{height:12em}}
+
+.df-shell .recipe-lab{max-width:870px;overflow-wrap:anywhere}
+.recipe-lab .lab-start{margin:clamp(30px,8vh,96px) auto;text-align:center}
+.recipe-lab .lab-start h1{font-size:clamp(36px,6vw,60px);letter-spacing:-.035em}
+.recipe-lab .eyebrow{color:var(--accent);font-size:12px;font-weight:750;letter-spacing:.14em;text-transform:uppercase}
+.recipe-lab .composer{box-shadow:0 10px 36px #3528160b;padding:18px;text-align:left}
+.recipe-lab .composer:focus-within{border-color:var(--accent)}
+.recipe-lab .composer textarea{border:none;font:18px/1.55 var(--face);resize:vertical}
+.recipe-lab .lab-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:space-between}
+.recipe-lab .lab-actions input{flex:1 1 180px}
+.recipe-lab .lab-start>.lab-actions{justify-content:center}
+.recipe-lab .attach{position:relative;overflow:hidden;cursor:pointer;padding:12px;color:var(--accent)}
+.recipe-lab .attach:focus-within{outline:2px solid var(--accent)}
+.recipe-lab .attach input{position:absolute;inset:0;opacity:0;cursor:pointer}
+.recipe-lab article{padding:2px 0}
+.recipe-lab .line-toggle{background:transparent;color:var(--ink);display:flex;align-items:center;justify-content:space-between;width:100%;margin:0;text-align:left;gap:12px;padding:14px 4px}
+.recipe-lab .line-toggle:hover{background:#f7f7fc}
+.recipe-lab .line-toggle span:last-child{color:var(--accent);white-space:nowrap;font-variant-numeric:tabular-nums}
+.recipe-lab summary{padding:16px 0;cursor:pointer;font-weight:650;border-top:1px solid var(--rule)}
+.recipe-lab .print-line{display:none}
+@media(max-width:550px){.recipe-lab .lab-actions button{flex:1 1 auto}.recipe-lab .lab-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.recipe-lab dl.lab-grid>div:last-child{grid-column:1/-1}}
+@media print{.recipe-lab .print-line{display:block}.recipe-lab details,.recipe-lab .composer,.recipe-lab .lab-actions{display:none}}

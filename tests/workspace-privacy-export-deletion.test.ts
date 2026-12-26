@@ -296,7 +296,11 @@ test('marketing consent defaults to denied and public pages stay fail-closed', (
   assert.equal(marketingPixelsEnabled('granted'), true)
   assert.equal(publicPagesSetAdvertisingCookies(), false)
 
-  assert.match(layout, /MarketingConsentBanner/)
+  assert.doesNotMatch(layout, /MarketingConsentBanner/)
+  const tags = readFileSync(path.join(root, 'components/analytics/BakeryAdsTags.tsx'), 'utf8')
+  assert.match(tags, /if\(!bakeryAdsAreConfigured\(tags\)\)return null/)
+  assert.match(tags, /MARKETING_CONSENT_STORAGE_KEY,slug,tags.metaPixelId,tags.googleAdsId/)
+  assert.match(tags, /<MarketingConsentBanner/)
   assert.match(banner, /DEFAULT_MARKETING_CONSENT/)
   assert.match(banner, /localStorage/)
   assert.doesNotMatch(banner, /document\.cookie/)

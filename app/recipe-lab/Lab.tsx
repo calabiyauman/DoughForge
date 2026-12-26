@@ -4,12 +4,10 @@ import { useState } from 'react'
 import { INGREDIENT_UNITS, type IngredientUnit as Unit } from '@/lib/workspace/types'
 import { amount, batchCost, convert, lineCost, parseDraft, wholePacks } from '@/lib/workspace/recipeLab'
 
-type Stock={id:string;name:string;unit:Unit;onHand:number;price:{size:number;cents:number;label:string}|null}
+import { matchLine, blank, readList, readQuote, type Stock, type Row } from '@/lib/workspace/labAssistant'
 type Product={id:string;name:string;priceCents:number;exists:boolean}
 type Props={topic:string;video:string;bakeryId?:string;ai:boolean;stock:Stock[];catalog:Product[]}
 const money=(n:number|null|undefined)=>n==null?'—':n.toLocaleString('en-US',{style:'currency',currency:'USD'})
-const blank=(name='',quantity='',unit:Unit='g')=>({name,quantity,unit,id:'',size:'',packUnit:unit,dollars:'',supplier:''})
-type Row=ReturnType<typeof blank>
 
 async function frame(file:File) {
   if (file.size>10000000 || !['image/jpeg','image/png','image/webp'].includes(file.type)) throw Error()
@@ -32,6 +30,10 @@ export function Lab({topic,video,bakeryId,ai,stock,catalog}:Props) {
   const [minutes,setMinutes]=useState('0'), [rate,setRate]=useState('0'), [extras,setExtras]=useState('0')
   const [busy,setBusy]=useState(false), [message,setMessage]=useState(''), [product,setProduct]=useState('')
   const [saved,setSaved]=useState<string[]>([])
+  const [active,setActive]=useState(false), [sample,setSample]=useState(false)
+  const [change,setChange]=useState(''), [quote,setQuote]=useState(''), [issue,setIssue]=useState('')
+  const [editing,setEditing]=useState<number|null>(null)
+  const [undo,setUndo]=useState<{rows:Row[];method:string;units:string}|null>(null)
   const chosen=catalog.find(p=>p.id===product)
   const next='/recipe-lab?'+new URLSearchParams({topic,video})
   function patch(i:number,changes:Partial<Row>){
@@ -53,15 +55,44 @@ export function Lab({topic,video,bakeryId,ai,stock,catalog}:Props) {
   const totals=ready?batchCost(details.map(d=>d.cost),units,minutes,rate,extras,sale,target):null
   const cash=totals?details.reduce((sum,d,i)=>sum+d.packs!*Number(rows[i].dollars),0):null
   const canSave=ready&&chosen&&Number.isInteger(amount(units))&&details.every(d=>d.item&&d.quantity!==null&&d.quantity>0&&Number.isInteger(d.quantity))
-  async function request(action:'save'|'draft') {
-    if (action==='draft' && (method||rows.some(r=>r.name||r.quantity||r.dollars)) &&
-       !confirm('Replace this working formula and its quotes with a new draft?')) return
+  function start(nextRows:Row[],count:string,example=false) {
+    setRows(nextRows)
+    setUnits(count)
+    setActive(true)
+    setSample(example)
+    setMessage('')
+    setQuote('')
+    setIssue('')
+    setEditing(null)
+    window.scrollTo(0,0)
+  }
+  function paste() {
+    const parsed=readList(topic&&notes.startsWith(topic+'\n')?notes.slice(topic.length):notes)
+    if (!parsed) return setMessage('Use one ingredient per line, like 250 g flour or 2 each eggs. Include Makes 12 for the yield. No lines were imported.')
+    start(parsed.lines.map(line=>matchLine(line,stock)),parsed.count)
+  }
+  function example() {
+    start([['Peanut butter','250','500','4.50'],['Sugar','180','1000','2.40'],['Eggs','1','12','3.60']]
+      .map(([name,q,size,dollars],i)=>({...blank(name,q,i===2?'each':'g'),size,dollars,supplier:'Sample'})),'12',true)
+    setSale('2.50')
+    setMinutes('20')
+    setRate('18')
+    setExtras('1.20')
+    setMethod('Mix, portion into 12 cookies and flatten with a fork. Test at 350°F for 10–12 minutes. Check doneness and cool. Contains peanuts and egg.')
+  }
+  const missing=details.findIndex((d,i)=>!rows[i].name.trim()||d.quantity===null||d.cost===null)
+  const current=missing<0?null:rows[missing]
+  const countMissing=details.filter((d,i)=>!rows[i].name.trim()||d.quantity===null||d.cost===null).length
+  const canRevise=!!parseDraft({yieldQuantity:Number(units),method,ingredients:rows.map(r=>({...r,quantity:Number(r.quantity)}))})
+  async function request(action:'save'|'draft'|'revise') {
     if (action==='save' && !confirm('Have you tested this recipe and checked the ingredients and yield? '+(chosen?.exists||saved.includes(product)?'Replace the current recipe for ':'Save recipe for ')+chosen?.name+'?')) return
     setBusy(true)
     setMessage('')
     try {
-      const draft=action==='draft'
-      const body=draft?{bakeryId,notes,image}:{bakeryId,catalogItemId:product,notes:method,yieldQuantity:Number(units),
+      const draft=action!=='save'
+      const body=action==='revise'?{bakeryId,notes:change,image:'',current:{method,yieldQuantity:Number(units),
+        ingredients:rows.map(({name,unit,quantity})=>({name,unit,quantity:Number(quantity)}))}}:
+        draft?{bakeryId,notes:notes.trim()||'Suggest a test recipe for this bakery photo.',image}:{bakeryId,catalogItemId:product,notes:method,yieldQuantity:Number(units),
         ingredients:details.map(d=>({ingredientId:d.item?.id,quantity:d.quantity}))}
       const response=await fetch('/api/workspace/'+(draft?'recipe-lab':'recipes'),{
         method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
@@ -73,10 +104,11 @@ export function Lab({topic,video,bakeryId,ai,stock,catalog}:Props) {
       }
       const result=parseDraft(data)
       if (!result) return setMessage('Draft unavailable. Continue manually.')
-      setRows(result.ingredients.map(l=>blank(l.name,String(l.quantity),l.unit)))
+      if(action==='revise')setUndo({rows,method,units})
+      start(result.ingredients.map(l=>matchLine(l,stock,action==='revise'?rows:[])),String(result.yieldQuantity))
       setMethod(result.method)
-      setUnits(String(result.yieldQuantity))
-      setMessage('Estimated test formula ready. Review each quantity and match ingredients to your inventory.')
+      setChange('')
+      setImage('')
     } catch {setMessage('Could not confirm the request. Check your kitchen before retrying.')}
     finally {setBusy(false)}
   }
@@ -86,13 +118,17 @@ export function Lab({topic,video,bakeryId,ai,stock,catalog}:Props) {
   function measure(label:string,value:Unit,change:(u:Unit)=>void){
     return <label>{label}<select value={value} onChange={e=>change(e.target.value as Unit)}>{INGREDIENT_UNITS.map(u=><option key={u}>{u}</option>)}</select></label>
   }
-  return <>
-    <fieldset disabled={busy}>
-      <section>
-        <h2>01 &nbsp; What are you making?</h2>
-        {video&&<a target="_blank" rel="noreferrer" href={'https://www.youtube.com/watch?v='+video}>Watch the source on YouTube ↗</a>}
-        <label>Product and observations<textarea maxLength={3000} rows={3} value={notes} onChange={e=>setNotes(e.target.value)} placeholder="Describe the crumb, filling, shaping technique and desired batch size."/></label>
-        {ai?<><label>Optional still image you have permission to share<input type="file" accept="image/jpeg,image/png,image/webp" onChange={async e=>{
+  const status=(busy||message)&&<p className="lab-status" role="status">{busy?'Working…':message} <button disabled={busy} onClick={()=>setMessage('')}>Dismiss</button></p>
+  if(!active)return <fieldset disabled={busy} className="lab-start">
+    <span className="eyebrow">Recipe Lab</span>
+    <h1>What are you baking?</h1>
+    {video&&<a href={'https://www.youtube.com/watch?v='+video} target="_blank" rel="noreferrer">Rewatch the inspiration on YouTube ↗</a>}
+    <section className="composer">
+      <textarea aria-label="Baking idea or ingredients" rows={4} maxLength={3000} value={notes}
+        onChange={e=>setNotes(e.target.value)}
+        placeholder={ai?'Try “Make 24 cinnamon rolls with a maple glaze” or paste a recipe.':'Paste ingredients, one per line.\nMakes 12\n250 g flour\n2 each eggs'}/>
+      <div className="lab-actions">
+        {ai&&<label key={String(!!image)} className="attach">{image?'Change photo':'+ Add photo'}<input type="file" accept="image/jpeg,image/png,image/webp" onChange={async e=>{
           const input=e.target, file=input.files?.[0]
           setImage('')
           if(!file)return
@@ -100,20 +136,81 @@ export function Lab({topic,video,bakeryId,ai,stock,catalog}:Props) {
           try {setImage(await frame(file));setMessage('Frame ready.')}
           catch {input.value='';setMessage('Select a smaller JPG, PNG or WebP under 10 MB.')}
           finally {setBusy(false)}
-        }}/></label>
-        <p>Generating sends only the observations and selected frame to OpenAI. The original video stays on its platform. API usage may incur charges.</p>
-        <button disabled={!notes.trim()} onClick={()=>request('draft')}>Generate test recipe</button></>:
-        <p>{bakeryId?'AI is unavailable in this environment.':<a href={'/sign-in?next='+encodeURIComponent(next)}>Sign in as an owner or manager for AI and inventory</a>} You can cost a recipe manually here.</p>}
-        <label>Test method and assumptions<textarea maxLength={500} rows={4} value={method} onChange={e=>setMethod(e.target.value)}/></label>
-        <p>Test the batch and verify allergens, cooking, storage and yield before selling. This worksheet resets when you leave. Print to keep your estimates.</p>
-      </section>
-      <section><h2>02 &nbsp; Price the ingredients</h2>
-        <p>Enter the whole pack price including delivery. Compare a local quote with your recorded cost. Units use US volume measures and weight ounces.</p>
+        }}/></label>}
+        {image&&<button className="quiet" onClick={()=>{setImage('');setMessage('')}}>Remove photo</button>}
+        <button className={ai?'quiet':''} onClick={paste}>Use ingredient list</button>
+        {ai&&<button disabled={!notes.trim()&&!image} onClick={()=>request('draft')}>Draft my recipe →</button>}
+      </div>
+    </section>
+    {ai?<p>Drafting sends your text and optional photo to OpenAI. Use a photo you can share. API charges may apply.</p>:
+      <p>{bakeryId?'AI is unavailable here.':<a href={'/sign-in?next='+encodeURIComponent(next)}>Sign in for AI drafts from an idea or photo</a>} · Paste a list to calculate costs here.</p>}
+    <div className="lab-actions">
+      <button className="quiet" onClick={example}>Try a cookie example</button>
+      <button className="quiet" onClick={()=>{start([blank()],'');setEditing(0)}}>Start from scratch</button>
+    </div>
+    {status}
+  </fieldset>
+
+  return <>
+    <fieldset disabled={busy}>
+      <div className="lab-actions"><span className="eyebrow">{sample?'Example · Illustrative prices':'Recipe Lab · Test batch'}</span>
+      <button className="quiet" onClick={()=>{if(confirm('Discard this worksheet and start again?'))window.location.reload()}}>Start over</button></div>
+      <h1>{sample?'Peanut butter cookies':chosen?.name||(readList(notes)?'Your test batch':'')||notes.split('\n')[0].slice(0,64)||'Your test batch'}</h1>
+      {video&&!sample&&<a target="_blank" rel="noreferrer" href={'https://www.youtube.com/watch?v='+video}>Watch source ↗</a>}
+      <div className="lab-grid">
+        {field('Sellable units',units,setUnits)}{field('Price per unit ($)',sale,setSale)}
+      </div>
+      {totals?<><dl className="lab-grid">
+        <div><dt>Cost per unit</dt><dd>{money(totals.each)}</dd></div>
+        <div><dt>Price for {target}% margin</dt><dd>{money(totals.suggested)}</dd></div>
+        <div><dt>Batch contribution</dt><dd>{money(totals.contribution)}</dd></div>
+      </dl>
+      <p>{money(totals.total)} per batch · {money(cash)} for whole packs{totals.margin!==null?' · '+totals.margin.toFixed(1)+'% margin':''}. Assumes all units sell.</p>
+      {(!Number(minutes)||!Number(rate)||!Number(extras))&&<p>Includes {money(Number(minutes)*Number(rate)/60)} labor and {money(Number(extras))} other costs. Review before pricing.</p>}</>:null}
+      {current&&editing===null&&<section className="lab-question" key={missing}>
+        <span className="eyebrow">{countMissing} {countMissing===1?'ingredient needs':'ingredients need'} review</span>
+        {current.name&&amount(current.quantity)&&details[missing].quantity!==null?<>
+          <h2>What do you pay for {current.name}?</h2>
+          {details[missing].previous&&<button onClick={()=>{
+            const {previous,item}=details[missing]
+            patch(missing,{supplier:previous!.label,size:String(previous!.size),packUnit:item!.unit,dollars:String(previous!.cents/100)})
+            setQuote('');setIssue('')
+          }}>Use {details[missing].previous!.label} · {money(details[missing].previous!.cents/100)} for {details[missing].previous!.size} {details[missing].item!.unit}</button>}
+          {details[missing].previous&&<p>Confirm the pack unit matches your receipt before using it.</p>}
+          <form className="lab-actions" onSubmit={e=>{
+            e.preventDefault()
+            const price=readQuote(quote)
+            if(!price||convert(1,current.unit,price.packUnit)===null)return setIssue('Use a price and compatible pack size, like $8 for 500 '+current.unit+'.')
+            patch(missing,{...price,supplier:''})
+            setIssue('');setQuote('')
+          }}>
+            <input aria-label={'Pack price for '+current.name} placeholder={'$8 for '+(current.unit==='each'?'12':'500')+' '+current.unit} value={quote} onChange={e=>setQuote(e.target.value)}/>
+            <button>Apply price</button>
+          </form>
+          {issue&&<p role="alert">{issue}</p>}
+        </>:<h2>Check ingredient {missing+1}</h2>}
+        <button className="quiet" onClick={()=>{setEditing(missing);setQuote('');setIssue('');requestAnimationFrame(()=>document.getElementById('line-'+missing)?.scrollIntoView())}}>Edit ingredient</button>
+      </section>}
+      {!totals&&!current&&<p role="status">Check your whole yield, duplicate ingredients and batch costs below.</p>}
+      {ai&&!sample&&canRevise&&<section className="composer">
+        <label>Adjust with AI<input value={change} maxLength={1000} onChange={e=>setChange(e.target.value)} placeholder="Make 24 instead, and use less sugar"/></label>
+        <button disabled={!change.trim()} onClick={()=>request('revise')}>Revise draft</button>
+        <p>Sends the recipe and request to OpenAI. Your prices stay here. Recheck yield, labor and quotes after changes.</p>
+      </section>}
+      {undo&&<button className="quiet" onClick={()=>{start(undo.rows,undo.units);setMethod(undo.method);setUndo(null)}}>Undo recipe revision</button>}
+      <section>
+        <h2>Ingredients · {money(totals?.ingredients)}</h2>
         {rows.map((row,i)=>{
           const {item,previous,cost,quantity,packs,comparison,short}=details[i]
-          return <article key={i}>
+          return <article key={i} id={'line-'+i}>
+            <button aria-expanded={editing===i} className="line-toggle" onClick={()=>{setQuote('');setIssue('');setEditing(editing===i?null:i)}}>
+              <span>{row.name||'New ingredient'} · {row.quantity} {row.unit}{item?' · Kitchen':''}</span>
+              <span>{cost===null?'Review':money(cost)} {editing===i?'−':'+'}</span>
+            </button>
+            <div className="print-line">{row.name} · {row.quantity} {row.unit} · {money(cost)} used · {row.supplier} {row.dollars?'$'+row.dollars+' for '+row.size+' '+row.packUnit:''} · Buy {packs??'—'} packs</div>
+            {editing===i&&<>
             <div className="lab-grid">
-              <label>Ingredient {i+1}<input value={row.name} readOnly={!!item} onChange={e=>patch(i,{name:e.target.value})}/></label>
+              <label>Ingredient {i+1}<input value={row.name} readOnly={!!item} onChange={e=>patch(i,{name:e.target.value,dollars:'',size:'',supplier:''})}/></label>
               {stock.length>0&&<label>Match stock<select value={row.id} onChange={e=>{
                 const match=stock.find(s=>s.id===e.target.value)
                 patch(i,{id:e.target.value,name:match?.name??row.name,size:'',dollars:'',supplier:'',packUnit:match?.unit??row.unit})
@@ -131,35 +228,37 @@ export function Lab({topic,video,bakeryId,ai,stock,catalog}:Props) {
               {field('Pack price ($)',row.dollars,dollars=>patch(i,{dollars}))}
             </div>
             <p><strong>{money(cost)} used</strong> · {packs??'—'} packs to buy {quantity===null||convert(1,row.unit,row.packUnit)===null?' · Incompatible units. Weigh the ingredient first.':''}</p>
-            {rows.length>1&&<button className="quiet" onClick={()=>setRows(rows.filter((_,k)=>k!==i))}>Remove ingredient {i+1}</button>}
+            {rows.length>1&&<button className="quiet" onClick={()=>{setRows(rows.filter((_,k)=>k!==i));setEditing(null)}}>Remove ingredient {i+1}</button>}
+            <button onClick={()=>setEditing(null)}>Done</button></>}
           </article>
         })}
-        <button disabled={rows.length>=40} onClick={()=>setRows([...rows,blank()])}>Add ingredient</button>
+        <button disabled={rows.length>=40} onClick={()=>{setEditing(rows.length);setRows([...rows,blank()]);setIssue('');setQuote('')}}>Add ingredient</button>
         {!unique&&<p>Combine duplicate ingredient lines to count stock once.</p>}
       </section>
-      <section><h2>03 &nbsp; Check the margin</h2>
+      <details><summary>Labor, packaging and target margin</summary>
+        <div className="lab-grid">
+          {field('Labor minutes',minutes,setMinutes)}{field('Hourly cost ($)',rate,setRate)}
+          {field('Other batch costs ($)',extras,setExtras)}{field('Target margin (%)',target,setTarget)}
+        </div>
+        <p>Include packaging, delivery and waste once. Unmatched lines assume no stock. Use a target from 0 to under 100%.</p>
+      </details>
+      <details open={!!method}><summary>Test method</summary>
+        <textarea aria-label="Test method" maxLength={500} rows={4} value={method} onChange={e=>setMethod(e.target.value)}/>
+      </details>
+      <div className="print-line">{method} · Labor {minutes} min at ${rate}/hour · Other costs ${extras}</div>
+      <p>Verify allergens, method and yield before selling. Print to keep estimates before leaving.</p>
+      <button className="quiet" onClick={()=>window.print()}>Print recipe</button>
+      {bakeryId&&!sample&&<details><summary>Save to Kitchen</summary>
         {bakeryId&&<label>Kitchen product<select value={product} onChange={e=>{
           setProduct(e.target.value)
           const p=catalog.find(c=>c.id===e.target.value)
           if(p)setSale(String(p.priceCents/100))
         }}><option value="">Select a product</option>{catalog.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label>}
-        <div className="lab-grid">
-          {field('Sellable units',units,setUnits)}{field('Price per unit ($)',sale,setSale)}
-          {field('Labor minutes',minutes,setMinutes)}{field('Hourly cost ($)',rate,setRate)}
-          {field('Other batch costs ($)',extras,setExtras)}{field('Target margin (%)',target,setTarget)}
-        </div>
-        <p>Include packaging, utilities and waste in other costs. The estimate assumes all units sell and excludes any expenses you leave out.</p>
-        {!totals&&<p>Complete every ingredient, compatible pack price, whole yield and cost field to calculate totals.</p>}
-        <dl className="lab-grid">
-          {Object.entries({'Ingredients used':money(totals?.ingredients),'Cash for packs':money(cash),'Batch cost':money(totals?.total),'Cost per unit':money(totals?.each),
-            'Batch contribution':money(totals?.contribution),'Margin':totals?.margin==null?'—':totals.margin.toFixed(1)+'%','Target unit price':money(totals?.suggested)}).map(([k,v])=><div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
-        </dl>
-        <p>Unmatched ingredients assume zero stock. Use a target from 0 to under 100%.</p>
-        <button className="quiet" onClick={()=>window.print()}>Print worksheet</button>
-        {bakeryId&&<><button disabled={!canSave} onClick={()=>request('save')}>Save tested recipe</button>
-        <p>Choose an existing product and match each line to whole inventory units. Saving keeps quantities, yield and method. Prices, quotes and stock stay unchanged.</p></>}
-      </section>
+
+        <button disabled={!canSave} onClick={()=>request('save')}>Save tested recipe</button>
+        <p>Choose a product and match every ingredient to whole stock units. Only quantities, yield and method are saved.</p>
+      </details>}
     </fieldset>
-    {(busy||message)&&<p className="lab-status" role="status">{busy?'Working…':message} <button disabled={busy} onClick={()=>setMessage('')}>Dismiss</button></p>}
+    {status}
   </>
 }

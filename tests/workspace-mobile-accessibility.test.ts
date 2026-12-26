@@ -40,9 +40,9 @@ test('public DoughForge pages expose skip link, main landmark, and labeled contr
   assert.match(shop, /htmlFor="shop-request-fulfillment"/)
   assert.match(shop, /aria-label=\{`\$\{item\.ctaLabel\}: \$\{item\.name\}`\}/)
   assert.match(shop, /Remove \$\{line\.item\.name\} from cart/)
-  assert.match(consent, /Keep marketing off/)
-  assert.match(consent, /Allow marketing later/)
-  assert.match(consent, /Change marketing consent/)
+  assert.match(consent, /No thanks/)
+  assert.match(consent, /Allow ad measurement/)
+  assert.match(consent, /Privacy settings/)
   assert.match(consent, /role="dialog"/)
 
   assert.match(globals, /\.df-skip/)

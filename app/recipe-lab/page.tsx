@@ -19,8 +19,6 @@ export default async function Page({searchParams}:{searchParams:{topic?:string; 
   const today=bakery?calendarDateInTimeZone(new Date(),bakery.bakery.timezone):''
   return <AppChrome><main id="main-content" className="recipe-lab">
     <a href="/studio.html#videos">← Bakery videos</a>
-    <h1>Recipe Lab</h1>
-    <p>Turn a baking idea into a test batch. Compare the cost of one serving with the price at your counter.</p>
     <Lab topic={topic} video={video} bakeryId={bakery?.bakery.id}
       ai={Boolean(bakery && process.env.OPENAI_API_KEY?.trim())}
       stock={bakery?.ingredients.map(item=>({id:item.id,name:item.name,unit:item.unit,onHand:item.onHandQuantity,

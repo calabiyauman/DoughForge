@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import {
+  bakeryAdsAreConfigured,
   bakeryAdsTagsShouldLoad,
   isGoogleAdsId,
   isGoogleConversionLabel,
@@ -11,20 +12,10 @@ import {
   DEFAULT_MARKETING_CONSENT,
   MARKETING_CONSENT_STORAGE_KEY,
   marketingPixelsEnabled,
-  normalizeMarketingConsent,
 } from '@/lib/workspace/analytics'
 import type { MarketingConsent, PublicBakeryAdsTags } from '@/lib/workspace/types'
 
-const CONSENT_EVENT = 'doughforge-marketing-consent'
-
-function readStoredConsent(): MarketingConsent {
-  if (typeof window === 'undefined') return DEFAULT_MARKETING_CONSENT
-  try {
-    return normalizeMarketingConsent(window.localStorage.getItem(MARKETING_CONSENT_STORAGE_KEY))
-  } catch {
-    return DEFAULT_MARKETING_CONSENT
-  }
-}
+import { MarketingConsentBanner } from './MarketingConsentBanner'
 
 function loadMetaPixel(pixelId: string) {
   if (!isMetaPixelId(pixelId) || document.getElementById('df-meta-pixel')) return
@@ -69,30 +60,23 @@ function loadGoogleAds(adsId: string, conversionLabel: string) {
   document.head.appendChild(script)
 }
 
-export function BakeryAdsTags({ tags }: { tags: PublicBakeryAdsTags }) {
-  const [consent, setConsent] = useState<MarketingConsent>(DEFAULT_MARKETING_CONSENT)
-
-  useEffect(() => {
-    const sync = () => setConsent(readStoredConsent())
-    sync()
-    window.addEventListener(CONSENT_EVENT, sync)
-    window.addEventListener('storage', sync)
-    return () => {
-      window.removeEventListener(CONSENT_EVENT, sync)
-      window.removeEventListener('storage', sync)
-    }
-  }, [])
-
-  useEffect(() => {
-    if (!bakeryAdsTagsShouldLoad(marketingPixelsEnabled(consent), tags)) return
-    if (tags.metaPixelId) loadMetaPixel(tags.metaPixelId)
-    if (tags.googleAdsId) loadGoogleAds(tags.googleAdsId, tags.googleConversionLabel)
-  }, [consent, tags])
-
-  return null
+export function BakeryAdsTags({tags,slug}:{tags:PublicBakeryAdsTags;slug:string}) {
+  if(!bakeryAdsAreConfigured(tags))return null
+  const storageKey=[MARKETING_CONSENT_STORAGE_KEY,slug,tags.metaPixelId,tags.googleAdsId].join(':')
+  return <ScopedTags key={storageKey} storageKey={storageKey} tags={tags}/>
 }
 
-export function notifyMarketingConsentChanged() {
-  if (typeof window === 'undefined') return
-  window.dispatchEvent(new Event(CONSENT_EVENT))
+function ScopedTags({tags,storageKey}:{tags:PublicBakeryAdsTags;storageKey:string}) {
+  const [consent,setConsent]=useState<MarketingConsent>(DEFAULT_MARKETING_CONSENT)
+  useEffect(()=>{
+    if (!bakeryAdsTagsShouldLoad(marketingPixelsEnabled(consent), tags)) {
+      // Reset already-loaded third-party code when permission is withdrawn.
+      if(document.getElementById('df-meta-pixel')||document.getElementById('df-google-ads')) window.location.reload()
+      return
+    }
+    if(tags.metaPixelId)loadMetaPixel(tags.metaPixelId)
+    if(tags.googleAdsId)loadGoogleAds(tags.googleAdsId,tags.googleConversionLabel)
+  },[consent,tags])
+  const providers=[tags.metaPixelId&&'Meta',tags.googleAdsId&&'Google'].filter(Boolean).join(' and ')
+  return <MarketingConsentBanner storageKey={storageKey} providers={providers} notifyMarketingConsentChanged={setConsent}/>
 }

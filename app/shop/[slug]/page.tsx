@@ -38,7 +38,7 @@ export default async function BakeryShopPage({ params }: { params: { slug: strin
     return (
       <>
         <FirstPartyAnalyticsBeacon path={`/shop/${slug}`} surface="shop" slug={slug} />
-        <BakeryAdsTags tags={adsTags} />
+        <BakeryAdsTags slug={slug} tags={adsTags} />
         <ShopClient storefront={storefront} slug={slug} />
       </>
     )

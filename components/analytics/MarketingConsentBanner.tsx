@@ -1,87 +1,56 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import {
-  DEFAULT_MARKETING_CONSENT,
-  MARKETING_CONSENT_STORAGE_KEY,
-  marketingPixelsEnabled,
-  normalizeMarketingConsent,
-  publicPagesSetAdvertisingCookies,
-} from '@/lib/workspace/analytics'
-import { notifyMarketingConsentChanged } from '@/components/analytics/BakeryAdsTags'
+import { DEFAULT_MARKETING_CONSENT } from '@/lib/workspace/analytics'
 import type { MarketingConsent } from '@/lib/workspace/types'
 
-function readStoredConsent(): MarketingConsent {
-  if (typeof window === 'undefined') return DEFAULT_MARKETING_CONSENT
-  try {
-    return normalizeMarketingConsent(window.localStorage.getItem(MARKETING_CONSENT_STORAGE_KEY))
-  } catch {
-    return DEFAULT_MARKETING_CONSENT
-  }
-}
-
-function writeStoredConsent(consent: MarketingConsent) {
-  try {
-    window.localStorage.setItem(MARKETING_CONSENT_STORAGE_KEY, consent)
-  } catch {
-    // Consent stays denied if local storage is unavailable.
-  }
-}
-
-export function MarketingConsentBanner() {
-  const [consent, setConsent] = useState<MarketingConsent>(DEFAULT_MARKETING_CONSENT)
-  const [ready, setReady] = useState(false)
-  const [chosen, setChosen] = useState(false)
-  const [editing, setEditing] = useState(false)
-
-  useEffect(() => {
-    const stored = readStoredConsent()
-    setConsent(stored)
-    try {
-      setChosen(Boolean(window.localStorage.getItem(MARKETING_CONSENT_STORAGE_KEY)))
-    } catch {
-      setChosen(false)
+export function MarketingConsentBanner({storageKey,providers,notifyMarketingConsentChanged}:{
+  storageKey:string
+  providers:string
+  notifyMarketingConsentChanged:(choice:MarketingConsent)=>void
+}) {
+  const [editing,setEditing]=useState(false)
+  const [choice,setChoice]=useState<MarketingConsent|null>()
+  const [error,setError]=useState(false)
+  useEffect(()=>{
+    const sync=()=>{
+      let stored=null
+      try {stored=window.localStorage.getItem(storageKey)} catch { /* keep tracking off */ }
+      const selected=stored==='granted'||stored==='denied'?stored:null
+      setChoice(selected)
+      notifyMarketingConsentChanged(selected??DEFAULT_MARKETING_CONSENT)
     }
-    setReady(true)
-  }, [])
+    sync()
+    window.addEventListener('storage',sync)
+    return ()=>window.removeEventListener('storage',sync)
+  },[storageKey,notifyMarketingConsentChanged])
 
-  function save(next: MarketingConsent) {
-    writeStoredConsent(next)
-    setConsent(next)
-    setChosen(true)
+  function save(next:MarketingConsent) {
+    try {
+      window.localStorage.setItem(storageKey,next)
+      setError(false)
+    } catch {
+      setError(true)
+      notifyMarketingConsentChanged('denied')
+      return
+    }
+    setChoice(next)
     setEditing(false)
-    notifyMarketingConsentChanged()
+    notifyMarketingConsentChanged(next)
   }
 
-  const pixelsOn = marketingPixelsEnabled(consent)
-
-  if (!ready) {
-    return null
-  }
-
-  if (!editing && chosen) {
-    return (
-      <div className="df-consent df-consent-quiet">
-        <p>
-          Marketing consent is {consent}. Marketing pixels stay {pixelsOn ? 'eligible on a bakery shop or site that stored tracking IDs' : 'off'}.
-          {publicPagesSetAdvertisingCookies() ? '' : ' DoughForge pages do not set advertising cookies.'}
-        </p>
-        <button type="button" className="secondary" onClick={() => setEditing(true)}>Change marketing consent</button>
-      </div>
-    )
-  }
-
-  return (
-    <div className="df-consent" role="dialog" aria-labelledby="df-consent-title" aria-describedby="df-consent-copy">
-      <h2 id="df-consent-title">Marketing consent</h2>
-      <p id="df-consent-copy">
-        Essential sign-in cookies can run without marketing consent. First-party page views stay cookieless.
-        Marketing pixels stay off unless you grant consent. After consent, a bakery shop or site may load that bakery’s Meta or Google tag. DoughForge pages do not set advertising cookies.
-      </p>
-      <div className="df-consent-actions">
-        <button type="button" className="secondary" onClick={() => save('denied')}>Keep marketing off</button>
-        <button type="button" onClick={() => save('granted')}>Allow marketing later</button>
-      </div>
+  if(choice===undefined)return null
+  if(choice&&!editing)return <div className="df-consent-quiet">
+    <button type="button" onClick={()=>setEditing(true)}>Privacy settings</button>
+  </div>
+  return <section className="df-consent" role="dialog" aria-labelledby="df-consent-title" aria-describedby="df-consent-copy">
+    <h2 id="df-consent-title">Allow ad measurement?</h2>
+    <p id="df-consent-copy">This bakery uses {providers} to see which ads bring people here. If you allow it, those services can receive visit data and use cookies. You can order either way.</p>
+    {choice&&<p>Ad measurement is {choice==='granted'?'on':'off'} for this bakery.</p>}
+    {error&&<p role="alert">Your browser couldn’t save this choice. Ad measurement is off for this visit.</p>}
+    <div className="df-consent-actions">
+      <button type="button" onClick={()=>save('denied')}>{choice==='granted'?'Turn off ad measurement':'No thanks'}</button>
+      <button type="button" onClick={()=>save('granted')}>{choice==='granted'?'Keep it on':'Allow ad measurement'}</button>
     </div>
-  )
+  </section>
 }
