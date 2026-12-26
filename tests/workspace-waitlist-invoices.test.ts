@@ -47,13 +47,14 @@ function storefrontInput(settings: StorefrontSettings, depositPercent = settings
   }
 }
 
-function requestBody(catalogItemId: string, quantity: number, email: string, preferredDate: string) {
+function requestBody(catalogItemId: string, quantity: number, email: string, preferredDate: string, locationId: string) {
   return parseShopRequestInput({
     customerName: 'Alex Baker',
     email,
     phone: '',
     fulfillment: 'pickup',
     preferredDate,
+    locationId,
     notes: '',
     items: [{ catalogItemId, quantity }],
   })
@@ -73,14 +74,14 @@ test('over-capacity shop requests waitlist without reserving daily capacity', as
   })
   const preferredDate = later(4)
 
-  const accepted = await createPublicShopRequest(store, first.bakery.storefront.slug, requestBody(item.id, 5, 'first@example.test', preferredDate))
+  const accepted = await createPublicShopRequest(store, first.bakery.storefront.slug, requestBody(item.id, 5, 'first@example.test', preferredDate, first.locations[0].id))
   assert.equal(accepted.status, 'requested')
 
-  const waitlisted = await createPublicShopRequest(store, first.bakery.storefront.slug, requestBody(item.id, 2, 'wait@example.test', preferredDate))
+  const waitlisted = await createPublicShopRequest(store, first.bakery.storefront.slug, requestBody(item.id, 2, 'wait@example.test', preferredDate, first.locations[0].id))
   assert.equal(waitlisted.status, 'waitlisted')
 
   await assert.rejects(
-    () => createPublicShopRequest(store, first.bakery.storefront.slug, requestBody(item.id, 2, 'wait@example.test', preferredDate)),
+    () => createPublicShopRequest(store, first.bakery.storefront.slug, requestBody(item.id, 2, 'wait@example.test', preferredDate, first.locations[0].id)),
     WorkspaceValidationError
   )
 
@@ -94,7 +95,7 @@ test('over-capacity shop requests waitlist without reserving daily capacity', as
   const promoted = snapshot?.requests.find((request) => request.id === waitlisted.id)
   assert.equal(promoted?.status, 'requested')
 
-  const extra = await createPublicShopRequest(store, first.bakery.storefront.slug, requestBody(item.id, 4, 'extra@example.test', preferredDate))
+  const extra = await createPublicShopRequest(store, first.bakery.storefront.slug, requestBody(item.id, 4, 'extra@example.test', preferredDate, first.locations[0].id))
   assert.equal(extra.status, 'waitlisted')
 })
 
@@ -134,7 +135,7 @@ test('confirming a request creates a local invoice and recording a deposit does 
   const request = await createPublicShopRequest(
     store,
     first.bakery.storefront.slug,
-    requestBody(item.id, 2, 'invoice@example.test', later(3))
+    requestBody(item.id, 2, 'invoice@example.test', later(3), first.locations[0].id)
   )
   await updateShopRequestStatus(store, manager, request.id, 'confirmed')
 

@@ -52,6 +52,111 @@ export type IngredientUnit = (typeof INGREDIENT_UNITS)[number]
 export const INVENTORY_EVENT_KINDS = ['purchase', 'waste'] as const
 export type InventoryEventKind = (typeof INVENTORY_EVENT_KINDS)[number]
 
+export const ANALYTICS_EVENT_NAMES = [
+  'page_view',
+  'signup',
+  'onboarding_complete',
+  'campaign_draft_saved',
+  'order_started',
+  'order_completed',
+] as const
+export type AnalyticsEventName = (typeof ANALYTICS_EVENT_NAMES)[number]
+
+export const ANALYTICS_SURFACES = ['doughforge', 'shop', 'site', 'workspace'] as const
+export type AnalyticsSurface = (typeof ANALYTICS_SURFACES)[number]
+
+export const MARKETING_CONSENT_VALUES = ['denied', 'granted'] as const
+export type MarketingConsent = (typeof MARKETING_CONSENT_VALUES)[number]
+
+export const AD_SPEND_PLATFORMS = ['meta', 'google', 'other'] as const
+export type AdSpendPlatform = (typeof AD_SPEND_PLATFORMS)[number]
+
+export const AI_CONTEXT_PROVIDERS = ['chatgpt', 'claude', 'gemini', 'other'] as const
+export type AiContextProvider = (typeof AI_CONTEXT_PROVIDERS)[number]
+export const AI_CONTEXT_CUE_KINDS = ['catalog', 'ingredient', 'hours', 'location', 'note'] as const
+export type AiContextCueKind = (typeof AI_CONTEXT_CUE_KINDS)[number]
+
+export interface AiContextConversationSummary {
+  id: string
+  title: string
+  excerpt: string
+  messageCount: number
+}
+
+export interface AiContextCue {
+  kind: AiContextCueKind
+  name: string
+  detail: string
+  priceCents: number | null
+}
+
+export interface AiContextPreview {
+  provider: AiContextProvider
+  conversationCount: number
+  messageCount: number
+  conversations: AiContextConversationSummary[]
+  cues: AiContextCue[]
+  notes: string[]
+}
+
+export interface AiContextImportRecord {
+  id: string
+  bakeryId: string
+  provider: AiContextProvider
+  conversationCount: number
+  messageCount: number
+  conversations: AiContextConversationSummary[]
+  cues: AiContextCue[]
+  notes: string[]
+  importedAt: string
+}
+
+export interface AiContextPack {
+  imports: AiContextImportRecord[]
+  conversationCount: number
+  cueCount: number
+  note: string
+}
+
+export interface AiContextImportInput {
+  provider: AiContextProvider | 'auto'
+  filename: string
+  text: string
+  bytes: Uint8Array | null
+}
+
+export const LOCAL_REPORT_AD_SPEND_STATUSES = ['ok', 'unavailable'] as const
+export type LocalReportAdSpendStatus = (typeof LOCAL_REPORT_AD_SPEND_STATUSES)[number]
+
+export interface BakeryAdsSettings {
+  metaPixelId: string
+  googleAdsId: string
+  googleConversionLabel: string
+}
+
+export interface PublicBakeryAdsTags {
+  metaPixelId: string
+  googleAdsId: string
+  googleConversionLabel: string
+}
+
+export interface AdSpendRecord {
+  id: string
+  bakeryId: string
+  amountCents: number
+  spentOn: string
+  platform: AdSpendPlatform
+  note: string
+  createdAt: string
+}
+
+export interface AdSpendInput {
+  amountCents: number
+  spentOn: string
+  platform: AdSpendPlatform
+  note: string
+}
+
 export interface StorefrontSettings {
   slug: string
   enabled: boolean
@@ -68,6 +173,13 @@ export interface StorefrontSettings {
   siteEnabled: boolean
   about: string
   importedFromUrl: string
+  shopAvailableFrom: string
+  shopAvailableUntil: string
+  siteAvailableFrom: string
+  siteAvailableUntil: string
+  seasonalStartsOn: string
+  seasonalEndsOn: string
+  seasonalHeadline: string
 }
 
 export interface Bakery {
@@ -81,6 +193,7 @@ export interface Bakery {
   voiceSample: string
   defaultLeadTimeHours: number
   storefront: StorefrontSettings
+  ads?: BakeryAdsSettings
   onboardingComplete: boolean
   createdAt: string
   updatedAt: string
@@ -95,6 +208,7 @@ export interface CatalogItem {
   photoUrl: string
   photoId: string
   dailyCapacity: number
+  locationCapacities: Record<string, number>
   leadTimeHours: number
   description: string
   category: string
@@ -103,6 +217,7 @@ export interface CatalogItem {
   noticeLabel: string
   fulfillment: ItemFulfillment
   listedOnShop: boolean
+  seasonal: boolean
   ctaLabel: string
   createdAt: string
   updatedAt: string
@@ -123,6 +238,8 @@ export interface ShopRequest {
   phone: string
   fulfillment: FulfillmentType
   preferredDate: string
+  locationId: string
+  locationName: string
   notes: string
   items: ShopRequestItem[]
   estimatedSubtotalCents: number
@@ -195,6 +312,47 @@ export interface WorkspaceActor {
   name: string
 }
 
+export const MONITORING_CHECK_STATUSES = ['ok', 'attention', 'unavailable', 'disabled'] as const
+export type MonitoringCheckStatus = (typeof MONITORING_CHECK_STATUSES)[number]
+
+export const MONITORING_CHECK_IDS = [
+  'workspace-configured',
+  'mongo-reachable',
+  'kill-switch',
+  'public-shop',
+  'public-site',
+  'analytics-intake',
+  'backup-export',
+  'restore',
+  'retention',
+] as const
+export type MonitoringCheckId = (typeof MONITORING_CHECK_IDS)[number]
+
+export interface BakerySupportCheck {
+  id: MonitoringCheckId
+  label: string
+  status: MonitoringCheckStatus
+  detail: string
+}
+
+export interface BakerySupportCounts {
+  catalogItems: number
+  campaignDrafts: number
+  salesRows: number
+  photoCount: number
+  requests: number
+  waitlists: number
+}
+
+export interface BakerySupportView {
+  bakeryName: string
+  slug: string
+  role: MembershipRole
+  counts: BakerySupportCounts
+  checks: BakerySupportCheck[]
+  note: string
+}
+
 export interface WorkspaceSnapshot {
   bakery: Bakery
   membership: Membership
@@ -208,8 +366,11 @@ export interface WorkspaceSnapshot {
   ingredients: Ingredient[]
   recipes: Recipe[]
   inventoryEvents: InventoryEvent[]
+  adSpend: AdSpendRecord[]
+  aiContext: AiContextPack
   usage: WorkspaceUsage
   recommendations: LocalRecommendations
+  report: LocalBakeryReport
 }
 
 export interface LocalItemRecommendation {
@@ -239,6 +400,80 @@ export interface LocalRecommendations {
   goalNote: string
   items: LocalItemRecommendation[]
   unavailable: string[]
+}
+
+export const LOCAL_REPORT_CONTRIBUTION_STATUSES = ['ok', 'partial', 'unavailable'] as const
+export type LocalReportContributionStatus = (typeof LOCAL_REPORT_CONTRIBUTION_STATUSES)[number]
+
+export const LOCAL_REPORT_PROFIT_SOURCES = ['completed_request', 'imported_sale'] as const
+export type LocalReportProfitSource = (typeof LOCAL_REPORT_PROFIT_SOURCES)[number]
+
+export interface LocalReportProfitLine {
+  source: LocalReportProfitSource
+  name: string
+  quantity: number
+  revenueCents: number
+  costCents: number | null
+  contributionCents: number | null
+  contributionStatus: 'ok' | 'unavailable'
+  contributionNote: string
+}
+
+export interface LocalReportRepeatCustomer {
+  email: string
+  customerNames: string[]
+  orderCount: number
+}
+
+export interface LocalBakeryReport {
+  generatedForDate: string
+  timezone: string
+  profit: {
+    completedRequestItemRevenueCents: number
+    completedRequestDeliveryFeeCents: number
+    importedSalesRevenueCents: number
+    itemRevenueCents: number
+    contributionCents: number | null
+    knownContributionCents: number | null
+    contributionStatus: LocalReportContributionStatus
+    contributionNote: string
+    lines: LocalReportProfitLine[]
+  }
+  adSpend: {
+    status: LocalReportAdSpendStatus
+    cents: number
+    recordCount: number
+    note: string
+  }
+  repeatSales: {
+    repeatCustomerCount: number
+    repeatOrderCount: number
+    customers: LocalReportRepeatCustomer[]
+    importedSalesNote: string
+  }
+  lostOrders: {
+    declinedCount: number
+    waitlistedNeverConfirmedCount: number
+    capacityRejectedCount: number
+    lostOrderCount: number
+    note: string
+  }
+  hoursSaved: {
+    campaignDraftsSaved: number
+    productionListDates: number
+    completedOrders: number
+    estimatedHoursSaved: number
+    formula: string
+    note: string
+  }
+  unavailable: string[]
+}
+
+export interface PublicLocation {
+  id: string
+  name: string
+  city: string
+  region: string
 }
 
 export interface PublicCatalogItem {
@@ -295,6 +530,8 @@ export interface WebsiteImportInput {
 export interface BakerySiteInput {
   siteEnabled: boolean
   about: string
+  siteAvailableFrom?: string
+  siteAvailableUntil?: string
 }
 
 export interface PublicStorefront {
@@ -303,7 +540,7 @@ export interface PublicStorefront {
     timezone: string
     branding: BakeryBranding
     hours: BakeryHours[]
-    locations: Array<{ name: string; city: string; region: string }>
+    locations: PublicLocation[]
     storefront: StorefrontSettings
   }
   catalog: PublicCatalogItem[]
@@ -314,6 +551,7 @@ export interface PublicShopRequestReceipt {
   customerName: string
   fulfillment: FulfillmentType
   preferredDate: string
+  locationName: string
   items: ShopRequestItem[]
   estimatedSubtotalCents: number
   estimatedDeliveryFeeCents: number
@@ -339,6 +577,7 @@ export interface CatalogItemInput {
   photoUrl: string
   photoId: string
   dailyCapacity: number
+  locationCapacities?: Record<string, number>
   leadTimeHours: number
   description?: string
   category?: string
@@ -347,6 +586,7 @@ export interface CatalogItemInput {
   noticeLabel?: string
   fulfillment?: ItemFulfillment
   listedOnShop?: boolean
+  seasonal?: boolean
   ctaLabel?: string
 }
 
@@ -362,6 +602,11 @@ export interface StorefrontInput {
   freeDeliveryOverCents: number
   depositPercent: number
   replyNote: string
+  shopAvailableFrom?: string
+  shopAvailableUntil?: string
+  seasonalStartsOn?: string
+  seasonalEndsOn?: string
+  seasonalHeadline?: string
 }
 
 export interface ShopRequestInput {
@@ -370,6 +615,7 @@ export interface ShopRequestInput {
   phone: string
   fulfillment: FulfillmentType
   preferredDate: string
+  locationId: string
   notes: string
   items: Array<{ catalogItemId: string; quantity: number }>
 }
@@ -416,6 +662,8 @@ export interface ProductionListOrder {
   id: string
   customerName: string
   fulfillment: FulfillmentType
+  locationId: string
+  locationName: string
   status: RequestStatus
   notes: string
   items: ShopRequestItem[]
@@ -434,10 +682,19 @@ export interface ProductionList {
   date: string
   timezone: string
   bakeryName: string
+  locationId: string
+  locationName: string
   items: ProductionListItem[]
   orders: ProductionListOrder[]
   ingredients: ProductionIngredientNeed[]
   missingRecipes: string[]
+}
+
+export interface LocationCapacityRow {
+  catalogItemId: string
+  name: string
+  dailyCapacity: number
+  locations: Array<{ locationId: string; name: string; dailyCapacity: number }>
 }
 
 export interface Invoice {
@@ -523,4 +780,145 @@ export interface InventoryEventInput {
   costCents: number | null
   occurredOn: string
   note: string
+}
+
+export interface AnalyticsEvent {
+  id: string
+  bakeryId: string | null
+  name: AnalyticsEventName
+  path: string
+  surface: AnalyticsSurface
+  createdAt: string
+}
+
+export interface AnalyticsEventInput {
+  name: AnalyticsEventName
+  path: string
+  surface: AnalyticsSurface
+  slug: string
+}
+
+export interface BakeryAnalyticsEventView {
+  name: AnalyticsEventName
+  path: string
+  surface: AnalyticsSurface
+  createdAt: string
+}
+
+export interface BakeryAnalyticsSummary {
+  counts: Record<AnalyticsEventName, number>
+  recent: BakeryAnalyticsEventView[]
+}
+
+export interface BakeryPrivacyDeposit {
+  invoiceId: string
+  requestId: string
+  customerName: string
+  depositPercent: number
+  depositDueCents: number
+  depositRecordedCents: number
+  balanceDueCents: number
+  status: InvoiceStatus
+  updatedAt: string
+}
+
+export interface BakeryPrivacyExport {
+  exportedAt: string
+  retentionDays: number
+  bakery: Bakery
+  membership: Membership
+  memberships: Membership[]
+  locations: Location[]
+  campaigns: Campaign[]
+  catalog: CatalogItem[]
+  photos: CatalogPhoto[]
+  sales: SalesRow[]
+  requests: ShopRequest[]
+  waitlists: ShopRequest[]
+  invoices: Invoice[]
+  deposits: BakeryPrivacyDeposit[]
+  ingredients: Ingredient[]
+  recipes: Recipe[]
+  inventoryEvents: InventoryEvent[]
+  siteSettings: StorefrontSettings
+  ads: BakeryAdsSettings
+  adSpend: AdSpendRecord[]
+  aiContext: AiContextPack
+  analytics: {
+    summary: BakeryAnalyticsSummary
+    events: BakeryAnalyticsEventView[]
+  }
+  usage: WorkspaceUsage
+  recommendations: LocalRecommendations
+  report: LocalBakeryReport
+}
+
+export interface BakeryDeletionInput {
+  confirm: string
+}
+
+export interface BakeryDeletionResult {
+  deleted: true
+  bakeryId: string
+  membershipsRemoved: number
+  accountsKept: true
+}
+
+export interface BakeryRestoreInput {
+  confirm: string
+  dryRun: boolean
+  export: unknown
+}
+
+export interface BakeryRestoreCounts {
+  memberships: number
+  locations: number
+  campaigns: number
+  catalog: number
+  photos: number
+  sales: number
+  requests: number
+  invoices: number
+  ingredients: number
+  recipes: number
+  inventoryEvents: number
+  adSpend: number
+  aiContextImports: number
+  analyticsEvents: number
+}
+
+export interface BakeryRestorePreview {
+  dryRun: boolean
+  bakeryId: string
+  slug: string
+  bakeryName: string
+  secretsIgnored: string[]
+  photosKept: number
+  photosSkippedWithoutBytes: number
+  counts: BakeryRestoreCounts
+}
+
+export interface BakeryRestoreResult {
+  restored: true
+  bakeryId: string
+  slug: string
+  preview: BakeryRestorePreview
+}
+
+export interface BakeryTenantRestoreSnapshot {
+  bakery: Bakery
+  memberships: Membership[]
+  locations: Location[]
+  campaigns: Campaign[]
+  catalog: CatalogItem[]
+  photos: CatalogPhoto[]
+  sales: SalesRow[]
+  requests: ShopRequest[]
+  invoices: Invoice[]
+  ingredients: Ingredient[]
+  recipes: Recipe[]
+  inventoryEvents: InventoryEvent[]
+  adSpend: AdSpendRecord[]
+  aiContextImports: AiContextImportRecord[]
+  analyticsEvents: AnalyticsEvent[]
 }

@@ -266,6 +266,7 @@ test('public shop requests stay on one bakery and can be confirmed from the work
     phone: '',
     fulfillment: 'pickup',
     preferredDate,
+    locationId: first.locations[0].id,
     notes: 'No nuts',
     items: [{ catalogItemId: item.id, quantity: 2 }],
   }))
@@ -279,6 +280,7 @@ test('public shop requests stay on one bakery and can be confirmed from the work
       phone: '',
       fulfillment: 'pickup',
       preferredDate,
+      locationId: first.locations[0].id,
       notes: 'No nuts',
       items: [{ catalogItemId: item.id, quantity: 2 }],
     })),

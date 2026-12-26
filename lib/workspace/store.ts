@@ -1,5 +1,6 @@
 import type {
   Bakery,
+  BakeryTenantRestoreSnapshot,
   Campaign,
   CatalogItem,
   CatalogItemInput,
@@ -9,6 +10,7 @@ import type {
   Membership,
   OnboardingInput,
   CampaignStatus,
+  AnalyticsEvent,
   Ingredient,
   IngredientInput,
   InventoryEvent,
@@ -19,14 +21,23 @@ import type {
   SalesRow,
   ShopRequest,
   StorefrontSettings,
+  AdSpendRecord,
+  BakeryAdsSettings,
+  AiContextImportRecord,
 } from '@/lib/workspace/types'
 
 export interface WorkspaceStore {
   findMembershipsByUser(userId: string): Promise<Membership[]>
   findMembership(userId: string, bakeryId: string): Promise<Membership | null>
+  listMembershipsByBakery(bakeryId: string): Promise<Membership[]>
   getBakery(bakeryId: string): Promise<Bakery | null>
   findBakeryBySlug(slug: string): Promise<Bakery | null>
   updateStorefront(bakeryId: string, storefront: StorefrontSettings, now: string): Promise<Bakery>
+  updateBakeryAds(bakeryId: string, ads: BakeryAdsSettings, now: string): Promise<Bakery>
+  listAdSpend(bakeryId: string): Promise<AdSpendRecord[]>
+  createAdSpend(record: AdSpendRecord): Promise<AdSpendRecord>
+  listAiContextImports(bakeryId: string): Promise<AiContextImportRecord[]>
+  saveAiContextImport(record: AiContextImportRecord): Promise<AiContextImportRecord>
   listLocations(bakeryId: string): Promise<Location[]>
   listCampaigns(bakeryId: string): Promise<Campaign[]>
   getCampaign(campaignId: string): Promise<Campaign | null>
@@ -71,5 +82,11 @@ export interface WorkspaceStore {
   saveRecipe(recipe: Recipe): Promise<Recipe>
   listInventoryEvents(bakeryId: string): Promise<InventoryEvent[]>
   createInventoryEvent(event: InventoryEvent): Promise<InventoryEvent>
+  createAnalyticsEvent(event: AnalyticsEvent): Promise<AnalyticsEvent>
+  listBakeryAnalyticsEvents(bakeryId: string): Promise<AnalyticsEvent[]>
+  listPlatformAnalyticsEvents(): Promise<AnalyticsEvent[]>
+  pruneExpiredAnalyticsEvents(cutoffIso: string): Promise<void>
+  deleteBakeryTenant(bakeryId: string): Promise<{ removedMemberships: number }>
+  replaceBakeryTenant(bakeryId: string, snapshot: BakeryTenantRestoreSnapshot): Promise<void>
   ensureIndexes(): Promise<void>
 }

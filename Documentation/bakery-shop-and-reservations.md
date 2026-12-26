@@ -9,25 +9,29 @@ This work does not change kayandrose.com or Kay & Rose production systems. Sampl
 - `/shop` sample request shop that works without sign-in
 - `/shop/[slug]` live bakery shop after onboarding
 - Requests need a real calendar date that meets item lead time and the shop earliest-request date in the bakery timezone
+- When a bakery has more than one location, requests must include a public location ID
 - Duplicate line items in one request are combined before the capacity check
-- Requests that exceed remaining daily capacity are waitlisted. Waitlisted requests do not reserve capacity
-- Duplicate pending `requested` or `waitlisted` matches from the same email, date, fulfillment, and items are rejected
-- Public shop JSON lists customer-facing catalog fields only. It does not include bakery IDs, daily capacity, recorded item cost, or unlisted items
-- Public request receipts omit bakery IDs and customer contact fields
+- Requests that exceed remaining daily capacity for the chosen location are waitlisted. Waitlisted requests do not reserve capacity
+- Duplicate pending `requested` or `waitlisted` matches from the same email, date, fulfillment, location, and items are rejected
+- Seasonal catalog items stay off the public shop outside the optional seasonal window. Inside that window, customers can request them. No payment is taken
+- If shop availability dates are set, `/shop/[slug]` shows a closed or expired state after the until date in the bakery timezone. Unknown slugs still do not leak tenant data. Demo `/shop` stays available
+- Public shop JSON lists customer-facing catalog fields and public location IDs. It does not include bakery IDs, daily capacity, location capacities, recorded item cost, or unlisted items
+- Public request receipts omit bakery IDs, location IDs, and customer contact fields. They include the location name
 - Photos on a listed item can be read from `/api/storefront/[slug]/photos/[id]`. Unlisted or private uploads stay behind workspace sign-in
 
 ## Bakery backend
 
 Signed-in owners and managers can:
 
-- Edit shop headline, intro, banner, earliest request date, pickup and delivery notes, delivery fees, and deposit percent at `/workspace/shop`
+- Edit shop headline, intro, banner, earliest request date, shop availability dates, seasonal window, pickup and delivery notes, delivery fees, and deposit percent at `/workspace/shop`
 - Edit catalog descriptions, categories, occasions, notice labels, fulfillment, shop button text, and whether an item is listed
-- Confirm or decline incoming requests, and move waitlisted requests to the request queue when capacity allows
+- Confirm or decline incoming requests, and move waitlisted requests to the request queue when capacity at that location allows
 - Mark confirmed requests ready for pickup or delivery, then mark them completed
-- Print a production list of confirmed and ready orders for a bakery date
+- Print a production list of confirmed and ready orders for a bakery date, labeled by location and optionally filtered to one location
+- Edit per-location daily capacity for catalog items at `/workspace`
 - Read local invoices and record deposits received outside DoughForge
 
-Employees can read requests, the production list, invoices, and kitchen inventory. They cannot change shop settings, request status, or recorded amounts. See `Documentation/bakery-approval-and-production.md`, `Documentation/bakery-waitlists-invoices.md`, and `Documentation/bakery-recipes-inventory.md`.
+Employees can read requests, the production list, invoices, kitchen inventory, and location capacities. They cannot change shop settings, request status, recorded amounts, or location capacities. See `Documentation/bakery-approval-and-production.md`, `Documentation/bakery-waitlists-invoices.md`, `Documentation/bakery-recipes-inventory.md`, `Documentation/bakery-multi-location-capacity.md`, and `Documentation/bakery-seasonal-checkout-and-expired-links.md`.
 
 ## Routes
 
@@ -36,8 +40,9 @@ Employees can read requests, the production list, invoices, and kitchen inventor
 - `/workspace/shop`, `/workspace/site`
 - `/api/storefront/[slug]`, `/api/storefront/[slug]/requests`, `/api/storefront/[slug]/photos/[id]`
 - `/api/workspace/storefront`, `/api/workspace/requests`, `/api/workspace/requests/[id]`, `/api/workspace/production`
+- `/api/workspace/location-capacities`, `/api/workspace/catalog/[id]/locations`
 - `/api/workspace/invoices`, `/api/workspace/invoices/[id]/deposit`
 
 ## Out of scope
 
-Card payments, Toast or Square checkout, custom domains, live Kay & Rose order data, and production deploy.
+Card payments, Toast or Square checkout, custom domains, live Kay & Rose order data, and production deploy. Seasonal request windows stay local and do not take payment.

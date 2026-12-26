@@ -157,6 +157,7 @@ test('production lists scale recipes, show shortfalls, and confirming an order d
     phone: '',
     fulfillment: 'pickup',
     preferredDate,
+    locationId: first.locations[0].id,
     notes: '',
     items: [{ catalogItemId: cake.id, quantity: 3 }],
   }))
@@ -166,6 +167,7 @@ test('production lists scale recipes, show shortfalls, and confirming an order d
     phone: '',
     fulfillment: 'pickup',
     preferredDate,
+    locationId: first.locations[0].id,
     notes: '',
     items: [{ catalogItemId: tart.id, quantity: 1 }],
   }))

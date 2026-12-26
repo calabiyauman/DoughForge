@@ -4,12 +4,12 @@ Experimental workspace bookkeeping for bakery requests. DoughForge does not send
 
 ## Waitlists
 
-- If a request would exceed remaining daily capacity for a listed item on that bakery date, the request is saved as `waitlisted`
+- If a request would exceed remaining daily capacity for a listed item on that bakery date and location, the request is saved as `waitlisted`
 - Waitlisted and declined requests do not reserve capacity
-- `requested`, `confirmed`, `ready`, and `completed` requests do reserve capacity
-- Duplicate pending `requested` or `waitlisted` matches from the same email, date, fulfillment, and items are rejected
-- Owners and managers can move a waitlisted request to `requested` when remaining capacity fits, or decline it
-- Declining a reserved request frees capacity and automatically moves the oldest waitlisted requests for that date to `requested` when they now fit
+- `requested`, `confirmed`, `ready`, and `completed` requests do reserve capacity at their location
+- Duplicate pending `requested` or `waitlisted` matches from the same email, date, fulfillment, location, and items are rejected
+- Owners and managers can move a waitlisted request to `requested` when remaining capacity at that location fits, or decline it
+- Declining a reserved request frees capacity at that location and automatically moves the oldest waitlisted requests for that date to `requested` when they now fit their location
 - Waitlisted orders stay off the production list until they are confirmed
 
 The public shop tells the customer when a request is waitlisted. No payment is taken.

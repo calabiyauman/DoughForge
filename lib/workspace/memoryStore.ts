@@ -1,7 +1,9 @@
 import { randomUUID } from 'crypto'
 import type { WorkspaceStore } from '@/lib/workspace/store'
-import { defaultStorefront, normalizeBakery, normalizeCatalogItem } from '@/lib/workspace/profile'
-import type { Bakery, Campaign, CatalogItem, CatalogItemInput, CatalogPhoto, CatalogPhotoUpload, Ingredient, IngredientInput, InventoryEvent, Invoice, Location, Membership, OnboardingInput, Recipe, RequestStatus, SalesRow, ShopRequest, StorefrontSettings } from '@/lib/workspace/types'
+import { analyticsEventIsRetained, analyticsRetentionCutoffIso } from '@/lib/workspace/analytics'
+import { reconcileLocations } from '@/lib/workspace/locations'
+import { DEFAULT_BAKERY_ADS, defaultStorefront, normalizeBakery, normalizeCatalogItem, normalizeShopRequest } from '@/lib/workspace/profile'
+import type { AdSpendRecord, AiContextImportRecord, AnalyticsEvent, Bakery, BakeryAdsSettings, BakeryTenantRestoreSnapshot, Campaign, CatalogItem, CatalogItemInput, CatalogPhoto, CatalogPhotoUpload, Ingredient, IngredientInput, InventoryEvent, Invoice, Location, Membership, OnboardingInput, Recipe, RequestStatus, SalesRow, ShopRequest, StorefrontSettings } from '@/lib/workspace/types'
 
 export class MemoryWorkspaceStore implements WorkspaceStore {
   private bakeries = new Map<string, Bakery>()
@@ -16,6 +18,9 @@ export class MemoryWorkspaceStore implements WorkspaceStore {
   private ingredients: Ingredient[] = []
   private recipes: Recipe[] = []
   private inventoryEvents: InventoryEvent[] = []
+  private analyticsEvents: AnalyticsEvent[] = []
+  private adSpend: AdSpendRecord[] = []
+  private aiContextImports: AiContextImportRecord[] = []
 
   async findMembershipsByUser(userId: string): Promise<Membership[]> {
     return this.memberships.filter((membership) => membership.userId === userId)
@@ -23,6 +28,12 @@ export class MemoryWorkspaceStore implements WorkspaceStore {
 
   async findMembership(userId: string, bakeryId: string): Promise<Membership | null> {
     return this.memberships.find((membership) => membership.userId === userId && membership.bakeryId === bakeryId) ?? null
+  }
+
+  async listMembershipsByBakery(bakeryId: string): Promise<Membership[]> {
+    return this.memberships
+      .filter((membership) => membership.bakeryId === bakeryId)
+      .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
   }
 
   async getBakery(bakeryId: string): Promise<Bakery | null> {
@@ -43,6 +54,39 @@ export class MemoryWorkspaceStore implements WorkspaceStore {
     const bakery = { ...current, storefront, updatedAt: now }
     this.bakeries.set(bakeryId, bakery)
     return bakery
+  }
+
+  async updateBakeryAds(bakeryId: string, ads: BakeryAdsSettings, now: string) {
+    const current = await this.getBakery(bakeryId)
+    if (!current) {
+      throw new Error('Bakery missing from memory store.')
+    }
+    const bakery = { ...current, ads, updatedAt: now }
+    this.bakeries.set(bakeryId, bakery)
+    return bakery
+  }
+
+  async listAdSpend(bakeryId: string): Promise<AdSpendRecord[]> {
+    return this.adSpend
+      .filter((record) => record.bakeryId === bakeryId)
+      .sort((a, b) => b.spentOn.localeCompare(a.spentOn) || b.createdAt.localeCompare(a.createdAt))
+  }
+
+  async createAdSpend(record: AdSpendRecord): Promise<AdSpendRecord> {
+    this.adSpend.push(record)
+    return record
+  }
+
+  async listAiContextImports(bakeryId: string): Promise<AiContextImportRecord[]> {
+    return this.aiContextImports
+      .filter((record) => record.bakeryId === bakeryId)
+      .sort((a, b) => b.importedAt.localeCompare(a.importedAt))
+  }
+
+  async saveAiContextImport(record: AiContextImportRecord): Promise<AiContextImportRecord> {
+    this.aiContextImports = this.aiContextImports.filter((entry) => !(entry.bakeryId === record.bakeryId && entry.provider === record.provider))
+    this.aiContextImports.push(record)
+    return record
   }
 
   async listLocations(bakeryId: string): Promise<Location[]> {
@@ -71,6 +115,7 @@ export class MemoryWorkspaceStore implements WorkspaceStore {
       voiceSample: input.voiceSample,
       defaultLeadTimeHours: input.defaultLeadTimeHours,
       storefront: defaultStorefront(input.name, ''),
+      ads: { ...DEFAULT_BAKERY_ADS },
       onboardingComplete: true,
       createdAt: now,
       updatedAt: now,
@@ -83,15 +128,7 @@ export class MemoryWorkspaceStore implements WorkspaceStore {
       role: 'owner',
       createdAt: now,
     }
-    const locations = input.locations.map((location) => ({
-      id: randomUUID(),
-      bakeryId: bakery.id,
-      name: location.name,
-      city: location.city,
-      region: location.region,
-      createdAt: now,
-      updatedAt: now,
-    }))
+    const locations = reconcileLocations(bakery.id, input.locations, [], now)
     this.bakeries.set(bakery.id, bakery)
     this.memberships.push(membership)
     this.locations.push(...locations)
@@ -117,16 +154,9 @@ export class MemoryWorkspaceStore implements WorkspaceStore {
       updatedAt: now,
     }
     this.bakeries.set(bakeryId, bakery)
+    const existing = this.locations.filter((location) => location.bakeryId === bakeryId)
+    const locations = reconcileLocations(bakeryId, input.locations, existing, now)
     this.locations = this.locations.filter((location) => location.bakeryId !== bakeryId)
-    const locations = input.locations.map((location) => ({
-      id: randomUUID(),
-      bakeryId,
-      name: location.name,
-      city: location.city,
-      region: location.region,
-      createdAt: now,
-      updatedAt: now,
-    }))
     this.locations.push(...locations)
     return { bakery, locations }
   }
@@ -247,16 +277,19 @@ export class MemoryWorkspaceStore implements WorkspaceStore {
   async listRequests(bakeryId: string): Promise<ShopRequest[]> {
     return this.requests
       .filter((request) => request.bakeryId === bakeryId)
+      .map(normalizeShopRequest)
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
   }
 
   async getRequest(requestId: string): Promise<ShopRequest | null> {
-    return this.requests.find((request) => request.id === requestId) ?? null
+    const request = this.requests.find((entry) => entry.id === requestId)
+    return request ? normalizeShopRequest(request) : null
   }
 
   async createRequest(request: ShopRequest): Promise<ShopRequest> {
-    this.requests.push(request)
-    return request
+    const stored = normalizeShopRequest(request)
+    this.requests.push(stored)
+    return stored
   }
 
   async updateRequestStatus(requestId: string, status: RequestStatus, now: string) {
@@ -264,7 +297,7 @@ export class MemoryWorkspaceStore implements WorkspaceStore {
     if (!current) {
       throw new Error('Request missing from memory store.')
     }
-    const updated = { ...current, status, updatedAt: now }
+    const updated = normalizeShopRequest({ ...current, status, updatedAt: now })
     this.requests = this.requests.map((request) => request.id === requestId ? updated : request)
     return updated
   }
@@ -354,6 +387,98 @@ export class MemoryWorkspaceStore implements WorkspaceStore {
   async createInventoryEvent(event: InventoryEvent): Promise<InventoryEvent> {
     this.inventoryEvents.push(event)
     return event
+  }
+
+  async createAnalyticsEvent(event: AnalyticsEvent): Promise<AnalyticsEvent> {
+    await this.pruneExpiredAnalyticsEvents(analyticsRetentionCutoffIso())
+    if (analyticsEventIsRetained(event.createdAt, analyticsRetentionCutoffIso())) {
+      this.analyticsEvents.push(event)
+    }
+    return event
+  }
+
+  async listBakeryAnalyticsEvents(bakeryId: string): Promise<AnalyticsEvent[]> {
+    await this.pruneExpiredAnalyticsEvents(analyticsRetentionCutoffIso())
+    return this.analyticsEvents
+      .filter((event) => event.bakeryId === bakeryId)
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+  }
+
+  async listPlatformAnalyticsEvents(): Promise<AnalyticsEvent[]> {
+    await this.pruneExpiredAnalyticsEvents(analyticsRetentionCutoffIso())
+    return this.analyticsEvents
+      .filter((event) => event.bakeryId == null)
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+  }
+
+  async pruneExpiredAnalyticsEvents(cutoffIso: string): Promise<void> {
+    this.analyticsEvents = this.analyticsEvents.filter((event) => analyticsEventIsRetained(event.createdAt, cutoffIso))
+  }
+
+  async deleteBakeryTenant(bakeryId: string): Promise<{ removedMemberships: number }> {
+    if (!this.bakeries.has(bakeryId)) {
+      throw new Error('Bakery missing from memory store.')
+    }
+    const removedMemberships = this.memberships.filter((membership) => membership.bakeryId === bakeryId).length
+    this.bakeries.delete(bakeryId)
+    this.memberships = this.memberships.filter((membership) => membership.bakeryId !== bakeryId)
+    this.locations = this.locations.filter((location) => location.bakeryId !== bakeryId)
+    this.campaigns = new Map([...this.campaigns.entries()].filter(([, campaign]) => campaign.bakeryId !== bakeryId))
+    this.catalog = new Map([...this.catalog.entries()].filter(([, item]) => item.bakeryId !== bakeryId))
+    this.photos = new Map([...this.photos.entries()].filter(([, entry]) => entry.photo.bakeryId !== bakeryId))
+    this.sales = this.sales.filter((row) => row.bakeryId !== bakeryId)
+    this.requests = this.requests.filter((request) => request.bakeryId !== bakeryId)
+    this.invoices = this.invoices.filter((invoice) => invoice.bakeryId !== bakeryId)
+    this.ingredients = this.ingredients.filter((ingredient) => ingredient.bakeryId !== bakeryId)
+    this.recipes = this.recipes.filter((recipe) => recipe.bakeryId !== bakeryId)
+    this.inventoryEvents = this.inventoryEvents.filter((event) => event.bakeryId !== bakeryId)
+    this.analyticsEvents = this.analyticsEvents.filter((event) => event.bakeryId !== bakeryId)
+    this.adSpend = this.adSpend.filter((record) => record.bakeryId !== bakeryId)
+    this.aiContextImports = this.aiContextImports.filter((record) => record.bakeryId !== bakeryId)
+    return { removedMemberships }
+  }
+
+  async replaceBakeryTenant(bakeryId: string, snapshot: BakeryTenantRestoreSnapshot): Promise<void> {
+    if (!this.bakeries.has(bakeryId) || snapshot.bakery.id !== bakeryId) {
+      throw new Error('Bakery missing from memory store.')
+    }
+    const keptPhotos = new Map<string, { photo: CatalogPhoto; bytes: Uint8Array }>()
+    for (const photo of snapshot.photos) {
+      const existing = this.photos.get(photo.id)
+      if (existing && existing.photo.bakeryId === bakeryId) {
+        keptPhotos.set(photo.id, { photo: { ...photo, bakeryId }, bytes: existing.bytes })
+      }
+    }
+    this.memberships = this.memberships.filter((membership) => membership.bakeryId !== bakeryId)
+    this.locations = this.locations.filter((location) => location.bakeryId !== bakeryId)
+    this.campaigns = new Map([...this.campaigns.entries()].filter(([, campaign]) => campaign.bakeryId !== bakeryId))
+    this.catalog = new Map([...this.catalog.entries()].filter(([, item]) => item.bakeryId !== bakeryId))
+    this.photos = new Map([...this.photos.entries()].filter(([, entry]) => entry.photo.bakeryId !== bakeryId))
+    this.sales = this.sales.filter((row) => row.bakeryId !== bakeryId)
+    this.requests = this.requests.filter((request) => request.bakeryId !== bakeryId)
+    this.invoices = this.invoices.filter((invoice) => invoice.bakeryId !== bakeryId)
+    this.ingredients = this.ingredients.filter((ingredient) => ingredient.bakeryId !== bakeryId)
+    this.recipes = this.recipes.filter((recipe) => recipe.bakeryId !== bakeryId)
+    this.inventoryEvents = this.inventoryEvents.filter((event) => event.bakeryId !== bakeryId)
+    this.analyticsEvents = this.analyticsEvents.filter((event) => event.bakeryId !== bakeryId)
+    this.adSpend = this.adSpend.filter((record) => record.bakeryId !== bakeryId)
+    this.aiContextImports = this.aiContextImports.filter((record) => record.bakeryId !== bakeryId)
+
+    this.bakeries.set(bakeryId, normalizeBakery({ ...snapshot.bakery, id: bakeryId }))
+    this.memberships.push(...snapshot.memberships.map((membership) => ({ ...membership, bakeryId })))
+    this.locations.push(...snapshot.locations.map((location) => ({ ...location, bakeryId })))
+    for (const campaign of snapshot.campaigns) this.campaigns.set(campaign.id, { ...campaign, bakeryId })
+    for (const item of snapshot.catalog) this.catalog.set(item.id, normalizeCatalogItem({ ...item, bakeryId }))
+    for (const [photoId, entry] of keptPhotos) this.photos.set(photoId, entry)
+    this.sales.push(...snapshot.sales.map((row) => ({ ...row, bakeryId })))
+    this.requests.push(...snapshot.requests.map((request) => normalizeShopRequest({ ...request, bakeryId })))
+    this.invoices.push(...snapshot.invoices.map((invoice) => ({ ...invoice, bakeryId })))
+    this.ingredients.push(...snapshot.ingredients.map((ingredient) => ({ ...ingredient, bakeryId })))
+    this.recipes.push(...snapshot.recipes.map((recipe) => ({ ...recipe, bakeryId })))
+    this.inventoryEvents.push(...snapshot.inventoryEvents.map((event) => ({ ...event, bakeryId })))
+    this.analyticsEvents.push(...snapshot.analyticsEvents.map((event) => ({ ...event, bakeryId })))
+    this.adSpend.push(...(snapshot.adSpend ?? []).map((record) => ({ ...record, bakeryId })))
+    this.aiContextImports.push(...(snapshot.aiContextImports ?? []).map((record) => ({ ...record, bakeryId })))
   }
 
   async ensureIndexes(): Promise<void> {

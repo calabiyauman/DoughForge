@@ -1,8 +1,15 @@
-import type { Bakery, BakeryGoals, CatalogItem, CatalogItemInput, PublicCatalogItem, PublicShopRequestReceipt, ShopRequest, StorefrontSettings } from '@/lib/workspace/types'
+import { normalizeLocationCapacities } from '@/lib/workspace/capacity'
+import type { Bakery, BakeryAdsSettings, BakeryGoals, CatalogItem, CatalogItemInput, PublicBakeryAdsTags, PublicCatalogItem, PublicShopRequestReceipt, ShopRequest, StorefrontSettings } from '@/lib/workspace/types'
 
 export const DEFAULT_BAKERY_GOALS: BakeryGoals = {
   weeklyOrders: 40,
   weeklyRevenueCents: 120000,
+}
+
+export const DEFAULT_BAKERY_ADS: BakeryAdsSettings = {
+  metaPixelId: '',
+  googleAdsId: '',
+  googleConversionLabel: '',
 }
 
 export const DEFAULT_STOREFRONT: Omit<StorefrontSettings, 'slug'> = {
@@ -20,6 +27,13 @@ export const DEFAULT_STOREFRONT: Omit<StorefrontSettings, 'slug'> = {
   siteEnabled: true,
   about: '',
   importedFromUrl: '',
+  shopAvailableFrom: '',
+  shopAvailableUntil: '',
+  siteAvailableFrom: '',
+  siteAvailableUntil: '',
+  seasonalStartsOn: '',
+  seasonalEndsOn: '',
+  seasonalHeadline: '',
 }
 
 export function slugifyBakeryName(name: string, bakeryId: string): string {
@@ -48,7 +62,27 @@ export function normalizeBakery(bakery: Bakery): Bakery {
       siteEnabled: bakery.storefront?.siteEnabled !== false,
       about: bakery.storefront?.about ?? '',
       importedFromUrl: bakery.storefront?.importedFromUrl ?? '',
+      shopAvailableFrom: bakery.storefront?.shopAvailableFrom ?? '',
+      shopAvailableUntil: bakery.storefront?.shopAvailableUntil ?? '',
+      siteAvailableFrom: bakery.storefront?.siteAvailableFrom ?? '',
+      siteAvailableUntil: bakery.storefront?.siteAvailableUntil ?? '',
+      seasonalStartsOn: bakery.storefront?.seasonalStartsOn ?? '',
+      seasonalEndsOn: bakery.storefront?.seasonalEndsOn ?? '',
+      seasonalHeadline: bakery.storefront?.seasonalHeadline ?? '',
     },
+    ads: {
+      metaPixelId: bakery.ads?.metaPixelId ?? '',
+      googleAdsId: bakery.ads?.googleAdsId ?? '',
+      googleConversionLabel: bakery.ads?.googleConversionLabel ?? '',
+    },
+  }
+}
+
+export function toPublicBakeryAdsTags(ads: BakeryAdsSettings | undefined): PublicBakeryAdsTags {
+  return {
+    metaPixelId: ads?.metaPixelId ?? '',
+    googleAdsId: ads?.googleAdsId ?? '',
+    googleConversionLabel: ads?.googleConversionLabel ?? '',
   }
 }
 
@@ -67,6 +101,7 @@ export function completeCatalogInput(input: CatalogItemInput): Required<CatalogI
     photoUrl: input.photoUrl,
     photoId: input.photoId,
     dailyCapacity: input.dailyCapacity,
+    locationCapacities: normalizeLocationCapacities(input.locationCapacities),
     leadTimeHours: input.leadTimeHours,
     description: input.description?.trim() ?? '',
     category: input.category?.trim() || 'Bakery',
@@ -75,6 +110,7 @@ export function completeCatalogInput(input: CatalogItemInput): Required<CatalogI
     noticeLabel: input.noticeLabel?.trim() || noticeFromLeadTime(input.leadTimeHours),
     fulfillment: input.fulfillment ?? 'both',
     listedOnShop: input.listedOnShop ?? true,
+    seasonal: input.seasonal === true,
     ctaLabel: input.ctaLabel?.trim() || 'Add to request',
   }
 }
@@ -87,6 +123,15 @@ export function normalizeCatalogItem(item: CatalogItem): CatalogItem {
     photoUrl: item.photoUrl ?? '',
     photoId: item.photoId ?? '',
     costCents: item.costCents ?? null,
+    locationCapacities: normalizeLocationCapacities(item.locationCapacities),
+  }
+}
+
+export function normalizeShopRequest(request: ShopRequest): ShopRequest {
+  return {
+    ...request,
+    locationId: request.locationId ?? '',
+    locationName: request.locationName ?? '',
   }
 }
 
@@ -114,6 +159,7 @@ export function toPublicShopRequestReceipt(request: ShopRequest): PublicShopRequ
     customerName: request.customerName,
     fulfillment: request.fulfillment,
     preferredDate: request.preferredDate,
+    locationName: request.locationName ?? '',
     items: request.items,
     estimatedSubtotalCents: request.estimatedSubtotalCents,
     estimatedDeliveryFeeCents: request.estimatedDeliveryFeeCents,

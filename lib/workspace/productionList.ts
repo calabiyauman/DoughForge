@@ -1,5 +1,5 @@
 import { buildIngredientNeeds } from '@/lib/workspace/inventory'
-import type { Bakery, Ingredient, ProductionList, Recipe, RequestStatus, ShopRequest } from '@/lib/workspace/types'
+import type { Bakery, Ingredient, Location, ProductionList, Recipe, RequestStatus, ShopRequest } from '@/lib/workspace/types'
 
 const PRODUCTION_STATUSES: readonly RequestStatus[] = ['confirmed', 'ready']
 
@@ -8,15 +8,24 @@ export function buildProductionList(
   requests: ShopRequest[],
   date: string,
   recipes: Recipe[] = [],
-  ingredients: Ingredient[] = []
+  ingredients: Ingredient[] = [],
+  locationId = '',
+  locations: Location[] = []
 ): ProductionList {
+  const selected = locations.find((location) => location.id === locationId)
   const orders = requests
-    .filter((request) => request.preferredDate === date && PRODUCTION_STATUSES.includes(request.status))
+    .filter((request) => (
+      request.preferredDate === date
+      && PRODUCTION_STATUSES.includes(request.status)
+      && (!locationId || request.locationId === locationId)
+    ))
     .sort((left, right) => left.customerName.localeCompare(right.customerName) || left.createdAt.localeCompare(right.createdAt))
     .map((request) => ({
       id: request.id,
       customerName: request.customerName,
       fulfillment: request.fulfillment,
+      locationId: request.locationId,
+      locationName: request.locationName || 'Unspecified location',
       status: request.status,
       notes: request.notes,
       items: request.items,
@@ -37,6 +46,8 @@ export function buildProductionList(
     date,
     timezone: bakery.timezone,
     bakeryName: bakery.name,
+    locationId: selected?.id ?? '',
+    locationName: selected ? `${selected.name} · ${selected.city}, ${selected.region}` : 'All locations',
     items,
     orders,
     ingredients: needs.ingredients,

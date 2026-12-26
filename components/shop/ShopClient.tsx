@@ -36,6 +36,7 @@ export function ShopClient({
   const [email, setEmail] = useState('')
   const [phone, setPhone] = useState('')
   const [fulfillment, setFulfillment] = useState<FulfillmentType | ''>('')
+  const [locationId, setLocationId] = useState(storefront.bakery.locations.length === 1 ? storefront.bakery.locations[0]?.id ?? '' : '')
   const [preferredDate, setPreferredDate] = useState(storefront.bakery.storefront.earliestRequestDate)
   const [notes, setNotes] = useState('')
   const [error, setError] = useState('')
@@ -73,6 +74,10 @@ export function ShopClient({
       setError('Choose pickup or local delivery.')
       return
     }
+    if (storefront.bakery.locations.length > 1 && !locationId) {
+      setError('Choose a bakery location.')
+      return
+    }
     if (demo) {
       setSuccess('Demo request saved on this page only. Live bakery shops store requests in the workspace.')
       setCart([])
@@ -88,6 +93,7 @@ export function ShopClient({
         phone,
         fulfillment,
         preferredDate,
+        locationId,
         notes,
         items: cart.map((line) => ({ catalogItemId: line.item.id, quantity: line.quantity })),
       }),
@@ -111,7 +117,7 @@ export function ShopClient({
       footerNote={storefront.bakery.locations.map((location) => `${location.name} · ${location.city}, ${location.region}`).join(' · ') || storefront.bakery.name}
     >
       {storefront.bakery.storefront.banner ? <div className="banner">{storefront.bakery.storefront.banner}</div> : null}
-      <main>
+      <main id="main-content">
         <p className="shop-kicker">{storefront.bakery.name} · Shop</p>
         <h1>{storefront.bakery.storefront.headline}</h1>
         <p>{storefront.bakery.storefront.intro}</p>
@@ -119,18 +125,18 @@ export function ShopClient({
         <div className="layout">
           <div>
             <div className="filters">
-              <label>Category
-                <select value={category} onChange={(event) => setCategory(event.target.value)}>
+              <label htmlFor="shop-filter-category">Category
+                <select id="shop-filter-category" value={category} onChange={(event) => setCategory(event.target.value)}>
                   {categories.map((value) => <option key={value} value={value}>{value === 'all' ? 'Category: all' : value}</option>)}
                 </select>
               </label>
-              <label>Occasion
-                <select value={occasion} onChange={(event) => setOccasion(event.target.value)}>
+              <label htmlFor="shop-filter-occasion">Occasion
+                <select id="shop-filter-occasion" value={occasion} onChange={(event) => setOccasion(event.target.value)}>
                   {occasions.map((value) => <option key={value} value={value}>{value === 'all' ? 'Occasion: all' : value}</option>)}
                 </select>
               </label>
-              <label>Fulfillment
-                <select value={fulfillmentFilter} onChange={(event) => setFulfillmentFilter(event.target.value)}>
+              <label htmlFor="shop-filter-fulfillment">Fulfillment
+                <select id="shop-filter-fulfillment" value={fulfillmentFilter} onChange={(event) => setFulfillmentFilter(event.target.value)}>
                   <option value="all">Fulfillment: all</option>
                   <option value="pickup">Pickup</option>
                   <option value="local_delivery">Local delivery</option>
@@ -148,19 +154,23 @@ export function ShopClient({
                   {item.priceNote ? <small>{item.priceNote}</small> : null}
                   <small>{item.noticeLabel}</small>
                   <small>{item.fulfillment === 'both' ? 'Pickup · Local delivery' : item.fulfillment === 'pickup' ? 'Pickup' : 'Local delivery'}</small>
-                  <button type="button" onClick={() => addItem(item)}>{item.ctaLabel}</button>
+                  <button type="button" onClick={() => addItem(item)} aria-label={`${item.ctaLabel}: ${item.name}`}>{item.ctaLabel}</button>
                 </article>
               ))}
             </div>
           </div>
-          <form className="request" onSubmit={onSubmit}>
-            <h2>Your request</h2>
-            {cart.length === 0 ? <p>No items in cart</p> : cart.map((line) => (
-              <div key={line.item.id}>
-                <strong>{line.item.name}</strong> · {line.quantity} · {money(line.item.priceCents * line.quantity)}
-                <button type="button" className="secondary" onClick={() => setCart((current) => current.filter((entry) => entry.item.id !== line.item.id))}>Remove</button>
-              </div>
-            ))}
+          <form className="request" onSubmit={onSubmit} aria-labelledby="shop-request-heading">
+            <h2 id="shop-request-heading">Your request</h2>
+            {cart.length === 0 ? <p>No items in cart</p> : (
+              <ul className="cart-lines">
+                {cart.map((line) => (
+                  <li key={line.item.id}>
+                    <strong>{line.item.name}</strong> · {line.quantity} · {money(line.item.priceCents * line.quantity)}
+                    <button type="button" className="secondary" aria-label={`Remove ${line.item.name} from cart`} onClick={() => setCart((current) => current.filter((entry) => entry.item.id !== line.item.id))}>Remove</button>
+                  </li>
+                ))}
+              </ul>
+            )}
             <p>{storefront.bakery.storefront.replyNote}</p>
             <p>Estimated subtotal: {money(subtotal)}</p>
             <p>Estimated delivery fee: {money(deliveryFee)}</p>
@@ -169,20 +179,32 @@ export function ShopClient({
               <p>The bakery may ask for a {storefront.bakery.storefront.depositPercent}% deposit after confirming. This page does not collect payment.</p>
             ) : null}
             <p>If a date is at capacity, your request may be waitlisted. No payment is taken.</p>
-            <label>Full name<input value={customerName} onChange={(event) => setCustomerName(event.target.value)} required /></label>
-            <label>Email<input type="email" value={email} onChange={(event) => setEmail(event.target.value)} required /></label>
-            <label>Phone<input value={phone} onChange={(event) => setPhone(event.target.value)} /></label>
-            <label>Fulfillment
-              <select value={fulfillment} onChange={(event) => setFulfillment(event.target.value as FulfillmentType)} required>
+            <label htmlFor="shop-customer-name">Full name<input id="shop-customer-name" autoComplete="name" value={customerName} onChange={(event) => setCustomerName(event.target.value)} required /></label>
+            <label htmlFor="shop-customer-email">Email<input id="shop-customer-email" type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} required /></label>
+            <label htmlFor="shop-customer-phone">Phone<input id="shop-customer-phone" type="tel" autoComplete="tel" value={phone} onChange={(event) => setPhone(event.target.value)} /></label>
+            <label htmlFor="shop-request-fulfillment">Fulfillment
+              <select id="shop-request-fulfillment" value={fulfillment} onChange={(event) => setFulfillment(event.target.value as FulfillmentType)} required>
                 <option value="">Select fulfillment type</option>
                 <option value="pickup">Pickup</option>
                 <option value="local_delivery">Local delivery</option>
               </select>
             </label>
-            <label>Preferred date<input type="date" value={preferredDate} min={storefront.bakery.storefront.earliestRequestDate || undefined} onChange={(event) => setPreferredDate(event.target.value)} required /></label>
-            <label>Notes<textarea value={notes} onChange={(event) => setNotes(event.target.value)} placeholder="Notes, event details, dietary requests..." /></label>
-            {error ? <p className="error">{error}</p> : null}
-            {success ? <p className="ok">{success}</p> : null}
+            {storefront.bakery.locations.length > 1 ? (
+              <label htmlFor="shop-request-location">Location
+                <select id="shop-request-location" value={locationId} onChange={(event) => setLocationId(event.target.value)} required>
+                  <option value="">Select a location</option>
+                  {storefront.bakery.locations.map((location) => (
+                    <option key={location.id} value={location.id}>{location.name} · {location.city}, {location.region}</option>
+                  ))}
+                </select>
+              </label>
+            ) : storefront.bakery.locations[0] ? (
+              <p className="muted">Location: {storefront.bakery.locations[0].name} · {storefront.bakery.locations[0].city}, {storefront.bakery.locations[0].region}</p>
+            ) : null}
+            <label htmlFor="shop-request-date">Preferred date<input id="shop-request-date" type="date" value={preferredDate} min={storefront.bakery.storefront.earliestRequestDate || undefined} onChange={(event) => setPreferredDate(event.target.value)} required /></label>
+            <label htmlFor="shop-request-notes">Notes<textarea id="shop-request-notes" value={notes} onChange={(event) => setNotes(event.target.value)} placeholder="Notes, event details, dietary requests..." /></label>
+            {error ? <p className="error" role="alert">{error}</p> : null}
+            {success ? <p className="ok" role="status">{success}</p> : null}
             <button type="submit" disabled={pending || cart.length === 0}>{pending ? 'Sending…' : 'Request this order'}</button>
           </form>
         </div>

@@ -1,6 +1,8 @@
 import { getAuth } from '@/lib/auth'
 import { isWorkspaceConfigured } from '@/lib/workspace/config'
 import { WorkspaceConfigError } from '@/lib/workspace/errors'
+import { getMongoWorkspaceStore } from '@/lib/workspace/mongoStore'
+import { recordSignupAnalyticsEvent } from '@/lib/workspace/service'
 import { toNextJsHandler } from 'better-auth/next-js'
 import { NextResponse } from 'next/server'
 
@@ -20,8 +22,18 @@ async function handleAuth(request: Request, method: 'GET' | 'POST') {
     switch (method) {
       case 'GET':
         return toNextJsHandler(auth).GET(request)
-      case 'POST':
-        return toNextJsHandler(auth).POST(request)
+      case 'POST': {
+        const response = await toNextJsHandler(auth).POST(request)
+        if (response.ok && new URL(request.url).pathname.includes('/sign-up')) {
+          try {
+            const store = await getMongoWorkspaceStore()
+            await recordSignupAnalyticsEvent(store)
+          } catch {
+            // Signup already succeeded. Local analytics must not undo account creation.
+          }
+        }
+        return response
+      }
       default: {
         const exhaustive: never = method
         return exhaustive

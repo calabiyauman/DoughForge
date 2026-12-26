@@ -25,6 +25,7 @@ Employees can read requests. They cannot change status. Invalid jumps, such as `
 
 - `/workspace/shop` shows a printable production list for a bakery calendar date
 - `GET /api/workspace/production?date=YYYY-MM-DD` returns the same list for a signed-in bakery member
+- `locationId` can filter the list to one bakery location. Orders are labeled with their location name
 - The list includes `confirmed` and `ready` orders only
 - When a kitchen recipe exists, the list also shows scaled ingredient needs and shortfalls
 - Confirming an order does not subtract inventory

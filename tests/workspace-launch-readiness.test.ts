@@ -36,13 +36,14 @@ function later(days: number): string {
   return new Date(Date.now() + days * 86400000).toISOString().slice(0, 10)
 }
 
-function requestBody(catalogItemId: string, quantity: number, email = 'alex@example.test') {
+function requestBody(catalogItemId: string, quantity: number, locationId: string, email = 'alex@example.test') {
   return parseShopRequestInput({
     customerName: 'Alex Baker',
     email,
     phone: '555-0100',
     fulfillment: 'pickup',
     preferredDate: later(5),
+    locationId,
     notes: 'No nuts',
     items: [{ catalogItemId, quantity }],
   })
@@ -91,7 +92,7 @@ test('sales, photos, and requests stay inside one bakery', async () => {
     leadTimeHours: 24,
     listedOnShop: true,
   })
-  const request = await createPublicShopRequest(store, first.bakery.storefront.slug, requestBody(listed.id, 1))
+  const request = await createPublicShopRequest(store, first.bakery.storefront.slug, requestBody(listed.id, 1, first.locations[0].id))
 
   const ownerView = await getWorkspaceSnapshot(store, owner)
   const otherView = await getWorkspaceSnapshot(store, otherOwner)
@@ -103,7 +104,7 @@ test('sales, photos, and requests stay inside one bakery', async () => {
   await assert.rejects(() => getCatalogPhotoForActor(store, otherOwner, photo.id), WorkspaceNotFoundError)
   await assert.rejects(() => updateShopRequestStatus(store, otherOwner, request.id, 'declined'), WorkspaceNotFoundError)
   await assert.rejects(
-    () => createPublicShopRequest(store, first.bakery.storefront.slug, requestBody(second.catalog[0].id, 1, 'foreign@example.test')),
+    () => createPublicShopRequest(store, first.bakery.storefront.slug, requestBody(second.catalog[0].id, 1, first.locations[0].id, 'foreign@example.test')),
     WorkspaceValidationError
   )
 })
@@ -125,7 +126,7 @@ test('employees cannot confirm requests or upload photos; managers can', async (
     role: 'manager',
     createdAt: new Date().toISOString(),
   })
-  const request = await createPublicShopRequest(store, snapshot.bakery.storefront.slug, requestBody(snapshot.catalog[0].id, 1))
+  const request = await createPublicShopRequest(store, snapshot.bakery.storefront.slug, requestBody(snapshot.catalog[0].id, 1, snapshot.locations[0].id))
 
   const employeeView = await getWorkspaceSnapshot(store, employee, snapshot.bakery.id)
   assert.equal(employeeView?.requests[0]?.id, request.id)
@@ -207,6 +208,9 @@ test('public shop catalog omits tenant, capacity, and listing internals', async 
   assert.equal('voiceSample' in shop.bakery, false)
   assert.equal(shop.catalog.some((item) => item.name === 'Hidden rolls'), false)
   assert.equal(JSON.stringify(shop).includes(first.bakery.id), false)
+  assert.equal(JSON.stringify(shop).includes('dailyCapacity'), false)
+  assert.equal(JSON.stringify(shop).includes('locationCapacities'), false)
+  assert.equal(shop.bakery.locations.every((location) => location.id && location.name && location.city && location.region), true)
 })
 
 test('shop requests reject impossible dates, waitlist split-line over-capacity, and public receipts omit bakery IDs', async () => {
@@ -244,6 +248,7 @@ test('shop requests reject impossible dates, waitlist split-line over-capacity, 
     phone: '',
     fulfillment: 'pickup',
     preferredDate: later(3),
+    locationId: first.locations[0].id,
     notes: '',
     items: [
       { catalogItemId: item.id, quantity: 3 },
@@ -253,14 +258,14 @@ test('shop requests reject impossible dates, waitlist split-line over-capacity, 
   assert.equal(split.status, 'waitlisted')
   assert.equal(split.items[0]?.quantity, 6)
 
-  const accepted = await createPublicShopRequest(store, first.bakery.storefront.slug, requestBody(item.id, 2, 'ok@example.test'))
+  const accepted = await createPublicShopRequest(store, first.bakery.storefront.slug, requestBody(item.id, 2, first.locations[0].id, 'ok@example.test'))
   const receipt = toPublicShopRequestReceipt(accepted)
   assert.equal('bakeryId' in receipt, false)
   assert.equal('email' in receipt, false)
   assert.equal(receipt.status, 'requested')
   assert.equal(accepted.items[0]?.quantity, 2)
 
-  const overflow = await createPublicShopRequest(store, first.bakery.storefront.slug, requestBody(item.id, 4, 'second@example.test'))
+  const overflow = await createPublicShopRequest(store, first.bakery.storefront.slug, requestBody(item.id, 4, first.locations[0].id, 'second@example.test'))
   assert.equal(overflow.status, 'waitlisted')
 })
 

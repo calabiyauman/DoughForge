@@ -35,4 +35,10 @@ Optional Meta Pixel and Google Ads tags use those same events. Prefer server-sid
 
 ## Current status
 
-Experimental request-shop pages now exist at `/shop` and `/shop/[slug]`, with bakery editing at `/workspace/shop`. Experimental branded sites now exist at `/site` and `/site/[slug]`, with import preview at `/workspace/site`. See `Documentation/bakery-branded-sites.md`. Custom domains, payments, and ads tracking stay later work.
+Experimental request-shop pages now exist at `/shop` and `/shop/[slug]`, with bakery editing at `/workspace/shop`. Experimental branded sites now exist at `/site` and `/site/[slug]`, with import preview at `/workspace/site`. See `Documentation/bakery-branded-sites.md`. Multi-location daily capacity is in `Documentation/bakery-multi-location-capacity.md`.
+
+Experimental first-party events now record page view, signup, onboarding complete, campaign draft saved, order started, and order completed in the local workspace store. Public intake is `POST /api/analytics/events`. Bakery members can read tenant-scoped counts at `/workspace` and `GET /api/workspace/analytics`. See `Documentation/bakery-first-party-analytics.md`.
+
+Experimental ads tracking now lets a bakery store tenant-isolated Meta Pixel and Google Ads IDs. Live bakery shops and sites load those tags only after marketing consent. Local ad spend records feed the bakery report. See `Documentation/bakery-ads-tracking.md`.
+
+Experimental local privacy work now adds a tenant-scoped owner/manager export, owner-only bakery deletion, 90-day analytics retention, and a marketing-consent control that defaults to denied. Essential auth cookies may run without marketing consent. First-party page views stay cookieless. DoughForge itself does not set advertising cookies. After marketing consent, a live bakery shop or site may load that bakery’s stored tags. See `Documentation/bakery-privacy-export-deletion.md` and `Documentation/bakery-ads-tracking.md`. Custom domains, payments, live campaigns, and production send/charge stay later work. Sender verification, recovery drills, and isolation review remain launch gates before a live campaign.

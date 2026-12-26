@@ -1,4 +1,5 @@
 import { redirect } from 'next/navigation'
+import { FirstPartyAnalyticsBeacon } from '@/components/analytics/FirstPartyAnalyticsBeacon'
 import { AppChrome } from '@/components/brand/AppChrome'
 import { isWorkspaceConfigured } from '@/lib/workspace/config'
 import { getWorkspaceActor } from '@/lib/workspace/session'
@@ -19,6 +20,9 @@ function WorkspaceSubnav() {
       <a href="/workspace/shop">Shop settings</a>
       <a href="/workspace/kitchen">Kitchen</a>
       <a href="/workspace/site">Bakery site</a>
+      <a href="/workspace/context">AI context</a>
+      <a href="/workspace">Ads</a>
+      <a href="/workspace/support">Support</a>
     </div>
   )
 }
@@ -27,7 +31,7 @@ export default async function WorkspaceLayout({ children }: { children: React.Re
   if (!isWorkspaceConfigured()) {
     return (
       <AppChrome className="ws" styles={workspaceStyles} footerNote="Workspace stays closed until required environment names are set.">
-        <main>
+        <main id="main-content">
           <h1>Workspace unavailable</h1>
           <p>The bakery workspace fails closed until MONGODB_URI, MONGODB_DB, and BETTER_AUTH_SECRET are set.</p>
           <p><a href="/studio.html">Open the bakery studio</a> · <a href="/shop">Visit the sample shop</a></p>
@@ -50,6 +54,7 @@ export default async function WorkspaceLayout({ children }: { children: React.Re
       subnav={<WorkspaceSubnav />}
       footerNote="Authenticated bakery workspace"
     >
+      <FirstPartyAnalyticsBeacon path="/workspace" surface="workspace" />
       {children}
     </AppChrome>
   )

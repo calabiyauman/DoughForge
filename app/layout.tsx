@@ -1,6 +1,8 @@
 import './globals.css'
 import './brand.css'
 import type { Metadata } from 'next'
+import { MarketingConsentBanner } from '@/components/analytics/MarketingConsentBanner'
+import { SkipLink } from '@/components/brand/SkipLink'
 
 export const metadata: Metadata = {
   title: 'DoughForge',
@@ -23,6 +25,8 @@ export default function RootLayout({
   return (
     <html lang="en">
       <body className="font-sans antialiased">
+        <SkipLink />
+        <MarketingConsentBanner />
         {children}
       </body>
     </html>

@@ -14,10 +14,14 @@ body:has(.shop){margin:0;background:#fbfaf6;color:#202435}
 .shop .price{font-family:Arial,sans-serif;font-weight:700;color:#202435}
 .shop button{border:0;border-radius:30px;padding:12px 16px;background:#344ddb;color:white;font-weight:700;cursor:pointer;font-family:Arial,sans-serif}
 .shop button.secondary{background:white;color:#202435;border:1px solid #d6dae5}
-.shop input,.shop select,.shop textarea{width:100%;border:1px solid #d6dae5;border-radius:10px;padding:10px 12px;font:inherit;font-family:Arial,sans-serif}
+.shop input,.shop select,.shop textarea{width:100%;max-width:100%;border:1px solid #d6dae5;border-radius:10px;padding:10px 12px;font:inherit;font-family:Arial,sans-serif;min-height:44px}
+.shop textarea{min-height:88px}
 .shop .error{color:#af3030}
 .shop .ok{color:#1d6b45}
 .shop .muted{color:#515665}
 .shop .shop-kicker{color:#354edb;font-weight:700;margin:0 0 8px}
-@media(max-width:860px){.shop .layout,.shop .grid{grid-template-columns:1fr}}
+.shop .cart-lines{list-style:none;padding:0;margin:0;display:grid;gap:8px}
+.shop{overflow-x:clip;max-width:100%}
+.shop button{min-height:44px}
+@media(max-width:860px){.shop .layout,.shop .grid{grid-template-columns:1fr}.shop main{padding-left:5vw;padding-right:5vw}}
 `

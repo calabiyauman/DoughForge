@@ -1,9 +1,12 @@
 import { randomUUID } from 'crypto'
 import { Binary, type Db, type Document } from 'mongodb'
 import { getMongoDb } from '@/lib/workspace/mongo'
+import { completeWrite, ignoreSuccessfulWriteConcern, isSuccessfulWriteConcernQuirk } from '@/lib/workspace/mongoWrite'
 import type { WorkspaceStore } from '@/lib/workspace/store'
-import { defaultStorefront, normalizeBakery, normalizeCatalogItem } from '@/lib/workspace/profile'
-import type { Bakery, Campaign, CatalogItem, CatalogItemInput, CatalogPhoto, CatalogPhotoUpload, Ingredient, IngredientInput, InventoryEvent, Invoice, Location, Membership, OnboardingInput, Recipe, RequestStatus, SalesRow, ShopRequest, StorefrontSettings } from '@/lib/workspace/types'
+import { analyticsEventIsRetained, analyticsRetentionCutoffIso } from '@/lib/workspace/analytics'
+import { reconcileLocations } from '@/lib/workspace/locations'
+import { DEFAULT_BAKERY_ADS, defaultStorefront, normalizeBakery, normalizeCatalogItem, normalizeShopRequest } from '@/lib/workspace/profile'
+import type { AdSpendRecord, AiContextImportRecord, AnalyticsEvent, Bakery, BakeryAdsSettings, BakeryTenantRestoreSnapshot, Campaign, CatalogItem, CatalogItemInput, CatalogPhoto, CatalogPhotoUpload, Ingredient, IngredientInput, InventoryEvent, Invoice, Location, Membership, OnboardingInput, Recipe, RequestStatus, SalesRow, ShopRequest, StorefrontSettings } from '@/lib/workspace/types'
 
 type BakeryDoc = Bakery & { _id: string }
 type MembershipDoc = Membership & { _id: string }
@@ -17,6 +20,9 @@ type InvoiceDoc = Invoice & { _id: string }
 type IngredientDoc = Ingredient & { _id: string }
 type RecipeDoc = Recipe & { _id: string }
 type InventoryEventDoc = InventoryEvent & { _id: string }
+type AnalyticsEventDoc = AnalyticsEvent & { _id: string }
+type AdSpendDoc = AdSpendRecord & { _id: string }
+type AiContextImportDoc = AiContextImportRecord & { _id: string }
 
 function fromBakery(doc: BakeryDoc): Bakery {
   const { _id, ...bakery } = doc
@@ -60,7 +66,7 @@ function fromSales(doc: SalesDoc): SalesRow {
 
 function fromRequest(doc: RequestDoc): ShopRequest {
   const { _id, ...request } = doc
-  return { ...request, id: request.id || _id }
+  return normalizeShopRequest({ ...request, id: request.id || _id })
 }
 
 function fromInvoice(doc: InvoiceDoc): Invoice {
@@ -83,17 +89,44 @@ function fromInventoryEvent(doc: InventoryEventDoc): InventoryEvent {
   return { ...event, id: event.id || _id }
 }
 
+function fromAnalyticsEvent(doc: AnalyticsEventDoc): AnalyticsEvent {
+  const { _id, ...event } = doc
+  return { ...event, id: event.id || _id, bakeryId: event.bakeryId ?? null }
+}
+
+function fromAdSpend(doc: AdSpendDoc): AdSpendRecord {
+  const { _id, ...record } = doc
+  return { ...record, id: record.id || _id }
+}
+
+function fromAiContextImport(doc: AiContextImportDoc): AiContextImportRecord {
+  const { _id, ...record } = doc
+  return { ...record, id: record.id || _id }
+}
+
 type StringIdDoc = Document & { _id: string }
+
 
 export class MongoWorkspaceStore implements WorkspaceStore {
   constructor(private readonly db: Db) {}
 
   private collection(name: string) {
-    return this.db.collection<StringIdDoc>(name)
+    const raw = this.db.collection<StringIdDoc>(name)
+    return {
+      find: raw.find.bind(raw),
+      findOne: raw.findOne.bind(raw),
+      createIndex: raw.createIndex.bind(raw),
+      insertOne: (doc: StringIdDoc) => completeWrite(raw.insertOne(doc)),
+      insertMany: (docs: StringIdDoc[]) => completeWrite(raw.insertMany(docs)),
+      updateOne: (...args: Parameters<typeof raw.updateOne>) => completeWrite(raw.updateOne(...args)),
+      deleteMany: (...args: Parameters<typeof raw.deleteMany>) => completeWrite(raw.deleteMany(...args)),
+      deleteOne: (...args: Parameters<typeof raw.deleteOne>) => completeWrite(raw.deleteOne(...args)),
+      replaceOne: (...args: Parameters<typeof raw.replaceOne>) => completeWrite(raw.replaceOne(...args)),
+    }
   }
 
   async ensureIndexes(): Promise<void> {
-    await Promise.all([
+    const indexes: Array<Promise<unknown>> = [
       this.collection('memberships').createIndex({ bakeryId: 1, userId: 1 }, { unique: true }),
       this.collection('memberships').createIndex({ userId: 1 }),
       this.collection('locations').createIndex({ bakeryId: 1 }),
@@ -109,7 +142,15 @@ export class MongoWorkspaceStore implements WorkspaceStore {
       this.collection('ingredients').createIndex({ bakeryId: 1, name: 1 }),
       this.collection('recipes').createIndex({ bakeryId: 1, catalogItemId: 1 }, { unique: true }),
       this.collection('inventoryEvents').createIndex({ bakeryId: 1, createdAt: -1 }),
-    ])
+      this.collection('analyticsEvents').createIndex({ bakeryId: 1, createdAt: -1 }),
+      this.collection('analyticsEvents').createIndex({ createdAt: -1 }),
+      this.collection('adSpend').createIndex({ bakeryId: 1, spentOn: -1 }),
+      this.collection('aiContextImports').createIndex({ bakeryId: 1, importedAt: -1 }),
+    ]
+    await Promise.all(indexes.map((pending) => pending.catch((error: unknown) => {
+      if (isSuccessfulWriteConcernQuirk(error)) return
+      throw error
+    })))
   }
 
   async findMembershipsByUser(userId: string): Promise<Membership[]> {
@@ -120,6 +161,11 @@ export class MongoWorkspaceStore implements WorkspaceStore {
   async findMembership(userId: string, bakeryId: string): Promise<Membership | null> {
     const doc = await this.collection('memberships').findOne({ userId, bakeryId }) as MembershipDoc | null
     return doc ? fromMembership(doc) : null
+  }
+
+  async listMembershipsByBakery(bakeryId: string): Promise<Membership[]> {
+    const docs = await this.collection('memberships').find({ bakeryId }).sort({ createdAt: 1 }).toArray() as MembershipDoc[]
+    return docs.map(fromMembership)
   }
 
   async getBakery(bakeryId: string): Promise<Bakery | null> {
@@ -142,6 +188,37 @@ export class MongoWorkspaceStore implements WorkspaceStore {
     const updated = { ...bakery, storefront, updatedAt: now }
     await this.collection('bakeries').updateOne({ id: bakeryId }, { $set: updated })
     return updated
+  }
+
+  async updateBakeryAds(bakeryId: string, ads: BakeryAdsSettings, now: string) {
+    const bakery = await this.getBakery(bakeryId)
+    if (!bakery) {
+      throw new Error('Bakery missing from Mongo store.')
+    }
+    const updated = { ...bakery, ads, updatedAt: now }
+    await this.collection('bakeries').updateOne({ id: bakeryId }, { $set: updated })
+    return updated
+  }
+
+  async listAdSpend(bakeryId: string): Promise<AdSpendRecord[]> {
+    const docs = await this.collection('adSpend').find({ bakeryId }).sort({ spentOn: -1, createdAt: -1 }).toArray() as AdSpendDoc[]
+    return docs.map(fromAdSpend)
+  }
+
+  async createAdSpend(record: AdSpendRecord): Promise<AdSpendRecord> {
+    await this.collection('adSpend').insertOne({ _id: record.id, ...record })
+    return record
+  }
+
+  async listAiContextImports(bakeryId: string): Promise<AiContextImportRecord[]> {
+    const docs = await this.collection('aiContextImports').find({ bakeryId }).sort({ importedAt: -1 }).toArray() as AiContextImportDoc[]
+    return docs.map(fromAiContextImport)
+  }
+
+  async saveAiContextImport(record: AiContextImportRecord): Promise<AiContextImportRecord> {
+    await this.collection('aiContextImports').deleteMany({ bakeryId: record.bakeryId, provider: record.provider })
+    await this.collection('aiContextImports').insertOne({ _id: record.id, ...record })
+    return record
   }
 
   async listLocations(bakeryId: string): Promise<Location[]> {
@@ -171,6 +248,7 @@ export class MongoWorkspaceStore implements WorkspaceStore {
       voiceSample: input.voiceSample,
       defaultLeadTimeHours: input.defaultLeadTimeHours,
       storefront: defaultStorefront(input.name, ''),
+      ads: { ...DEFAULT_BAKERY_ADS },
       onboardingComplete: true,
       createdAt: now,
       updatedAt: now,
@@ -183,15 +261,7 @@ export class MongoWorkspaceStore implements WorkspaceStore {
       role: 'owner',
       createdAt: now,
     }
-    const locations: Location[] = input.locations.map((location) => ({
-      id: randomUUID(),
-      bakeryId: bakery.id,
-      name: location.name,
-      city: location.city,
-      region: location.region,
-      createdAt: now,
-      updatedAt: now,
-    }))
+    const locations: Location[] = reconcileLocations(bakery.id, input.locations, [], now)
 
     await this.collection('bakeries').insertOne({ _id: bakery.id, ...bakery })
     await this.collection('memberships').insertOne({ _id: membership.id, ...membership })
@@ -220,16 +290,9 @@ export class MongoWorkspaceStore implements WorkspaceStore {
       updatedAt: now,
     }
     await this.collection('bakeries').updateOne({ id: bakeryId }, { $set: updated })
+    const existing = await this.listLocations(bakeryId)
+    const locations: Location[] = reconcileLocations(bakeryId, input.locations, existing, now)
     await this.collection('locations').deleteMany({ bakeryId })
-    const locations: Location[] = input.locations.map((location) => ({
-      id: randomUUID(),
-      bakeryId,
-      name: location.name,
-      city: location.city,
-      region: location.region,
-      createdAt: now,
-      updatedAt: now,
-    }))
     if (locations.length > 0) {
       await this.collection('locations').insertMany(locations.map((location) => ({ _id: location.id, ...location })))
     }
@@ -462,6 +525,145 @@ export class MongoWorkspaceStore implements WorkspaceStore {
     await this.collection('inventoryEvents').insertOne({ _id: event.id, ...event })
     return event
   }
+
+  async createAnalyticsEvent(event: AnalyticsEvent): Promise<AnalyticsEvent> {
+    await this.pruneExpiredAnalyticsEvents(analyticsRetentionCutoffIso())
+    if (analyticsEventIsRetained(event.createdAt, analyticsRetentionCutoffIso())) {
+      await ignoreSuccessfulWriteConcern(
+        this.collection('analyticsEvents').insertOne({ _id: event.id, ...event }),
+        undefined
+      )
+    }
+    return event
+  }
+
+  async listBakeryAnalyticsEvents(bakeryId: string): Promise<AnalyticsEvent[]> {
+    await this.pruneExpiredAnalyticsEvents(analyticsRetentionCutoffIso())
+    const docs = await this.collection('analyticsEvents').find({ bakeryId }).sort({ createdAt: -1 }).toArray() as AnalyticsEventDoc[]
+    return docs.map(fromAnalyticsEvent)
+  }
+
+  async listPlatformAnalyticsEvents(): Promise<AnalyticsEvent[]> {
+    await this.pruneExpiredAnalyticsEvents(analyticsRetentionCutoffIso())
+    const docs = await this.collection('analyticsEvents').find({ bakeryId: null }).sort({ createdAt: -1 }).toArray() as AnalyticsEventDoc[]
+    return docs.map(fromAnalyticsEvent)
+  }
+
+  async pruneExpiredAnalyticsEvents(cutoffIso: string): Promise<void> {
+    await ignoreSuccessfulWriteConcern(
+      this.collection('analyticsEvents').deleteMany({ createdAt: { $lt: cutoffIso } }),
+      undefined
+    )
+  }
+
+  async deleteBakeryTenant(bakeryId: string): Promise<{ removedMemberships: number }> {
+    const bakery = await this.getBakery(bakeryId)
+    if (!bakery) {
+      throw new Error('Bakery missing from Mongo store.')
+    }
+    const memberships = await this.listMembershipsByBakery(bakeryId)
+    const tenantCollections = [
+      'memberships',
+      'locations',
+      'campaigns',
+      'catalog',
+      'photos',
+      'sales',
+      'requests',
+      'invoices',
+      'ingredients',
+      'recipes',
+      'inventoryEvents',
+      'analyticsEvents',
+      'adSpend',
+      'aiContextImports',
+    ] as const
+    for (const name of tenantCollections) {
+      await ignoreSuccessfulWriteConcern(this.collection(name).deleteMany({ bakeryId }), undefined)
+    }
+    await ignoreSuccessfulWriteConcern(this.collection('bakeries').deleteOne({ id: bakeryId }), undefined)
+    return { removedMemberships: memberships.length }
+  }
+
+  async replaceBakeryTenant(bakeryId: string, snapshot: BakeryTenantRestoreSnapshot): Promise<void> {
+    const bakery = await this.getBakery(bakeryId)
+    if (!bakery || snapshot.bakery.id !== bakeryId) {
+      throw new Error('Bakery missing from Mongo store.')
+    }
+    const existingPhotos = await this.collection('photos').find({ bakeryId }).toArray() as PhotoDoc[]
+    const bytesById = new Map(existingPhotos.map((photo) => [photo.id || photo._id, photo.bytes]))
+    const tenantCollections = [
+      'memberships',
+      'locations',
+      'campaigns',
+      'catalog',
+      'photos',
+      'sales',
+      'requests',
+      'invoices',
+      'ingredients',
+      'recipes',
+      'inventoryEvents',
+      'analyticsEvents',
+      'adSpend',
+      'aiContextImports',
+    ] as const
+    for (const name of tenantCollections) {
+      await ignoreSuccessfulWriteConcern(this.collection(name).deleteMany({ bakeryId }), undefined)
+    }
+    await ignoreSuccessfulWriteConcern(
+      this.collection('bakeries').updateOne({ id: bakeryId }, { $set: { ...snapshot.bakery, id: bakeryId } }),
+      undefined
+    )
+    if (snapshot.memberships.length > 0) {
+      await this.collection('memberships').insertMany(snapshot.memberships.map((membership) => ({ _id: membership.id, ...membership, bakeryId })))
+    }
+    if (snapshot.locations.length > 0) {
+      await this.collection('locations').insertMany(snapshot.locations.map((location) => ({ _id: location.id, ...location, bakeryId })))
+    }
+    if (snapshot.campaigns.length > 0) {
+      await this.collection('campaigns').insertMany(snapshot.campaigns.map((campaign) => ({ _id: campaign.id, ...campaign, bakeryId })))
+    }
+    if (snapshot.catalog.length > 0) {
+      await this.collection('catalog').insertMany(snapshot.catalog.map((item) => ({ _id: item.id, ...normalizeCatalogItem({ ...item, bakeryId }) })))
+    }
+    const photosToKeep = snapshot.photos.flatMap((photo) => {
+      const bytes = bytesById.get(photo.id)
+      return bytes ? [{ _id: photo.id, ...photo, bakeryId, bytes }] : []
+    })
+    if (photosToKeep.length > 0) {
+      await this.collection('photos').insertMany(photosToKeep)
+    }
+    if (snapshot.sales.length > 0) {
+      await this.collection('sales').insertMany(snapshot.sales.map((row) => ({ _id: row.id, ...row, bakeryId })))
+    }
+    if (snapshot.requests.length > 0) {
+      await this.collection('requests').insertMany(snapshot.requests.map((request) => ({ _id: request.id, ...normalizeShopRequest({ ...request, bakeryId }) })))
+    }
+    if (snapshot.invoices.length > 0) {
+      await this.collection('invoices').insertMany(snapshot.invoices.map((invoice) => ({ _id: invoice.id, ...invoice, bakeryId })))
+    }
+    if (snapshot.ingredients.length > 0) {
+      await this.collection('ingredients').insertMany(snapshot.ingredients.map((ingredient) => ({ _id: ingredient.id, ...ingredient, bakeryId })))
+    }
+    if (snapshot.recipes.length > 0) {
+      await this.collection('recipes').insertMany(snapshot.recipes.map((recipe) => ({ _id: recipe.id, ...recipe, bakeryId })))
+    }
+    if (snapshot.inventoryEvents.length > 0) {
+      await this.collection('inventoryEvents').insertMany(snapshot.inventoryEvents.map((event) => ({ _id: event.id, ...event, bakeryId })))
+    }
+    if (snapshot.analyticsEvents.length > 0) {
+      await this.collection('analyticsEvents').insertMany(snapshot.analyticsEvents.map((event) => ({ _id: event.id, ...event, bakeryId })))
+    }
+    const adSpend = snapshot.adSpend ?? []
+    if (adSpend.length > 0) {
+      await this.collection('adSpend').insertMany(adSpend.map((record) => ({ _id: record.id, ...record, bakeryId })))
+    }
+    const aiContextImports = snapshot.aiContextImports ?? []
+    if (aiContextImports.length > 0) {
+      await this.collection('aiContextImports').insertMany(aiContextImports.map((record) => ({ _id: record.id, ...record, bakeryId })))
+    }
+  }
 }
 
 let indexesReady: Promise<void> | null = null
@@ -469,7 +671,10 @@ let indexesReady: Promise<void> | null = null
 export async function getMongoWorkspaceStore(): Promise<MongoWorkspaceStore> {
   const store = new MongoWorkspaceStore(await getMongoDb())
   if (!indexesReady) {
-    indexesReady = store.ensureIndexes()
+    indexesReady = store.ensureIndexes().catch((error: unknown) => {
+      indexesReady = null
+      throw error
+    })
   }
   await indexesReady
   return store

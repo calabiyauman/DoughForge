@@ -1,10 +1,17 @@
 'use client'
 
 import { FormEvent, useState } from 'react'
-import type { ProductionList } from '@/lib/workspace/types'
+import type { Location, ProductionList } from '@/lib/workspace/types'
 
-export function WorkspaceProductionList({ initial }: { initial: ProductionList }) {
+export function WorkspaceProductionList({
+  initial,
+  locations,
+}: {
+  initial: ProductionList
+  locations: Location[]
+}) {
   const [date, setDate] = useState(initial.date)
+  const [locationId, setLocationId] = useState(initial.locationId)
   const [production, setProduction] = useState(initial)
   const [error, setError] = useState('')
   const [pending, setPending] = useState(false)
@@ -13,7 +20,9 @@ export function WorkspaceProductionList({ initial }: { initial: ProductionList }
     event.preventDefault()
     setPending(true)
     setError('')
-    const response = await fetch(`/api/workspace/production?date=${encodeURIComponent(date)}`)
+    const params = new URLSearchParams({ date })
+    if (locationId) params.set('locationId', locationId)
+    const response = await fetch(`/api/workspace/production?${params.toString()}`)
     const payload = await response.json()
     setPending(false)
     if (!response.ok) {
@@ -27,13 +36,23 @@ export function WorkspaceProductionList({ initial }: { initial: ProductionList }
     <div className="production-list">
       <form onSubmit={onSubmit}>
         <label>Production date<input type="date" value={date} onChange={(event) => setDate(event.target.value)} required /></label>
+        {locations.length > 1 ? (
+          <label>Location
+            <select value={locationId} onChange={(event) => setLocationId(event.target.value)}>
+              <option value="">All locations</option>
+              {locations.map((location) => (
+                <option key={location.id} value={location.id}>{location.name} · {location.city}, {location.region}</option>
+              ))}
+            </select>
+          </label>
+        ) : null}
         {error ? <p className="error">{error}</p> : null}
         <div className="row">
           <button type="submit" disabled={pending}>{pending ? 'Loading…' : 'Show list'}</button>
           <button type="button" className="secondary" onClick={() => window.print()}>Print list</button>
         </div>
       </form>
-      <p className="muted">{production.bakeryName} · {production.date} · {production.timezone}</p>
+      <p className="muted">{production.bakeryName} · {production.date} · {production.timezone} · {production.locationName}</p>
       {production.items.length === 0 ? <p className="muted">No confirmed or ready orders for this date.</p> : (
         <ul>
           {production.items.map((item) => (
@@ -60,7 +79,7 @@ export function WorkspaceProductionList({ initial }: { initial: ProductionList }
         <ul>
           {production.orders.map((order) => (
             <li key={order.id}>
-              {order.customerName} · {order.fulfillment} · {order.status}
+              {order.customerName} · {order.fulfillment} · {order.locationName} · {order.status}
               <br />
               <span className="muted">{order.items.map((item) => `${item.quantity} × ${item.name}`).join(', ')}</span>
               {order.notes ? <><br /><span className="muted">{order.notes}</span></> : null}

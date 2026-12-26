@@ -24,7 +24,7 @@ export default async function WorkspaceSitePage() {
   const sitePath = `/site/${snapshot.bakery.storefront.slug}`
 
   return (
-    <main>
+    <main id="main-content">
       <h1>Bakery site</h1>
       <p>Create a DoughForge-hosted page for hours, locations, and specials, or import cues from a public website. Import does not change the other host. No payment is taken here.</p>
       <div className="card">

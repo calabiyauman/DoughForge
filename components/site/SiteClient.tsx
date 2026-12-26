@@ -33,7 +33,7 @@ export function SiteClient({
       footerNote={site.bakery.locations.map((location) => `${location.name} · ${location.city}, ${location.region}`).join(' · ') || site.bakery.name}
     >
       {site.bakery.storefront.banner ? <div className="banner">{site.bakery.storefront.banner}</div> : null}
-      <main>
+      <main id="main-content">
         <p className="site-kicker">{site.bakery.name} · Bakery site</p>
         <h1>{site.bakery.storefront.headline}</h1>
         <p>{site.bakery.storefront.about || site.bakery.storefront.intro}</p>

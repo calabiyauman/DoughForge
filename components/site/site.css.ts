@@ -10,8 +10,9 @@ body:has(.site){margin:0;background:#fbfaf6;color:#202435}
 .site .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
 .site img{width:100%;height:200px;object-fit:cover;border-radius:16px;background:#f3efe6}
 .site .price{font-family:Arial,sans-serif;font-weight:700;color:#202435}
-.site a.btn{display:inline-flex;align-items:center;justify-content:center;border:0;border-radius:30px;padding:12px 18px;background:#344ddb;color:white;font-weight:700;text-decoration:none}
+.site a.btn{display:inline-flex;align-items:center;justify-content:center;border:0;border-radius:30px;padding:12px 18px;min-height:44px;background:#344ddb;color:white;font-weight:700;text-decoration:none}
 .site .muted{color:#515665}
 .site .site-kicker{color:#354edb;font-weight:700;margin:0 0 8px}
-@media(max-width:860px){.site .grid{grid-template-columns:1fr}}
+.site{overflow-x:clip;max-width:100%}
+@media(max-width:860px){.site .grid{grid-template-columns:1fr}.site main{padding-left:5vw;padding-right:5vw}}
 `

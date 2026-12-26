@@ -1,9 +1,18 @@
 'use client'
 
 import { FormEvent, useState } from 'react'
-import type { CatalogItem, ItemFulfillment } from '@/lib/workspace/types'
+import type { CatalogItem, ItemFulfillment, Location } from '@/lib/workspace/types'
 
-function emptyDraft() {
+function locationCapacityDraft(locations: Location[], item?: CatalogItem, fallback = '12') {
+  const capacities: Record<string, string> = {}
+  for (const location of locations) {
+    const value = item?.locationCapacities?.[location.id]
+    capacities[location.id] = String(value ?? item?.dailyCapacity ?? Number(fallback))
+  }
+  return capacities
+}
+
+function emptyDraft(locations: Location[]) {
   return {
     name: '',
     price: '',
@@ -11,6 +20,7 @@ function emptyDraft() {
     photoUrl: '',
     photoId: '',
     dailyCapacity: '12',
+    locationCapacities: locationCapacityDraft(locations),
     leadTimeHours: '24',
     description: '',
     category: 'Bakery',
@@ -19,14 +29,23 @@ function emptyDraft() {
     noticeLabel: '',
     fulfillment: 'both' as ItemFulfillment,
     listedOnShop: true,
+    seasonal: false,
     ctaLabel: 'Add to request',
   }
 }
 
-export function WorkspaceCatalogForm({ items, canWrite }: { items: CatalogItem[]; canWrite: boolean }) {
+export function WorkspaceCatalogForm({
+  items,
+  locations,
+  canWrite,
+}: {
+  items: CatalogItem[]
+  locations: Location[]
+  canWrite: boolean
+}) {
   const [catalog, setCatalog] = useState(items)
   const [editingId, setEditingId] = useState('')
-  const [draft, setDraft] = useState(emptyDraft)
+  const [draft, setDraft] = useState(() => emptyDraft(locations))
   const [error, setError] = useState('')
   const [pending, setPending] = useState(false)
 
@@ -39,6 +58,7 @@ export function WorkspaceCatalogForm({ items, canWrite }: { items: CatalogItem[]
       photoUrl: item.photoUrl,
       photoId: item.photoId,
       dailyCapacity: String(item.dailyCapacity),
+      locationCapacities: locationCapacityDraft(locations, item),
       leadTimeHours: String(item.leadTimeHours),
       description: item.description,
       category: item.category,
@@ -47,6 +67,7 @@ export function WorkspaceCatalogForm({ items, canWrite }: { items: CatalogItem[]
       noticeLabel: item.noticeLabel,
       fulfillment: item.fulfillment,
       listedOnShop: item.listedOnShop,
+      seasonal: item.seasonal,
       ctaLabel: item.ctaLabel,
     })
   }
@@ -71,6 +92,9 @@ export function WorkspaceCatalogForm({ items, canWrite }: { items: CatalogItem[]
     event.preventDefault()
     setPending(true)
     setError('')
+    const locationCapacities = Object.fromEntries(
+      locations.map((location) => [location.id, Number(draft.locationCapacities[location.id] ?? draft.dailyCapacity)])
+    )
     const body = {
       name: draft.name,
       priceCents: Math.round(Number(draft.price) * 100),
@@ -78,6 +102,7 @@ export function WorkspaceCatalogForm({ items, canWrite }: { items: CatalogItem[]
       photoUrl: draft.photoUrl,
       photoId: draft.photoId,
       dailyCapacity: Number(draft.dailyCapacity),
+      locationCapacities,
       leadTimeHours: Number(draft.leadTimeHours),
       description: draft.description,
       category: draft.category,
@@ -86,6 +111,7 @@ export function WorkspaceCatalogForm({ items, canWrite }: { items: CatalogItem[]
       noticeLabel: draft.noticeLabel,
       fulfillment: draft.fulfillment,
       listedOnShop: draft.listedOnShop,
+      seasonal: draft.seasonal,
       ctaLabel: draft.ctaLabel,
     }
     const response = await fetch(editingId ? `/api/workspace/catalog/${editingId}` : '/api/workspace/catalog', {
@@ -106,7 +132,14 @@ export function WorkspaceCatalogForm({ items, canWrite }: { items: CatalogItem[]
       return next.sort((a, b) => a.name.localeCompare(b.name))
     })
     setEditingId('')
-    setDraft(emptyDraft())
+    setDraft(emptyDraft(locations))
+  }
+
+  function capacitySummary(item: CatalogItem) {
+    if (locations.length === 0) return `capacity ${item.dailyCapacity}`
+    return locations
+      .map((location) => `${location.name} ${item.locationCapacities?.[location.id] ?? item.dailyCapacity}`)
+      .join(' · ')
   }
 
   return (
@@ -146,21 +179,37 @@ export function WorkspaceCatalogForm({ items, canWrite }: { items: CatalogItem[]
             <input type="checkbox" checked={draft.listedOnShop} onChange={(event) => setDraft((current) => ({ ...current, listedOnShop: event.target.checked }))} />
             Show this item on the public shop
           </label>
+          <label>
+            <input type="checkbox" checked={draft.seasonal} onChange={(event) => setDraft((current) => ({ ...current, seasonal: event.target.checked }))} />
+            Seasonal item. Show it only during the shop seasonal window
+          </label>
           <div className="row">
-            <label>Daily capacity<input value={draft.dailyCapacity} onChange={(event) => setDraft((current) => ({ ...current, dailyCapacity: event.target.value }))} /></label>
+            <label>Default daily capacity<input value={draft.dailyCapacity} onChange={(event) => setDraft((current) => ({ ...current, dailyCapacity: event.target.value }))} /></label>
             <label>Lead time hours<input value={draft.leadTimeHours} onChange={(event) => setDraft((current) => ({ ...current, leadTimeHours: event.target.value }))} /></label>
           </div>
+          {locations.map((location) => (
+            <label key={location.id}>
+              {location.name} daily capacity
+              <input
+                value={draft.locationCapacities[location.id] ?? draft.dailyCapacity}
+                onChange={(event) => setDraft((current) => ({
+                  ...current,
+                  locationCapacities: { ...current.locationCapacities, [location.id]: event.target.value },
+                }))}
+              />
+            </label>
+          ))}
           {error ? <p className="error">{error}</p> : null}
           <button type="submit" disabled={pending}>{pending ? 'Saving…' : editingId ? 'Save catalog item' : 'Add catalog item'}</button>
         </form>
       ) : (
-        <p className="muted">Your role can view the catalog. Owners and managers add or edit items.</p>
+        <p className="muted">Your role can view the catalog and location capacities. Owners and managers add or edit items.</p>
       )}
       <ul>
         {catalog.map((item) => (
           <li key={item.id}>
             {item.photoId ? <img className="thumb" src={`/api/workspace/photos/${item.photoId}`} alt="" /> : null}
-            <strong>{item.name}</strong> · ${(item.priceCents / 100).toFixed(2)}{item.costCents == null ? '' : ` · cost $${(item.costCents / 100).toFixed(2)}`} · {item.listedOnShop ? 'on shop' : 'hidden'} · capacity {item.dailyCapacity} · {item.leadTimeHours}h lead
+            <strong>{item.name}</strong> · ${(item.priceCents / 100).toFixed(2)}{item.costCents == null ? '' : ` · cost $${(item.costCents / 100).toFixed(2)}`} · {item.listedOnShop ? 'on shop' : 'hidden'}{item.seasonal ? ' · seasonal' : ''} · {capacitySummary(item)} · {item.leadTimeHours}h lead
             {canWrite ? <> · <button type="button" className="secondary" onClick={() => startEdit(item)}>Edit</button></> : null}
           </li>
         ))}

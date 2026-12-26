@@ -72,7 +72,7 @@ export function WorkspaceRequestInbox({ requests, canWrite }: { requests: ShopRe
       <ul>
         {items.map((request) => (
           <li key={request.id}>
-            <strong>{request.customerName}</strong> · {request.status} · {request.preferredDate} · {request.fulfillment}
+            <strong>{request.customerName}</strong> · {request.status} · {request.preferredDate} · {request.fulfillment}{request.locationName ? ` · ${request.locationName}` : ''}
             <br />
             <span className="muted">{request.email}{request.phone ? ` · ${request.phone}` : ''}</span>
             <br />

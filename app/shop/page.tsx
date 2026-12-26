@@ -1,3 +1,4 @@
+import { FirstPartyAnalyticsBeacon } from '@/components/analytics/FirstPartyAnalyticsBeacon'
 import { ShopClient } from '@/components/shop/ShopClient'
 import { DEMO_SHOP_STOREFRONT } from '@/lib/workspace/demoShop'
 
@@ -7,5 +8,10 @@ export const metadata = {
 }
 
 export default function DemoShopPage() {
-  return <ShopClient storefront={DEMO_SHOP_STOREFRONT} demo />
+  return (
+    <>
+      <FirstPartyAnalyticsBeacon path="/shop" surface="shop" />
+      <ShopClient storefront={DEMO_SHOP_STOREFRONT} demo />
+    </>
+  )
 }

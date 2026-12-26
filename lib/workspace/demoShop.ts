@@ -78,8 +78,8 @@ export const DEMO_SHOP_STOREFRONT: PublicStorefront = {
     branding: { primaryColor: '#8a4b3a' },
     hours: defaultHours(),
     locations: [
-      { name: 'Johnsonburg', city: 'Johnsonburg', region: 'PA' },
-      { name: 'Kane', city: 'Kane', region: 'PA' },
+      { id: 'demo-johnsonburg', name: 'Johnsonburg', city: 'Johnsonburg', region: 'PA' },
+      { id: 'demo-kane', name: 'Kane', city: 'Kane', region: 'PA' },
     ],
     storefront: {
       slug: 'demo',

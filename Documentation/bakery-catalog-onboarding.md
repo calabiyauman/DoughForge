@@ -6,22 +6,24 @@ Experimental milestone 2 work for the signed-in bakery workspace. Public demo pa
 
 - Three-step onboarding for bakery details, locations and hours, then goals, lead time, and a voice sample
 - Optional sample catalog items after onboarding. These are fixture values, not live Kay & Rose products
-- Product catalog items with price, optional cost, https photo URL or private upload, daily capacity, and lead time
+- Product catalog items with price, optional cost, https photo URL or private upload, daily capacity, per-location daily capacity, and lead time
 - Catalog item edits. Omitting cost on an update keeps the previously recorded cost
 - Workspace local recommendations from catalog, imported sales, optional cost, hours, and lead time. See `Documentation/bakery-local-recommendations.md`
 - Tenant-private JPEG, PNG, and WebP uploads stored with the bakery, max 1.5 MB
 - CSV sales import for `item,quantity,revenue,date`
-- Tenant-scoped bakery backup JSON at `/api/workspace/export`
+- Tenant-scoped bakery privacy export JSON at `/api/workspace/export`. See `Documentation/bakery-privacy-export-deletion.md`.
 - Usage estimates for catalog items, campaign drafts, sales rows, photo count, and stored bytes
-- Workspace health at `/api/workspace/health`
+- Workspace health at `/api/workspace/health`, including secret-free operational checks for kill switch, analytics intake, retention, on-demand export, and local restore
+- Signed-in bakery support at `/workspace/support` with those checks plus catalog, request, and waitlist counts. See `Documentation/bakery-local-monitoring.md`
 
 Employees can read catalog, photos, and sales. Owners and managers can add or edit catalog items, upload photos, import sales, and export a backup. Catalog shop fields and reservation requests are documented in `Documentation/bakery-shop-and-reservations.md`.
 
 ## Routes
 
-- `/workspace` catalog, sales, local recommendations, campaign drafts, usage, monitoring, and backup link
+- `/workspace` catalog, sales, local recommendations, campaign drafts, usage, monitoring, backup link, and a bakery support card
 - `/workspace/onboarding` stepped bakery setup
-- `/api/workspace/catalog`, `/api/workspace/catalog/[id]`, `/api/workspace/photos`, `/api/workspace/photos/[id]`, `/api/workspace/sales`, `/api/workspace/export`, `/api/workspace/health`
+- `/workspace/support` local launch checks and tenant usage counts
+- `/api/workspace/catalog`, `/api/workspace/catalog/[id]`, `/api/workspace/photos`, `/api/workspace/photos/[id]`, `/api/workspace/sales`, `/api/workspace/export`, `/api/workspace/health`, `/api/workspace/support`
 
 ## Photo storage
 
@@ -33,4 +35,4 @@ The workspace shows record counts and estimated stored bytes. Dollar cost depend
 
 ## Out of scope
 
-Paid monitoring vendors, paid object storage, paid backup services, live Kay & Rose sales files, ads tracking, and production deploy.
+Paid monitoring vendors, paid object storage, paid backup services, Stripe allowances, admin billing, live Kay & Rose sales files, ads tracking, and production deploy. Local support checks in `Documentation/bakery-local-monitoring.md` do not replace those later items.

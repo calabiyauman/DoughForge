@@ -23,7 +23,7 @@ export default async function WorkspaceKitchenPage() {
   const role = snapshot.membership.role
 
   return (
-    <main>
+    <main id="main-content">
       <h1>Kitchen inventory</h1>
       <p>Record ingredients, recipes, local purchases, and waste for this bakery. Purchases are bookkeeping only. DoughForge does not charge a supplier or send an order.</p>
       <div className="card">

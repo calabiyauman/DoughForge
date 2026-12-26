@@ -1,12 +1,15 @@
 import { notFound } from 'next/navigation'
+import { BakeryAdsTags } from '@/components/analytics/BakeryAdsTags'
+import { FirstPartyAnalyticsBeacon } from '@/components/analytics/FirstPartyAnalyticsBeacon'
 import { AppChrome } from '@/components/brand/AppChrome'
+import { PublicClosedLink } from '@/components/brand/PublicClosedLink'
 import { ShopClient } from '@/components/shop/ShopClient'
 import { shopStyles } from '@/components/shop/shop.css'
 import { isWorkspaceConfigured } from '@/lib/workspace/config'
 import { getMongoWorkspaceStore } from '@/lib/workspace/mongoStore'
-import { getPublicStorefront } from '@/lib/workspace/service'
+import { getPublicBakeryAdsTags, getPublicStorefront } from '@/lib/workspace/service'
 import { parseStorefrontSlug } from '@/lib/workspace/validation'
-import { WorkspaceError } from '@/lib/workspace/errors'
+import { WorkspaceError, WorkspaceExpiredError, WorkspaceKillSwitchError } from '@/lib/workspace/errors'
 
 export const dynamic = 'force-dynamic'
 export const metadata = {
@@ -18,7 +21,7 @@ export default async function BakeryShopPage({ params }: { params: { slug: strin
   if (!isWorkspaceConfigured()) {
     return (
       <AppChrome className="shop" styles={shopStyles} footerNote="Live bakery shops stay closed until workspace storage is configured.">
-        <main>
+        <main id="main-content">
           <h1>Shop unavailable</h1>
           <p>Live bakery shops fail closed until MONGODB_URI, MONGODB_DB, and BETTER_AUTH_SECRET are set.</p>
           <p><a href="/shop">Open the sample shop</a></p>
@@ -31,8 +34,29 @@ export default async function BakeryShopPage({ params }: { params: { slug: strin
     const slug = parseStorefrontSlug(params.slug)
     const store = await getMongoWorkspaceStore()
     const storefront = await getPublicStorefront(store, slug)
-    return <ShopClient storefront={storefront} slug={slug} />
+    const adsTags = await getPublicBakeryAdsTags(store, slug, 'shop')
+    return (
+      <>
+        <FirstPartyAnalyticsBeacon path={`/shop/${slug}`} surface="shop" slug={slug} />
+        <BakeryAdsTags tags={adsTags} />
+        <ShopClient storefront={storefront} slug={slug} />
+      </>
+    )
   } catch (error) {
+    if (error instanceof WorkspaceKillSwitchError) {
+      return (
+        <AppChrome className="shop" styles={shopStyles} footerNote="Public bakery shops can be closed locally without a production deploy.">
+          <main id="main-content">
+            <h1>Shop unavailable</h1>
+            <p>{error.message}</p>
+            <p><a href="/shop">Open the sample shop</a></p>
+          </main>
+        </AppChrome>
+      )
+    }
+    if (error instanceof WorkspaceExpiredError) {
+      return <PublicClosedLink surface="shop" message={error.message} className="shop" styles={shopStyles} />
+    }
     if (error instanceof WorkspaceError && error.status === 404) notFound()
     throw error
   }

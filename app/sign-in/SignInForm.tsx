@@ -30,13 +30,13 @@ export function SignInForm() {
 
   return (
     <AppChrome className="ws auth" styles={workspaceStyles} footerNote="Public studio demo stays available without an account.">
-      <main>
+      <main id="main-content">
         <h1>Sign in</h1>
         <p>Open the authenticated bakery workspace. The public studio demo stays available without an account.</p>
         <form onSubmit={onSubmit}>
-          <label>Email<input type="email" value={email} onChange={(event) => setEmail(event.target.value)} required /></label>
-          <label>Password<input type="password" value={password} onChange={(event) => setPassword(event.target.value)} required /></label>
-          {error ? <p className="error">{error}</p> : null}
+          <label htmlFor="sign-in-email">Email<input id="sign-in-email" type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} required /></label>
+          <label htmlFor="sign-in-password">Password<input id="sign-in-password" type="password" autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} required /></label>
+          {error ? <p className="error" role="alert">{error}</p> : null}
           <button type="submit" disabled={pending}>{pending ? 'Signing in…' : 'Sign in'}</button>
           <small>Need an account? <a href="/sign-up">Create one</a></small>
         </form>

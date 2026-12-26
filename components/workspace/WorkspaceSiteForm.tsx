@@ -14,6 +14,8 @@ export function WorkspaceSiteForm({
 }) {
   const [siteEnabled, setSiteEnabled] = useState(settings.siteEnabled)
   const [about, setAbout] = useState(settings.about)
+  const [siteAvailableFrom, setSiteAvailableFrom] = useState(settings.siteAvailableFrom)
+  const [siteAvailableUntil, setSiteAvailableUntil] = useState(settings.siteAvailableUntil)
   const [url, setUrl] = useState(settings.importedFromUrl)
   const [html, setHtml] = useState('')
   const [preview, setPreview] = useState<WebsiteImportPreview | null>(null)
@@ -29,7 +31,7 @@ export function WorkspaceSiteForm({
     const response = await fetch('/api/workspace/site', {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ siteEnabled, about }),
+      body: JSON.stringify({ siteEnabled, about, siteAvailableFrom, siteAvailableUntil }),
     })
     const payload = await response.json()
     setPending(false)
@@ -39,6 +41,8 @@ export function WorkspaceSiteForm({
     }
     setSiteEnabled(payload.bakery.storefront.siteEnabled)
     setAbout(payload.bakery.storefront.about)
+    setSiteAvailableFrom(payload.bakery.storefront.siteAvailableFrom)
+    setSiteAvailableUntil(payload.bakery.storefront.siteAvailableUntil)
     setSaved('Bakery site saved.')
   }
 
@@ -90,6 +94,11 @@ export function WorkspaceSiteForm({
             Public bakery site is open
           </label>
           <label>About<textarea value={about} onChange={(event) => setAbout(event.target.value)} rows={4} /></label>
+          <div className="row">
+            <label>Site available from<input type="date" value={siteAvailableFrom} onChange={(event) => setSiteAvailableFrom(event.target.value)} /></label>
+            <label>Site available until<input type="date" value={siteAvailableUntil} onChange={(event) => setSiteAvailableUntil(event.target.value)} /></label>
+          </div>
+          <p className="muted">After the until date in the bakery timezone, the public site link shows a closed state. Leave the dates empty to keep the site available.</p>
           {error ? <p className="error">{error}</p> : null}
           {saved ? <p className="muted">{saved}</p> : null}
           <button type="submit" disabled={pending}>{pending ? 'Saving…' : 'Save site settings'}</button>

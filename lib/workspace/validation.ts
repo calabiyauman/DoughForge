@@ -1,4 +1,7 @@
 import {
+  AD_SPEND_PLATFORMS,
+  ANALYTICS_EVENT_NAMES,
+  ANALYTICS_SURFACES,
   BAKERY_TONES,
   FULFILLMENT_TYPES,
   INGREDIENT_UNITS,
@@ -6,6 +9,12 @@ import {
   ITEM_FULFILLMENT,
   REQUEST_STATUSES,
   WEEKDAYS,
+  type AdSpendInput,
+  type AdSpendPlatform,
+  type AnalyticsEventInput,
+  type AnalyticsEventName,
+  type AnalyticsSurface,
+  type BakeryAdsSettings,
   type BakeryHours,
   type BakeryTone,
   type CampaignDraftInput,
@@ -21,11 +30,17 @@ import {
   type RecipeInput,
   type RequestStatus,
   type SalesRow,
+  type BakeryDeletionInput,
   type BakerySiteInput,
   type ShopRequestInput,
   type StorefrontInput,
   type WebsiteImportInput,
   type Weekday,
+} from '@/lib/workspace/types'
+import {
+  AI_CONTEXT_PROVIDERS,
+  type AiContextImportInput,
+  type AiContextProvider,
 } from '@/lib/workspace/types'
 import { parsePublicWebsiteUrl } from '@/lib/workspace/websiteImport'
 import { completeCatalogInput, DEFAULT_BAKERY_GOALS } from '@/lib/workspace/profile'
@@ -183,6 +198,7 @@ export function parseCatalogItemInput(value: unknown): CatalogItemInput {
     issues.push('photoId must be 80 characters or fewer.')
   }
   const dailyCapacity = parseNonNegativeInt(record.dailyCapacity, 0, 10000, 'dailyCapacity', issues)
+  const locationCapacities = parseLocationCapacities(record.locationCapacities, issues)
   const leadTimeHours = parseNonNegativeInt(record.leadTimeHours, 24, 168, 'leadTimeHours', issues)
   const description = typeof record.description === 'string' ? record.description.trim() : ''
   if (description.length > 500) issues.push('description must be 500 characters or fewer.')
@@ -196,6 +212,7 @@ export function parseCatalogItemInput(value: unknown): CatalogItemInput {
     issues.push('fulfillment must be pickup, local_delivery, or both.')
   }
   const listedOnShop = record.listedOnShop !== false
+  const seasonal = record.seasonal === true
   if (issues.length > 0) {
     throw new WorkspaceValidationError(issues)
   }
@@ -206,6 +223,7 @@ export function parseCatalogItemInput(value: unknown): CatalogItemInput {
       photoUrl,
       photoId,
       dailyCapacity,
+      locationCapacities,
       leadTimeHours,
       description,
       category,
@@ -214,9 +232,29 @@ export function parseCatalogItemInput(value: unknown): CatalogItemInput {
       noticeLabel,
       fulfillment: fulfillmentValue as ItemFulfillment,
       listedOnShop,
+      seasonal,
       ctaLabel,
     }),
     costCents,
+  }
+}
+
+function parseOptionalCalendarDate(record: Record<string, unknown>, key: string, issues: string[]): string | undefined {
+  if (!(key in record) || record[key] == null) return undefined
+  if (typeof record[key] !== 'string') {
+    issues.push(`${key} must be a string.`)
+    return ''
+  }
+  const value = record[key].trim()
+  if (value && !isCalendarDate(value)) {
+    issues.push(`${key} must be a real calendar date in YYYY-MM-DD.`)
+  }
+  return value
+}
+
+function assertDateOrder(start: string | undefined, end: string | undefined, startKey: string, endKey: string, issues: string[]) {
+  if (start && end && start > end) {
+    issues.push(`${startKey} must be on or before ${endKey}.`)
   }
 }
 
@@ -233,6 +271,21 @@ export function parseStorefrontInput(value: unknown): StorefrontInput {
   if (earliestRequestDate && !isCalendarDate(earliestRequestDate)) {
     issues.push('earliestRequestDate must be a real calendar date in YYYY-MM-DD.')
   }
+  const shopAvailableFrom = parseOptionalCalendarDate(record, 'shopAvailableFrom', issues)
+  const shopAvailableUntil = parseOptionalCalendarDate(record, 'shopAvailableUntil', issues)
+  const seasonalStartsOn = parseOptionalCalendarDate(record, 'seasonalStartsOn', issues)
+  const seasonalEndsOn = parseOptionalCalendarDate(record, 'seasonalEndsOn', issues)
+  const seasonalHeadline = typeof record.seasonalHeadline === 'string' ? record.seasonalHeadline.trim() : undefined
+  if (record.seasonalHeadline != null && typeof record.seasonalHeadline !== 'string') {
+    issues.push('seasonalHeadline must be a string.')
+  } else if (seasonalHeadline && seasonalHeadline.length > 120) {
+    issues.push('seasonalHeadline must be 120 characters or fewer.')
+  }
+  assertDateOrder(shopAvailableFrom, shopAvailableUntil, 'shopAvailableFrom', 'shopAvailableUntil', issues)
+  if ((seasonalStartsOn && !seasonalEndsOn) || (!seasonalStartsOn && seasonalEndsOn)) {
+    issues.push('seasonalStartsOn and seasonalEndsOn must both be set to open a seasonal window.')
+  }
+  assertDateOrder(seasonalStartsOn, seasonalEndsOn, 'seasonalStartsOn', 'seasonalEndsOn', issues)
   const deliveryFeeCents = parseNonNegativeInt(record.deliveryFeeCents, 0, 100000, 'deliveryFeeCents', issues)
   const freeDeliveryOverCents = parseNonNegativeInt(record.freeDeliveryOverCents, 0, 1_000_000, 'freeDeliveryOverCents', issues)
   const depositPercent = parseNonNegativeInt(record.depositPercent, 0, 100, 'depositPercent', issues)
@@ -253,6 +306,11 @@ export function parseStorefrontInput(value: unknown): StorefrontInput {
     freeDeliveryOverCents,
     depositPercent,
     replyNote,
+    shopAvailableFrom,
+    shopAvailableUntil,
+    seasonalStartsOn,
+    seasonalEndsOn,
+    seasonalHeadline,
   }
 }
 
@@ -273,6 +331,13 @@ export function parseShopRequestInput(value: unknown): ShopRequestInput {
   const preferredDate = typeof record.preferredDate === 'string' ? record.preferredDate.trim() : ''
   if (!isCalendarDate(preferredDate)) {
     issues.push('preferredDate must be a real calendar date in YYYY-MM-DD.')
+  }
+  const locationId = typeof record.locationId === 'string' ? record.locationId.trim() : ''
+  if (record.locationId != null && record.locationId !== '' && typeof record.locationId !== 'string') {
+    issues.push('locationId must be a string.')
+  }
+  if (locationId.length > 80) {
+    issues.push('locationId must be 80 characters or fewer.')
   }
   const notes = typeof record.notes === 'string' ? record.notes.trim() : ''
   if (notes.length > 1000) issues.push('notes must be 1000 characters or fewer.')
@@ -302,6 +367,7 @@ export function parseShopRequestInput(value: unknown): ShopRequestInput {
     phone,
     fulfillment: fulfillment as FulfillmentType,
     preferredDate,
+    locationId,
     notes,
     items: parsedItems,
   }
@@ -335,6 +401,53 @@ export function parseProductionDate(value: unknown): string | undefined {
   return value
 }
 
+export function parseProductionLocationId(value: unknown): string | undefined {
+  if (value == null || value === '') return undefined
+  if (typeof value !== 'string' || !value.trim()) {
+    throw new WorkspaceValidationError(['locationId must be a string.'])
+  }
+  const locationId = value.trim()
+  if (locationId.length > 80) {
+    throw new WorkspaceValidationError(['locationId must be 80 characters or fewer.'])
+  }
+  return locationId
+}
+
+export function parseLocationCapacityUpdate(value: unknown): Record<string, number> {
+  const record = asRecord(value)
+  const issues: string[] = []
+  const locationCapacities = parseLocationCapacities(record.locationCapacities, issues)
+  if (!locationCapacities || Object.keys(locationCapacities).length === 0) {
+    issues.push('locationCapacities must include at least one location.')
+  }
+  if (issues.length > 0) {
+    throw new WorkspaceValidationError(issues)
+  }
+  return locationCapacities ?? {}
+}
+
+function parseLocationCapacities(value: unknown, issues: string[]): Record<string, number> | undefined {
+  if (value == null || value === '') return undefined
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    issues.push('locationCapacities must be an object.')
+    return undefined
+  }
+  const capacities: Record<string, number> = {}
+  for (const [locationId, raw] of Object.entries(value as Record<string, unknown>)) {
+    if (!locationId.trim() || locationId.length > 80) {
+      issues.push('locationCapacities keys must be location IDs.')
+      continue
+    }
+    const numeric = typeof raw === 'number' ? raw : Number(raw)
+    if (!Number.isInteger(numeric) || numeric < 0 || numeric > 10000) {
+      issues.push(`locationCapacities.${locationId} must be an integer between 0 and 10000.`)
+      continue
+    }
+    capacities[locationId] = numeric
+  }
+  return capacities
+}
+
 export function parseBakerySiteInput(value: unknown): BakerySiteInput {
   const record = asRecord(value)
   const issues: string[] = []
@@ -344,12 +457,17 @@ export function parseBakerySiteInput(value: unknown): BakerySiteInput {
   } else if (about.length > 800) {
     issues.push('about must be 800 characters or fewer.')
   }
+  const siteAvailableFrom = parseOptionalCalendarDate(record, 'siteAvailableFrom', issues)
+  const siteAvailableUntil = parseOptionalCalendarDate(record, 'siteAvailableUntil', issues)
+  assertDateOrder(siteAvailableFrom, siteAvailableUntil, 'siteAvailableFrom', 'siteAvailableUntil', issues)
   if (issues.length > 0) {
     throw new WorkspaceValidationError(issues)
   }
   return {
     siteEnabled: record.siteEnabled !== false,
     about,
+    siteAvailableFrom,
+    siteAvailableUntil,
   }
 }
 
@@ -374,6 +492,42 @@ export function parseWebsiteImportInput(value: unknown): WebsiteImportInput {
     throw new WorkspaceValidationError(issues)
   }
   return { url, html }
+}
+
+function isAiContextProvider(value: string): value is AiContextProvider | 'auto' {
+  return value === 'auto' || (AI_CONTEXT_PROVIDERS as readonly string[]).includes(value)
+}
+
+export function parseAiContextImportInput(value: {
+  provider?: unknown
+  filename?: unknown
+  text?: unknown
+  bytes?: Uint8Array | null
+}): AiContextImportInput {
+  const issues: string[] = []
+  const providerValue = typeof value.provider === 'string' && value.provider.trim() ? value.provider.trim() : 'auto'
+  if (!isAiContextProvider(providerValue)) {
+    issues.push('provider must be auto, chatgpt, claude, gemini, or other.')
+  }
+  const filename = typeof value.filename === 'string' ? value.filename.trim() : ''
+  const text = typeof value.text === 'string' ? value.text : ''
+  const bytes = value.bytes ?? null
+  if (value.filename != null && typeof value.filename !== 'string') issues.push('filename must be a string.')
+  if (value.text != null && typeof value.text !== 'string') issues.push('text must be a string.')
+  if (!text.trim() && (!bytes || bytes.byteLength === 0)) {
+    issues.push('Paste notes or upload a ChatGPT, Claude, or Gemini export.')
+  }
+  if (text.length > 8_000_000) issues.push('AI context imports must be 8 MB or smaller.')
+  if (bytes && bytes.byteLength > 8_000_000) issues.push('AI context imports must be 8 MB or smaller.')
+  if (issues.length > 0) {
+    throw new WorkspaceValidationError(issues)
+  }
+  return {
+    provider: providerValue as AiContextProvider | 'auto',
+    filename,
+    text,
+    bytes,
+  }
 }
 
 export function parseStorefrontSlug(value: unknown): string {
@@ -554,6 +708,18 @@ export function parseBakeryId(value: unknown): string | undefined {
   return value.trim()
 }
 
+export function parseBakeryDeletionInput(value: unknown): BakeryDeletionInput {
+  const record = asRecord(value)
+  const confirm = typeof record.confirm === 'string' ? record.confirm.trim() : ''
+  if (!confirm) {
+    throw new WorkspaceValidationError(['Type the bakery shop slug to confirm deletion.'])
+  }
+  if (confirm.length > 80) {
+    throw new WorkspaceValidationError(['Deletion confirmation is too long.'])
+  }
+  return { confirm }
+}
+
 function parsePositiveQuantity(value: unknown, label: string, issues: string[]): number {
   const quantity = parseNonNegativeInt(value, -1, 1_000_000, label, issues)
   if (quantity <= 0) {
@@ -643,4 +809,129 @@ export function parseInventoryEventInput(value: unknown, expectedKind?: Inventor
     throw new WorkspaceValidationError(issues)
   }
   return { ingredientId, kind: kindValue as InventoryEventKind, quantity, costCents, occurredOn, note }
+}
+
+function isAnalyticsEventName(value: string): value is AnalyticsEventName {
+  return (ANALYTICS_EVENT_NAMES as readonly string[]).includes(value)
+}
+
+function isAnalyticsSurface(value: string): value is AnalyticsSurface {
+  return (ANALYTICS_SURFACES as readonly string[]).includes(value)
+}
+
+function parseAnalyticsPath(value: unknown, issues: string[]): string {
+  if (typeof value !== 'string') {
+    issues.push('path must be a string.')
+    return '/'
+  }
+  const trimmed = value.trim()
+  if (!trimmed.startsWith('/') || trimmed.includes('?') || trimmed.includes('#') || trimmed.includes('://')) {
+    issues.push('path must be a local path without a query or host.')
+    return '/'
+  }
+  if (trimmed.length > 120) {
+    issues.push('path must be 120 characters or fewer.')
+  }
+  if (trimmed !== '/' && !/^\/[A-Za-z0-9/_-]*$/.test(trimmed)) {
+    issues.push('path contains unsupported characters.')
+  }
+  return trimmed || '/'
+}
+
+function isAdSpendPlatform(value: string): value is AdSpendPlatform {
+  return (AD_SPEND_PLATFORMS as readonly string[]).includes(value)
+}
+
+export function parseBakeryAdsInput(value: unknown): BakeryAdsSettings {
+  const record = asRecord(value)
+  const issues: string[] = []
+  const metaPixelId = typeof record.metaPixelId === 'string' ? record.metaPixelId.trim() : ''
+  const googleAdsId = typeof record.googleAdsId === 'string' ? record.googleAdsId.trim().toUpperCase() : ''
+  const googleConversionLabel = typeof record.googleConversionLabel === 'string' ? record.googleConversionLabel.trim() : ''
+  if (typeof record.metaPixelId !== 'string' && record.metaPixelId != null) {
+    issues.push('metaPixelId must be a string.')
+  }
+  if (typeof record.googleAdsId !== 'string' && record.googleAdsId != null) {
+    issues.push('googleAdsId must be a string.')
+  }
+  if (typeof record.googleConversionLabel !== 'string' && record.googleConversionLabel != null) {
+    issues.push('googleConversionLabel must be a string.')
+  }
+  if (metaPixelId && !/^\d{5,20}$/.test(metaPixelId)) {
+    issues.push('metaPixelId must be 5 to 20 digits.')
+  }
+  if (googleAdsId && !/^AW-\d{6,12}$/.test(googleAdsId)) {
+    issues.push('googleAdsId must look like AW-123456789.')
+  }
+  if (googleConversionLabel && !/^[A-Za-z0-9_-]{1,40}$/.test(googleConversionLabel)) {
+    issues.push('googleConversionLabel must be 1 to 40 letters, numbers, underscores, or hyphens.')
+  }
+  if (googleConversionLabel && !googleAdsId) {
+    issues.push('googleConversionLabel needs a googleAdsId.')
+  }
+  if (issues.length > 0) {
+    throw new WorkspaceValidationError(issues)
+  }
+  return { metaPixelId, googleAdsId, googleConversionLabel }
+}
+
+export function parseAdSpendInput(value: unknown): AdSpendInput {
+  const record = asRecord(value)
+  const issues: string[] = []
+  const amountCents = parseNonNegativeInt(record.amountCents, -1, 10_000_000, 'amountCents', issues)
+  if (amountCents <= 0) {
+    issues.push('amountCents must be an integer between 1 and 10000000.')
+  }
+  const spentOn = typeof record.spentOn === 'string' ? record.spentOn.trim() : ''
+  if (!isCalendarDate(spentOn)) {
+    issues.push('spentOn must be a real calendar date in YYYY-MM-DD.')
+  }
+  const platformValue = typeof record.platform === 'string' ? record.platform.trim() : ''
+  if (!isAdSpendPlatform(platformValue)) {
+    issues.push('platform must be meta, google, or other.')
+  }
+  const note = typeof record.note === 'string' ? record.note.trim() : ''
+  if (note.length > 200) {
+    issues.push('note must be 200 characters or fewer.')
+  }
+  if (issues.length > 0) {
+    throw new WorkspaceValidationError(issues)
+  }
+  return {
+    amountCents,
+    spentOn,
+    platform: platformValue as AdSpendPlatform,
+    note,
+  }
+}
+
+export function parsePublicAnalyticsIntake(value: unknown): AnalyticsEventInput {
+  const record = asRecord(value)
+  const issues: string[] = []
+  const nameValue = typeof record.name === 'string' ? record.name.trim() : ''
+  if (!isAnalyticsEventName(nameValue)) {
+    issues.push('name must be a first-party analytics event.')
+  }
+  const path = parseAnalyticsPath(record.path, issues)
+  const surfaceValue = typeof record.surface === 'string' ? record.surface.trim() : ''
+  if (!isAnalyticsSurface(surfaceValue)) {
+    issues.push('surface must be doughforge, shop, site, or workspace.')
+  }
+  let slug = ''
+  if (record.slug != null && record.slug !== '') {
+    if (typeof record.slug !== 'string' || !/^[a-z0-9-]{3,80}$/.test(record.slug.trim())) {
+      issues.push('slug is invalid.')
+    } else {
+      slug = record.slug.trim()
+    }
+  }
+  if (issues.length > 0) {
+    throw new WorkspaceValidationError(issues)
+  }
+  return {
+    name: nameValue as AnalyticsEventName,
+    path,
+    surface: surfaceValue as AnalyticsSurface,
+    slug,
+  }
 }

@@ -139,6 +139,7 @@ test('owners can apply a reviewed import, employees cannot, and duplicate orders
     phone: '',
     fulfillment: 'pickup',
     preferredDate,
+    locationId: first.locations[0].id,
     notes: '',
     items: [{ catalogItemId: honey.id, quantity: 1 }],
   })

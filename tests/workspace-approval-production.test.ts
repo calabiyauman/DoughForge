@@ -66,6 +66,7 @@ test('request status moves through confirm, ready, and completed, and production
     phone: '',
     fulfillment: 'pickup',
     preferredDate,
+    locationId: first.locations[0].id,
     notes: 'No nuts',
     items: [{ catalogItemId: item.id, quantity: 2 }],
   }))

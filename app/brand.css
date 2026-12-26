@@ -58,10 +58,17 @@
 .df-nav a,
 .df-footer a,
 .df-subnav a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
   text-decoration: none;
   color: inherit;
   font-weight: 600;
   font-size: 15px;
+}
+
+.df-lockup {
+  min-height: 44px;
 }
 
 .df-nav a:hover,

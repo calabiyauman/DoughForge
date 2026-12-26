@@ -47,3 +47,20 @@ export class WorkspaceValidationError extends WorkspaceError {
     this.issues = issues
   }
 }
+
+export class WorkspaceKillSwitchError extends WorkspaceError {
+  readonly surface: string
+
+  constructor(message: string, surface: string) {
+    super(503, 'kill_switch', message)
+    this.name = 'WorkspaceKillSwitchError'
+    this.surface = surface
+  }
+}
+
+export class WorkspaceExpiredError extends WorkspaceError {
+  constructor(message = 'This bakery link has expired.') {
+    super(410, 'expired', message)
+    this.name = 'WorkspaceExpiredError'
+  }
+}

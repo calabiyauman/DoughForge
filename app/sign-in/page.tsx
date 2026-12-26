@@ -12,7 +12,7 @@ export default function SignInPage() {
   return (
     <Suspense fallback={(
       <AppChrome className="ws auth" styles={workspaceStyles}>
-        <main><p>Loading sign-in…</p></main>
+        <main id="main-content"><p>Loading sign-in…</p></main>
       </AppChrome>
     )}>
       <SignInForm />

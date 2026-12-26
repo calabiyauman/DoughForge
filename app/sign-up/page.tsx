@@ -30,14 +30,14 @@ export default function SignUpPage() {
 
   return (
     <AppChrome className="ws auth" styles={workspaceStyles} footerNote="Existing browser demo records are never uploaded.">
-      <main>
+      <main id="main-content">
         <h1>Create a bakery account</h1>
         <p>The first account becomes the bakery owner. Existing browser demo records are never uploaded.</p>
         <form onSubmit={onSubmit}>
-          <label>Name<input value={name} onChange={(event) => setName(event.target.value)} required /></label>
-          <label>Email<input type="email" value={email} onChange={(event) => setEmail(event.target.value)} required /></label>
-          <label>Password<input type="password" minLength={8} value={password} onChange={(event) => setPassword(event.target.value)} required /></label>
-          {error ? <p className="error">{error}</p> : null}
+          <label htmlFor="sign-up-name">Name<input id="sign-up-name" autoComplete="name" value={name} onChange={(event) => setName(event.target.value)} required /></label>
+          <label htmlFor="sign-up-email">Email<input id="sign-up-email" type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} required /></label>
+          <label htmlFor="sign-up-password">Password<input id="sign-up-password" type="password" autoComplete="new-password" minLength={8} value={password} onChange={(event) => setPassword(event.target.value)} required /></label>
+          {error ? <p className="error" role="alert">{error}</p> : null}
           <button type="submit" disabled={pending}>{pending ? 'Creating…' : 'Create account'}</button>
           <small>Already registered? <a href="/sign-in">Sign in</a></small>
         </form>

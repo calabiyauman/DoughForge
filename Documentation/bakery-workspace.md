@@ -20,8 +20,9 @@ Set these in local `.env.local` or the host environment. Do not commit values.
 - `MONGODB_DB`
 - `BETTER_AUTH_SECRET` (at least 32 characters)
 - `BETTER_AUTH_URL` (local example: `http://localhost:3000`)
+- `DOUGHFORGE_KILL_SWITCH` (optional local launch gate; leave unset for the safe default)
 
-If any required name is missing, or `BETTER_AUTH_SECRET` is shorter than 32 characters, `/workspace` and `/api/auth/*` return an unavailable/fail-closed response. `/`, `/cutter`, and `/studio.html` keep working.
+If any required name is missing, or `BETTER_AUTH_SECRET` is shorter than 32 characters, `/workspace` and `/api/auth/*` return an unavailable/fail-closed response. `/`, `/cutter`, and `/studio.html` keep working. The kill switch can close public bakery shops, branded sites, website import, AI context import, analytics intake, and/or new onboarding without a production deploy. See `Documentation/bakery-kill-switch-and-isolation.md`. If a local Mongo URI asks for the invalid write-concern mode `major`, DoughForge rewrites it to `majority` in memory and treats a successful local write-concern quirk as complete. See `Documentation/bakery-local-mongo-writes.md`.
 
 ## Local development
 
@@ -48,14 +49,15 @@ Onboarding can fill sample values for Kay & Rose, Johnsonburg and Kane PA, `Amer
 ## Routes
 
 - `/sign-in`, `/sign-up`
-- `/workspace`, `/workspace/onboarding`, `/workspace/shop`, `/workspace/kitchen`, `/workspace/site`
+- `/workspace`, `/workspace/onboarding`, `/workspace/shop`, `/workspace/kitchen`, `/workspace/site`, `/workspace/context`, `/workspace/support`
 - `/shop`, `/shop/[slug]`, `/site`, `/site/[slug]`
 - `/api/auth/*`
 - `/api/workspace`, `/api/workspace/onboarding`, `/api/workspace/campaigns`, `/api/workspace/campaigns/generate`, `/api/workspace/campaigns/[id]/approve`, `/api/workspace/production`, `/api/workspace/invoices`, `/api/workspace/invoices/[id]/deposit`, `/api/workspace/ingredients`, `/api/workspace/ingredients/[id]`, `/api/workspace/recipes`, `/api/workspace/inventory/purchase`, `/api/workspace/inventory/waste`
-- `/api/workspace/catalog`, `/api/workspace/sales`, `/api/workspace/export`
-- `/api/workspace/photos`, `/api/workspace/health`, `/api/workspace/site`, `/api/workspace/site/import`, `/api/workspace/site/import/apply`
+- `/api/workspace/catalog`, `/api/workspace/catalog/[id]/locations`, `/api/workspace/location-capacities`, `/api/workspace/sales`, `/api/workspace/export`, `/api/workspace/restore`, `/api/workspace/delete`, `/api/workspace/analytics`, `/api/workspace/reports`, `/api/workspace/support`, `/api/workspace/ads`, `/api/workspace/ad-spend`, `/api/workspace/context`, `/api/workspace/context/import`, `/api/workspace/context/import/apply`
+- `/api/workspace/photos`, `/api/workspace/health` (includes local kill-switch status and other secret-free operational checks), `/api/workspace/site`, `/api/workspace/site/import`, `/api/workspace/site/import/apply`
 - `/api/site/[slug]`, `/api/site/[slug]/photos/[id]`
+- `/api/analytics/events`
 
 ## Out of scope for this milestone
 
-Payments, SMS, social publishing, ads analytics, production deploy, and live Kay & Rose data. Website and ads tracking plans live in `Documentation/bakery-websites-and-ads-analytics.md`. Experimental catalog, sales CSV, and backup work is in `Documentation/bakery-catalog-onboarding.md`. Workspace local recommendations are in `Documentation/bakery-local-recommendations.md`. Experimental marketing drafts are in `Documentation/bakery-marketing-drafts.md`. Campaign approval and production lists are in `Documentation/bakery-approval-and-production.md`. Waitlists, invoices, and recorded deposits are in `Documentation/bakery-waitlists-invoices.md`. Recipes, ingredient purchases, inventory, and waste are in `Documentation/bakery-recipes-inventory.md`. Branded sites and website import are in `Documentation/bakery-branded-sites.md`.
+Payments, SMS, social publishing, ads analytics, production deploy, and live Kay & Rose data. Website and ads tracking plans live in `Documentation/bakery-websites-and-ads-analytics.md`. Experimental first-party events are in `Documentation/bakery-first-party-analytics.md`. Experimental catalog, sales CSV, and backup work is in `Documentation/bakery-catalog-onboarding.md`. Workspace local recommendations are in `Documentation/bakery-local-recommendations.md`. Experimental marketing drafts are in `Documentation/bakery-marketing-drafts.md`. Campaign approval and production lists are in `Documentation/bakery-approval-and-production.md`. Waitlists, invoices, and recorded deposits are in `Documentation/bakery-waitlists-invoices.md`. Recipes, ingredient purchases, inventory, and waste are in `Documentation/bakery-recipes-inventory.md`. Branded sites and website import are in `Documentation/bakery-branded-sites.md`. Multi-location daily capacity is in `Documentation/bakery-multi-location-capacity.md`. Experimental privacy export, deletion, retention, and marketing consent are in `Documentation/bakery-privacy-export-deletion.md`. Experimental kill switch and isolation review are in `Documentation/bakery-kill-switch-and-isolation.md`. Experimental mobile accessibility and the local recovery drill are in `Documentation/bakery-mobile-accessibility-and-recovery.md`. Experimental seasonal request checkout and expired public shop or site links are in `Documentation/bakery-seasonal-checkout-and-expired-links.md`. Experimental local bakery reporting for profit, repeat sales, lost orders, and hours-saved estimates is in `Documentation/bakery-local-reporting.md`. Experimental local launch monitoring and the bakery support view are in `Documentation/bakery-local-monitoring.md`. Experimental local Mongo write-concern handling is in `Documentation/bakery-local-mongo-writes.md`. Experimental ads tracking and local ad spend are in `Documentation/bakery-ads-tracking.md`. Experimental AI account context import is in `Documentation/bakery-ai-context-import.md`.

@@ -12,8 +12,8 @@ export async function GET(request: Request) {
     const actor = await requireWorkspaceActor()
     const bakeryId = parseBakeryId(new URL(request.url).searchParams.get('bakeryId'))
     const store = await getMongoWorkspaceStore()
-    const snapshot = await exportBakeryBackup(store, actor, bakeryId)
-    return new NextResponse(JSON.stringify({ snapshot }, null, 2), {
+    const backup = await exportBakeryBackup(store, actor, bakeryId)
+    return new NextResponse(JSON.stringify(backup, null, 2), {
       status: 200,
       headers: {
         'Content-Type': 'application/json; charset=utf-8',
