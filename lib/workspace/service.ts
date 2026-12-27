@@ -1,4 +1,5 @@
 import { randomUUID } from 'crypto'
+import { isDeepStrictEqual } from 'node:util'
 import {
   WorkspaceAuthError,
   WorkspaceError,
@@ -17,25 +18,28 @@ import {
   shopLinkState,
   siteLinkState,
 } from '@/lib/workspace/publicAvailability'
-import { assertMembershipAction } from '@/lib/workspace/authorization'
+import { assertMembershipAction, type WorkspaceAction } from '@/lib/workspace/authorization'
 import { KAY_AND_ROSE_SAMPLE_CATALOG } from '@/lib/workspace/pilotFixture'
 import { sanitizeBakeryAds } from '@/lib/workspace/ads'
 import { buildAiContextPack, previewAiContextFromInput } from '@/lib/workspace/aiContextImport'
-import { toPublicCatalogItem } from '@/lib/workspace/profile'
+import { PRODUCT_CHANGED, toPublicCatalogItem } from '@/lib/workspace/profile'
 import { buildLocalRecommendations } from '@/lib/workspace/recommendations'
 import { buildLocalBakeryReport } from '@/lib/workspace/reporting'
 import { buildMarketingDrafts, formatCampaignDetail } from '@/lib/workspace/marketingDrafts'
+import { applyInventoryDelta } from '@/lib/workspace/inventory'
 import { buildProductionList } from '@/lib/workspace/productionList'
+import type { ParsedSale } from '@/lib/workspace/salesCsv'
+import { planSales, planSalesImport, type SalesImportInput, type SalesImportPreview } from '@/lib/workspace/salesImport'
 import {
   dailyCapacityForLocation,
   expandLocationCapacities,
-  requestFitsCapacity,
+  requestFitsCapacity, waitlistPromotions,
   reservedQuantity,
   sanitizeLocationCapacities,
 } from '@/lib/workspace/capacity'
 import { locationLabel, toPublicLocation } from '@/lib/workspace/locations'
 import { applyRecordedDeposit, buildInvoiceFromRequest } from '@/lib/workspace/invoices'
-import { fetchPublicWebsiteHtml, parseWebsiteHtml } from '@/lib/workspace/websiteImport'
+import { parsePublicWebsiteUrl, parseWebsiteHtml, type WebsitePageReader } from '@/lib/workspace/websiteImport'
 import type { WorkspaceStore } from '@/lib/workspace/store'
 import { emptyUsage, snapshotUsageJson, usageFromSnapshotParts } from '@/lib/workspace/usage'
 import { ANALYTICS_RETENTION_DAYS, summarizeBakeryAnalytics, toBakeryAnalyticsEventView } from '@/lib/workspace/analytics'
@@ -52,6 +56,7 @@ import type {
   AnalyticsEventInput,
   AnalyticsEventName,
   AnalyticsSurface,
+  AnalyticsVisit,
   Bakery,
   BakeryAdsSettings,
   PublicBakeryAdsTags,
@@ -109,7 +114,7 @@ function requireActor(actor: WorkspaceActor | null): WorkspaceActor {
   return actor
 }
 
-async function resolveMembership(
+export async function resolveMembership(
   store: WorkspaceStore,
   userId: string,
   bakeryId?: string
@@ -128,6 +133,7 @@ async function recordAnalyticsEvent(
     name: AnalyticsEventName
     path: string
     surface: AnalyticsSurface
+    visit?: AnalyticsVisit
   }
 ): Promise<void> {
   await store.createAnalyticsEvent({
@@ -137,6 +143,7 @@ async function recordAnalyticsEvent(
     path: input.path,
     surface: input.surface,
     createdAt: nowIso(),
+    ...(input.visit && { visit: input.visit }),
   })
 }
 
@@ -215,6 +222,21 @@ export async function getWorkspaceSnapshot(
   return buildSnapshot(store, membership)
 }
 
+export async function getPlannerProfile(store: WorkspaceStore, actor: WorkspaceActor | null, locationId?: string) {
+  const user = requireActor(actor)
+  const membership = await resolveMembership(store, user.userId)
+  if (!membership || membership.userId !== user.userId) throw new WorkspaceForbiddenError()
+  assertMembershipAction(membership, membership.bakeryId, 'read-bakery')
+  const bakery = await store.getBakery(membership.bakeryId)
+  if (!bakery?.onboardingComplete || bakery.id !== membership.bakeryId) throw new WorkspaceForbiddenError()
+  const locations = (await store.listLocations(bakery.id)).filter(l => l.bakeryId === bakery.id)
+  const selected = locationId === undefined
+    ? locations.find(l => l.events?.enabled) ?? locations[0]
+    : locations.find(l => l.id === locationId)
+  if (!selected) throw new WorkspaceNotFoundError('Bakery location was not found.')
+  return { locations, selected, timezone: bakery.timezone, role: membership.role }
+}
+
 function assertKnownLocationCapacities(capacities: Record<string, number> | undefined, locations: Location[]) {
   if (!capacities) return
   const allowed = new Set(locations.map((location) => location.id))
@@ -290,6 +312,13 @@ export async function completeOnboarding(
 
   const membership = existing[0]
   assertMembershipAction(membership, membership.bakeryId, 'update-bakery')
+  const supplied = input.locations.flatMap(l => l.id ? [l.id] : [])
+  if (supplied.length) {
+    const known = new Set((await store.listLocations(membership.bakeryId)).map(l => l.id))
+    if (new Set(supplied).size !== supplied.length || supplied.some(id => !known.has(id))) {
+      throw new WorkspaceValidationError(['Reload your bakery profile to update these locations.'])
+    }
+  }
   await store.updateBakery(membership.bakeryId, input, now)
   if (options.seedSampleCatalog) {
     await seedSampleCatalogIfEmpty(store, membership.bakeryId, now)
@@ -459,12 +488,19 @@ export async function addCatalogItem(
   return store.createCatalogItem(membership.bakeryId, await catalogInputForBakery(store, membership.bakeryId, input), nowIso())
 }
 
+// Every editable field, so a change to one can never drop another.
+export function catalogInputOf({ id: _id, bakeryId: _bakeryId, createdAt: _createdAt, updatedAt: _updatedAt, ...input }: CatalogItem): CatalogItemInput {
+  return input
+}
+
+// expected holds what the caller last saw; any difference refuses the save.
 export async function updateCatalogItem(
   store: WorkspaceStore,
   actor: WorkspaceActor | null,
   itemId: string,
   input: CatalogItemInput,
-  bakeryId?: string
+  bakeryId?: string,
+  expected: Partial<CatalogItem> = {}
 ): Promise<CatalogItem> {
   const user = requireActor(actor)
   const membership = await resolveMembership(store, user.userId, bakeryId)
@@ -476,11 +512,12 @@ export async function updateCatalogItem(
   if (!item || item.bakeryId !== membership.bakeryId) {
     throw new WorkspaceNotFoundError('Catalog item was not found.')
   }
+  if (!isDeepStrictEqual({ ...item, ...expected }, item)) throw new WorkspaceValidationError([PRODUCT_CHANGED])
   await requireBakeryPhoto(store, membership.bakeryId, input.photoId)
   return store.updateCatalogItem(item.id, await catalogInputForBakery(store, membership.bakeryId, {
     ...input,
     costCents: input.costCents === undefined ? item.costCents : input.costCents,
-  }, item), nowIso())
+  }, item), nowIso(), item)
 }
 
 export async function uploadCatalogPhoto(
@@ -520,16 +557,53 @@ export async function getCatalogPhotoForActor(
 export async function importSalesCsv(
   store: WorkspaceStore,
   actor: WorkspaceActor | null,
-  rows: Array<Omit<SalesRow, 'id' | 'bakeryId' | 'importedAt'>>,
+  sales: ParsedSale[],
   bakeryId?: string
 ): Promise<SalesRow[]> {
+  const membership = await requireSalesImporter(store, actor, bakeryId)
+  const { rows } = planSales(membership.bakeryId, sales, await store.listSales(membership.bakeryId), false)
+  return store.importSales(membership.bakeryId, rows, nowIso())
+}
+
+async function requireSalesImporter(store: WorkspaceStore, actor: WorkspaceActor | null, bakeryId?: string): Promise<Membership> {
   const user = requireActor(actor)
   const membership = await resolveMembership(store, user.userId, bakeryId)
-  if (!membership) {
-    throw new WorkspaceForbiddenError()
+  if (!membership) throw new WorkspaceForbiddenError()
+  return assertMembershipAction(membership, membership.bakeryId, 'import-sales')
+}
+
+async function prepareSalesImport(store: WorkspaceStore, actor: WorkspaceActor | null, input: SalesImportInput, bakeryId?: string) {
+  const membership = await requireSalesImporter(store, actor, bakeryId)
+  const bakery = await store.getBakery(membership.bakeryId)
+  if (!bakery) throw new WorkspaceNotFoundError('Bakery profile was not found.')
+  const today = calendarDateInTimeZone(new Date(), bakery.timezone)
+  return { bakery, ...planSalesImport(bakery.id, input, await store.listSales(bakery.id), today) }
+}
+
+export async function previewSalesImport(
+  store: WorkspaceStore,
+  actor: WorkspaceActor | null,
+  input: SalesImportInput,
+  bakeryId?: string
+): Promise<SalesImportPreview> {
+  return (await prepareSalesImport(store, actor, input, bakeryId)).preview
+}
+
+// Saves only what the preview showed: any change to the file, the choices or the saved sales needs a new preview.
+export async function confirmSalesImport(
+  store: WorkspaceStore,
+  actor: WorkspaceActor | null,
+  input: SalesImportInput,
+  bakeryId?: string
+): Promise<{ sales: SalesRow[]; skipped: number }> {
+  const { bakery, preview, rows } = await prepareSalesImport(store, actor, input, bakeryId)
+  if (!input.confirm) throw new WorkspaceValidationError(['Preview this file and confirm it before importing.'])
+  if (!preview.ready || input.confirm !== preview.confirm) {
+    throw new WorkspaceError(409, 'sales_preview_changed', 'The file or your saved sales changed since this preview. Check the new preview.')
   }
-  assertMembershipAction(membership, membership.bakeryId, 'import-sales')
-  return store.importSales(membership.bakeryId, rows, nowIso())
+  if (!rows.length) throw new WorkspaceValidationError(['There are no new sales to import from this file.'])
+  const sales = await store.importSales(bakery.id, rows, nowIso())
+  return { sales, skipped: rows.length - sales.length }
 }
 
 export async function exportBakeryBackup(
@@ -586,11 +660,16 @@ export async function exportBakeryBackup(
   }
 }
 
+// Runs after every check and before anything is removed. Returns the names of connected
+// services that did not confirm our access has ended.
+type EndConnectedAccess = (bakeryId: string, userId: string) => Promise<string[]>
+
 export async function deleteBakeryTenant(
   store: WorkspaceStore,
   actor: WorkspaceActor | null,
   input: BakeryDeletionInput,
-  bakeryId?: string
+  bakeryId?: string,
+  endConnectedAccess: EndConnectedAccess = async () => []
 ): Promise<BakeryDeletionResult> {
   const user = requireActor(actor)
   const membership = await resolveMembership(store, user.userId, bakeryId)
@@ -603,14 +682,16 @@ export async function deleteBakeryTenant(
     throw new WorkspaceNotFoundError('Bakery profile was not found.')
   }
   if (input.confirm !== bakery.storefront.slug) {
-    throw new WorkspaceValidationError(['Type the bakery shop slug to confirm deletion.'])
+    throw new WorkspaceValidationError(['Type the text shown on the page to confirm.'])
   }
+  const accessNotEnded = await endConnectedAccess(bakery.id, user.userId)
   const deleted = await store.deleteBakeryTenant(bakery.id)
   return {
     deleted: true,
     bakeryId: bakery.id,
     membershipsRemoved: deleted.removedMemberships,
     accountsKept: true,
+    accessNotEnded,
   }
 }
 
@@ -635,7 +716,7 @@ async function prepareBakeryRestore(
     throw new WorkspaceNotFoundError('Bakery profile was not found.')
   }
   if (!input.dryRun && input.confirm !== bakery.storefront.slug) {
-    throw new WorkspaceValidationError(['Type the bakery shop slug to confirm restore.'])
+    throw new WorkspaceValidationError(['Type the text shown on the page to confirm.'])
   }
   const photos = await store.listPhotos(bakery.id)
   const prepared = buildBakeryRestoreSnapshot(
@@ -669,15 +750,19 @@ export async function restoreBakeryFromBackup(
   store: WorkspaceStore,
   actor: WorkspaceActor | null,
   input: BakeryRestoreInput,
-  bakeryId?: string
+  bakeryId?: string,
+  endConnectedAccess: EndConnectedAccess = async () => []
 ): Promise<BakeryRestoreResult> {
-  const { bakery, prepared } = await prepareBakeryRestore(store, actor, { ...input, dryRun: false }, bakeryId)
+  const { bakery, membership, prepared } = await prepareBakeryRestore(store, actor, { ...input, dryRun: false }, bakeryId)
+  // A backup holds no access keys, so connected accounts must be connected again.
+  const accessNotEnded = await endConnectedAccess(bakery.id, membership.userId)
   await store.replaceBakeryTenant(bakery.id, prepared.snapshot)
   return {
     restored: true,
     bakeryId: bakery.id,
     slug: prepared.snapshot.bakery.storefront.slug,
     preview: { ...prepared.preview, dryRun: false },
+    accessNotEnded,
   }
 }
 
@@ -958,25 +1043,7 @@ export async function updateCatalogLocationCapacities(
     locations,
     item.dailyCapacity
   )
-  return store.updateCatalogItem(item.id, {
-    name: item.name,
-    priceCents: item.priceCents,
-    costCents: item.costCents,
-    photoUrl: item.photoUrl,
-    photoId: item.photoId,
-    dailyCapacity: item.dailyCapacity,
-    locationCapacities: next,
-    leadTimeHours: item.leadTimeHours,
-    description: item.description,
-    category: item.category,
-    occasion: item.occasion,
-    priceNote: item.priceNote,
-    noticeLabel: item.noticeLabel,
-    fulfillment: item.fulfillment,
-    listedOnShop: item.listedOnShop,
-    seasonal: item.seasonal,
-    ctaLabel: item.ctaLabel,
-  }, nowIso())
+  return store.updateCatalogItem(item.id, { ...catalogInputOf(item), locationCapacities: next }, nowIso(), item)
 }
 
 export async function updateShopRequestStatus(
@@ -984,14 +1051,16 @@ export async function updateShopRequestStatus(
   actor: WorkspaceActor | null,
   requestId: string,
   status: RequestStatus,
-  bakeryId?: string
+  bakeryId?: string,
+  expected?: ShopRequest
 ): Promise<ShopRequest> {
   const user = requireActor(actor)
   const membership = await resolveMembership(store, user.userId, bakeryId)
   if (!membership) {
     throw new WorkspaceForbiddenError()
   }
-  assertMembershipAction(membership, membership.bakeryId, 'write-requests')
+  // Employees may only move a confirmed order to ready; assertRequestTransition checks where it came from.
+  assertMembershipAction(membership, membership.bakeryId, status === 'ready' ? 'mark-orders-ready' : 'write-requests')
   const request = await store.getRequest(requestId)
   if (!request || request.bakeryId !== membership.bakeryId) {
     throw new WorkspaceNotFoundError('Shop request was not found.')
@@ -1004,7 +1073,7 @@ export async function updateShopRequestStatus(
       throw new WorkspaceValidationError(['That waitlisted request still does not fit remaining capacity.'])
     }
   }
-  const updated = await store.updateRequestStatus(request.id, status, nowIso())
+  const updated = await store.updateRequestStatus(request.id, status, nowIso(), expected ?? request)
   if (status === 'confirmed') {
     await ensureInvoiceForRequest(store, membership.bakeryId, updated)
   }
@@ -1082,14 +1151,12 @@ async function voidInvoiceForRequest(store: WorkspaceStore, requestId: string): 
 
 async function promoteWaitlistedRequests(store: WorkspaceStore, bakeryId: string, preferredDate: string): Promise<void> {
   const catalog = await store.listCatalog(bakeryId)
-  const requests = await store.listRequests(bakeryId)
-  const waiting = requests
-    .filter((request) => request.status === 'waitlisted' && request.preferredDate === preferredDate)
-    .sort((left, right) => left.createdAt.localeCompare(right.createdAt))
-  for (const request of waiting) {
-    const latest = await store.listRequests(bakeryId)
-    if (requestFitsCapacity(catalog, latest, request)) {
-      await store.updateRequestStatus(request.id, 'requested', nowIso())
+  for (const request of waitlistPromotions(catalog, await store.listRequests(bakeryId), preferredDate)) {
+    try {
+      await store.updateRequestStatus(request.id, 'requested', nowIso(), request)
+    } catch (error) {
+      // Someone else changed this order first. Leave their change alone.
+      if (!(error instanceof WorkspaceValidationError)) throw error
     }
   }
 }
@@ -1172,7 +1239,7 @@ export async function createPublicShopRequest(
     issues.push(`Requests are open for ${bakery.storefront.earliestRequestDate} or later.`)
   }
   if (input.preferredDate < today) {
-    issues.push('preferredDate cannot be in the past.')
+    issues.push('Choose a date that isn’t in the past.')
   }
 
   const requestedItems = mergeRequestItems(input.items)
@@ -1262,7 +1329,7 @@ export async function createPublicShopRequest(
 async function requireInventoryMembership(
   store: WorkspaceStore,
   actor: WorkspaceActor | null,
-  action: 'read-inventory' | 'write-inventory',
+  action: WorkspaceAction,
   bakeryId?: string
 ) {
   const user = requireActor(actor)
@@ -1293,8 +1360,10 @@ export async function updateIngredient(
   actor: WorkspaceActor | null,
   ingredientId: string,
   input: IngredientInput,
-  bakeryId?: string
-): Promise<Ingredient> {
+  bakeryId?: string,
+  expected?: Ingredient,
+  correction: { from?: number; reason?: string } = {}
+): Promise<{ ingredient: Ingredient; event: InventoryEvent | null }> {
   const membership = await requireInventoryMembership(store, actor, 'write-inventory', bakeryId)
   const ingredient = await store.getIngredient(ingredientId)
   if (!ingredient || ingredient.bakeryId !== membership.bakeryId) {
@@ -1304,21 +1373,45 @@ export async function updateIngredient(
   if (existing.some((entry) => entry.id !== ingredient.id && entry.name.toLowerCase() === input.name.toLowerCase())) {
     throw new WorkspaceValidationError(['An ingredient with that name already exists.'])
   }
-  return store.updateIngredient({
+  // The editor may have been open for a while. An untouched amount must not undo
+  // purchases or waste recorded since, and a changed one must start from today's stock.
+  const { from, reason } = correction
+  const onHandQuantity = from === input.onHandQuantity ? ingredient.onHandQuantity : input.onHandQuantity
+  const difference = onHandQuantity - ingredient.onHandQuantity
+  if (difference && from !== undefined && from !== ingredient.onHandQuantity) {
+    throw new WorkspaceValidationError([`Stock changed to ${ingredient.onHandQuantity} ${ingredient.unit} while you were editing. Reload and check the amount.`])
+  }
+  const now = nowIso()
+  const bakery = difference ? await store.getBakery(membership.bakeryId) : null
+  const event: InventoryEvent | null = difference ? {
+    id: randomUUID(),
+    bakeryId: membership.bakeryId,
+    ingredientId: ingredient.id,
+    ingredientName: input.name,
+    kind: difference > 0 ? 'count_increase' : 'count_decrease',
+    quantity: Math.abs(difference),
+    costCents: null,
+    occurredOn: calendarDateInTimeZone(new Date(), bakery?.timezone ?? 'UTC'),
+    note: `From ${ingredient.onHandQuantity} ${ingredient.unit} to ${onHandQuantity} ${input.unit}. ${reason || 'Count correction'}`,
+    createdAt: now,
+  } : null
+  const updated = await store.updateIngredient({
     ...ingredient,
     name: input.name,
     unit: input.unit,
-    onHandQuantity: input.onHandQuantity,
+    onHandQuantity,
     costPerUnitCents: input.costPerUnitCents ?? null,
-    updatedAt: nowIso(),
-  })
+    updatedAt: now,
+  }, expected ?? ingredient, event ?? undefined)
+  return { ingredient: updated, event }
 }
 
 export async function saveRecipe(
   store: WorkspaceStore,
   actor: WorkspaceActor | null,
   input: RecipeInput,
-  bakeryId?: string
+  bakeryId?: string,
+  options: { createOnly?: boolean; expected?: Recipe } = {}
 ): Promise<Recipe> {
   const membership = await requireInventoryMembership(store, actor, 'write-inventory', bakeryId)
   const catalogItem = await store.getCatalogItem(input.catalogItemId)
@@ -1344,6 +1437,7 @@ export async function saveRecipe(
   })
   const now = nowIso()
   const existing = await store.getRecipeByCatalogItem(membership.bakeryId, catalogItem.id)
+  if (options.createOnly && existing) throw new WorkspaceValidationError(['This product already has a recipe.'])
   return store.saveRecipe({
     id: existing?.id ?? randomUUID(),
     bakeryId: membership.bakeryId,
@@ -1354,7 +1448,7 @@ export async function saveRecipe(
     notes: input.notes,
     createdAt: existing?.createdAt ?? now,
     updatedAt: now,
-  })
+  }, options)
 }
 
 async function recordInventoryEvent(
@@ -1362,32 +1456,19 @@ async function recordInventoryEvent(
   actor: WorkspaceActor | null,
   kind: InventoryEvent['kind'],
   input: InventoryEventInput,
-  bakeryId?: string
+  bakeryId?: string,
+  expected?: Ingredient
 ): Promise<{ ingredient: Ingredient; event: InventoryEvent }> {
-  const membership = await requireInventoryMembership(store, actor, 'write-inventory', bakeryId)
+  // The caller fixes the kind; input.kind is never used, so waste access can't record anything else.
+  const membership = await requireInventoryMembership(store, actor, kind === 'waste' ? 'record-waste' : 'write-inventory', bakeryId)
   const ingredient = await store.getIngredient(input.ingredientId)
   if (!ingredient || ingredient.bakeryId !== membership.bakeryId) {
     throw new WorkspaceNotFoundError('Ingredient was not found.')
   }
-  let onHandQuantity = ingredient.onHandQuantity
-  switch (kind) {
-    case 'purchase':
-      onHandQuantity += input.quantity
-      break
-    case 'waste':
-      if (input.quantity > ingredient.onHandQuantity) {
-        throw new WorkspaceValidationError(['Waste quantity cannot exceed the amount on hand.'])
-      }
-      onHandQuantity -= input.quantity
-      break
-    default: {
-      const exhaustive: never = kind
-      return exhaustive
-    }
+  if (applyInventoryDelta(ingredient.onHandQuantity, kind, input.quantity) < 0) {
+    throw new WorkspaceValidationError(['Waste quantity cannot exceed the amount on hand.'])
   }
-  const now = nowIso()
-  const updated = await store.updateIngredient({ ...ingredient, onHandQuantity, updatedAt: now })
-  const event = await store.createInventoryEvent({
+  const event: InventoryEvent = {
     id: randomUUID(),
     bakeryId: membership.bakeryId,
     ingredientId: ingredient.id,
@@ -1397,27 +1478,29 @@ async function recordInventoryEvent(
     costCents: kind === 'purchase' ? (input.costCents ?? null) : null,
     occurredOn: input.occurredOn,
     note: input.note,
-    createdAt: now,
-  })
-  return { ingredient: updated, event }
+    createdAt: nowIso(),
+  }
+  return { ingredient: await store.recordInventoryEvent(event, expected), event }
 }
 
 export async function recordIngredientPurchase(
   store: WorkspaceStore,
   actor: WorkspaceActor | null,
   input: InventoryEventInput,
-  bakeryId?: string
+  bakeryId?: string,
+  expected?: Ingredient
 ) {
-  return recordInventoryEvent(store, actor, 'purchase', input, bakeryId)
+  return recordInventoryEvent(store, actor, 'purchase', input, bakeryId, expected)
 }
 
 export async function recordIngredientWaste(
   store: WorkspaceStore,
   actor: WorkspaceActor | null,
   input: InventoryEventInput,
-  bakeryId?: string
+  bakeryId?: string,
+  expected?: Ingredient
 ) {
-  return recordInventoryEvent(store, actor, 'waste', input, bakeryId)
+  return recordInventoryEvent(store, actor, 'waste', input, bakeryId, expected)
 }
 
 export async function updateBakerySiteSettings(
@@ -1450,7 +1533,8 @@ export async function previewWebsiteImport(
   actor: WorkspaceActor | null,
   input: WebsiteImportInput,
   bakeryId?: string,
-  env: EnvMap = process.env
+  env: EnvMap = process.env,
+  readPage?: WebsitePageReader
 ): Promise<WebsiteImportPreview> {
   assertKillSwitchOpen('website-import', env)
   const user = requireActor(actor)
@@ -1462,7 +1546,11 @@ export async function previewWebsiteImport(
   if (input.html.trim()) {
     return parseWebsiteHtml(input.html, input.url)
   }
-  const fetched = await fetchPublicWebsiteHtml(input.url)
+  // Reading needs the server's network code, which the public demo must not bundle, so the routes pass it in.
+  if (!readPage) {
+    throw new WorkspaceValidationError(['Paste the page’s HTML to import it here.'])
+  }
+  const fetched = await readPage(parsePublicWebsiteUrl(input.url), { userId: user.userId, bakeryId: membership.bakeryId })
   return parseWebsiteHtml(fetched.html, fetched.sourceUrl)
 }
 
@@ -1471,9 +1559,10 @@ export async function applyWebsiteImport(
   actor: WorkspaceActor | null,
   input: WebsiteImportInput,
   bakeryId?: string,
-  env: EnvMap = process.env
+  env: EnvMap = process.env,
+  readPage?: WebsitePageReader
 ): Promise<{ bakeryName: string; createdItems: string[]; skippedItems: string[]; preview: WebsiteImportPreview }> {
-  const preview = await previewWebsiteImport(store, actor, input, bakeryId, env)
+  const preview = await previewWebsiteImport(store, actor, input, bakeryId, env, readPage)
   const user = requireActor(actor)
   const membership = await resolveMembership(store, user.userId, bakeryId)
   if (!membership) {
@@ -1535,6 +1624,7 @@ export async function recordPublicAnalyticsEvent(
     case 'campaign_draft_saved':
     case 'order_started':
     case 'order_completed':
+    case 'early_access_requested':
       throw new WorkspaceValidationError(['That event is recorded by DoughForge, not by public intake.'])
     default: {
       const exhaustive: never = input.name
@@ -1558,6 +1648,7 @@ export async function recordPublicAnalyticsEvent(
     name: input.name,
     path: input.path,
     surface: input.surface,
+    visit: input.visit,
   })
 }
 
@@ -1568,6 +1659,10 @@ export async function recordSignupAnalyticsEvent(store: WorkspaceStore): Promise
     path: '/sign-up',
     surface: 'doughforge',
   })
+}
+
+export async function recordEarlyAccessAnalyticsEvent(store: WorkspaceStore): Promise<void> {
+  await recordAnalyticsEvent(store, { bakeryId: null, name: 'early_access_requested', path: '/api/early-access', surface: 'doughforge' })
 }
 
 export async function listBakeryAnalytics(

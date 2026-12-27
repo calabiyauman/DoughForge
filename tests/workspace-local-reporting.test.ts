@@ -330,10 +330,11 @@ test('workspace report stays off public pages and ads tags', () => {
   const root = path.join(__dirname, '..')
   const home = readFileSync(path.join(root, 'app/page.tsx'), 'utf8')
   const shop = readFileSync(path.join(root, 'app/shop/page.tsx'), 'utf8')
-  const workspace = readFileSync(path.join(root, 'app/workspace/page.tsx'), 'utf8')
+  const workspace = readFileSync(path.join(root, 'app/workspace/sales/page.tsx'), 'utf8')
   const reportsRoute = readFileSync(path.join(root, 'app/api/workspace/reports/route.ts'), 'utf8')
 
-  assert.match(workspace, /Local bakery report/)
+  assert.match(workspace, /<BakeryReport report=\{report\} \/>/)
+  assert.match(readFileSync(path.join(root, 'components/workspace/WorkspaceOverview.tsx'), 'utf8'), /How your bakery is doing/)
   assert.match(reportsRoute, /getBakeryReport/)
   assert.doesNotMatch(home, /Local bakery report|getBakeryReport|costCents/)
   assert.doesNotMatch(shop, /Local bakery report|getBakeryReport|costCents/)

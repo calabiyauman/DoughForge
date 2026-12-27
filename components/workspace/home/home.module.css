@@ -1,0 +1,62 @@
+:global(.df-shell.ws) .home h1 { font-size: clamp(30px, 2.8vw, 38px); }
+.home > section { margin-top: 20px; }
+.waiting { max-width: 60ch; }
+
+.start { padding: 20px 22px; background: #eef1ff; border-radius: 16px; }
+.home .start h2 { margin: 0 0 14px; font-size: 22px; }
+
+.start ol {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: step;
+}
+
+.home .start li a {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 2px 12px;
+  height: 100%;
+  box-sizing: border-box;
+  padding: 14px;
+  color: var(--ink);
+  font-weight: 400;
+  background: white;
+  border: 1px solid #d3daf6;
+  border-radius: 12px;
+  text-decoration: none;
+}
+
+:global(.df-shell.ws) .home .start li a { text-decoration: none; }
+.home .start li a:hover { border-color: var(--accent); }
+.home .start li a:hover strong { text-decoration: underline; }
+
+.start li a::before {
+  counter-increment: step;
+  content: counter(step);
+  grid-row: span 2;
+  align-self: center;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  color: white;
+  font-weight: 700;
+  background: var(--accent);
+  border-radius: 50%;
+}
+
+.start span { color: var(--quiet); font-size: 14px; }
+.home .start a:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+@media (max-width: 860px) {
+  /* An open chat gets the whole phone screen. Today is back as soon as it's closed. */
+  .home:has([data-started]) :global(.today) { display: none; }
+  :global(.df-shell.ws) .home:has([data-started]) h1 { font-size: 22px; }
+  .home:has([data-started]) > section { margin-top: 8px; }
+  .start { padding: 16px; }
+  .home .start li a { padding: 10px 12px; }
+}

@@ -1,0 +1,266 @@
+/* ".inbox .x" twice over, because the shared page styles are specific too. */
+.inbox {
+  display: grid;
+  gap: 16px;
+  overflow-wrap: anywhere;
+}
+
+.inbox > *,
+.inbox section > * {
+  min-width: 0;
+}
+
+.inbox h2:focus {
+  outline: none;
+}
+
+.top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.inbox.inbox .top p {
+  margin: 0;
+}
+
+.inbox.inbox .top a {
+  border-radius: 11px;
+  background: var(--accent);
+  color: white;
+}
+
+.folders {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 24px;
+  border-bottom: 1px solid var(--rule);
+}
+
+.inbox.inbox .folders a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  border-bottom: 3px solid transparent;
+  color: var(--quiet);
+}
+
+.inbox.inbox .folders a:hover {
+  color: var(--accent);
+}
+
+.inbox.inbox .folders a[aria-current] {
+  border-color: var(--accent);
+  color: var(--ink);
+}
+
+.inbox.inbox .back {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  min-height: 44px;
+}
+
+.inbox.inbox .search {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin: 12px 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+
+.search label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.inbox.inbox .search input {
+  box-sizing: border-box;
+  flex: 1 1 200px;
+  width: auto;
+  min-width: 0;
+}
+
+.inbox.inbox .list,
+.inbox.inbox .messages {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.list li {
+  border-top: 1px solid var(--rule);
+}
+
+.list li:last-child {
+  border-bottom: 1px solid var(--rule);
+}
+
+.inbox.inbox .list a {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr) 175px;
+  gap: 4px 20px;
+  align-items: baseline;
+  min-height: 44px;
+  padding: 14px 8px;
+  box-sizing: border-box;
+  color: var(--ink);
+  font-weight: 400;
+  text-decoration: none;
+}
+
+.inbox.inbox .list a:hover {
+  background: #eef1ff;
+}
+
+.inbox.inbox .list a.unread {
+  background: white;
+  font-weight: 700;
+}
+
+.inbox.inbox .list a.unread:hover {
+  background: #eef1ff;
+}
+
+.who,
+.subject {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.mark {
+  margin-right: 8px;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: var(--accent);
+  color: white;
+  font-size: 13px;
+}
+
+.inbox time {
+  color: var(--quiet);
+  font-size: 14px;
+  font-weight: 400;
+}
+
+.list time {
+  text-align: right;
+}
+
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  margin: 12px 0;
+}
+
+.messages {
+  display: grid;
+  gap: 16px;
+}
+
+.messages li > * {
+  min-width: 0;
+}
+
+.messageHead {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 20px;
+}
+
+.messageHead > div {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.messageHead span {
+  color: var(--quiet);
+  font-size: 14px;
+}
+
+.text {
+  color: var(--ink);
+  line-height: 1.55;
+  white-space: pre-wrap;
+}
+
+.inbox.inbox .text a {
+  font-weight: 400;
+  text-decoration: underline;
+}
+
+.files ul {
+  margin: 6px 0;
+}
+
+.inbox.inbox .messages p,
+.inbox.inbox .compose p {
+  margin: 0;
+}
+
+.inbox.inbox .small {
+  font-size: 14px;
+}
+
+.inbox.inbox .problem {
+  margin: 0;
+  color: #a32626;
+  font-weight: 600;
+}
+
+.inbox.inbox .notice {
+  margin: 0;
+  color: #1d6b45;
+  font-weight: 600;
+}
+
+.inbox.inbox .quietAlert {
+  margin: 0;
+}
+
+.inbox.inbox .compose {
+  margin-top: 16px;
+}
+
+.compose label {
+  display: grid;
+  gap: 6px;
+}
+
+.inbox.inbox .compose input,
+.inbox.inbox .compose textarea {
+  box-sizing: border-box;
+}
+
+.compose textarea {
+  resize: vertical;
+}
+
+@media (max-width: 760px) {
+  .folders {
+    gap: 0 18px;
+  }
+
+  .inbox.inbox .list a {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .list time {
+    text-align: left;
+  }
+}

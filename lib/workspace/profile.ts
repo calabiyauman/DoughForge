@@ -115,6 +115,8 @@ export function completeCatalogInput(input: CatalogItemInput): Required<CatalogI
   }
 }
 
+export const PRODUCT_CHANGED = 'This product changed since you opened it. Reload to see the current version, then try again.'
+
 export function normalizeCatalogItem(item: CatalogItem): CatalogItem {
   const completed = completeCatalogInput(item)
   return {

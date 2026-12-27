@@ -1,3 +1,4 @@
+import { formatCents } from '@/lib/workspace/sales'
 import type {
   AdSpendRecord,
   Bakery,
@@ -17,7 +18,7 @@ export const HOURS_SAVED_PER_PRODUCTION_LIST_DATE = 0.5
 export const HOURS_SAVED_PER_COMPLETED_ORDER = 0.2
 
 export const HOURS_SAVED_FORMULA =
-  'Estimated hours saved = (campaign drafts saved × 0.25) + (distinct dates with confirmed, ready, or completed orders × 0.50) + (completed orders × 0.20). This is a local planning estimate, not measured bakery time.'
+  'Estimated hours saved = (campaign drafts saved × 0.25) + (distinct dates with confirmed, ready, or completed orders × 0.50) + (completed orders × 0.20). This is an estimate, not measured time.'
 
 function calendarDateInTimeZone(now: Date, timeZone: string): string {
   try {
@@ -129,7 +130,8 @@ function profitLine(
       contributionNote: 'Contribution unavailable because item cost is not recorded.',
     }
   }
-  const lineCostCents = costCents * quantity
+  // Refunds have a negative quantity, so they give back both the revenue and the cost of the sale.
+  const lineCostCents = Math.round(costCents * quantity)
   return {
     source,
     name,
@@ -217,7 +219,9 @@ export function buildLocalBakeryReport(
   const knownCostCents = knownLines.reduce((total, line) => total + (line.costCents ?? 0), 0)
   const knownContributionCents = knownLines.length > 0 ? knownRevenueCents - knownCostCents : null
   const itemRevenueCents = completedRequestItemRevenueCents + importedSalesRevenueCents
-  const contributionStatus = contributionStatusFor(knownLines.length > 0, missingCostLines.length > 0, itemRevenueCents > 0)
+  // Refunds can bring a real total to zero or below; that is still a result, not missing data.
+  const hasRevenue = profitLines.some((line) => line.revenueCents !== 0)
+  const contributionStatus = contributionStatusFor(knownLines.length > 0, missingCostLines.length > 0, hasRevenue)
   const contributionCents = contributionStatus === 'ok' ? knownContributionCents : null
 
   const campaignDraftsSaved = campaigns.length
@@ -232,19 +236,18 @@ export function buildLocalBakeryReport(
   ).toFixed(2))
 
   const unavailable: string[] = []
-  if (itemRevenueCents === 0) {
+  if (!hasRevenue) {
     unavailable.push('No completed requests or imported sales are available for profit yet.')
   }
   if (missingCostLines.length > 0) {
     unavailable.push('Contribution stays unavailable for sales whose catalog cost is not recorded.')
   }
-  if (catalog.every((item) => item.costCents == null) && itemRevenueCents > 0) {
+  if (catalog.every((item) => item.costCents == null) && hasRevenue) {
     unavailable.push('No catalog item has a recorded cost, so contribution is unavailable.')
   }
   const adSpendCents = adSpend.reduce((total, record) => total + record.amountCents, 0)
   const adSpendStatus: LocalReportAdSpendStatus = 'ok'
   unavailable.push('Imported sales rows do not include customer emails, so repeat sales use confirmed, ready, and completed request emails only.')
-  unavailable.push('Capacity overflow is stored as a waitlisted request. There is no separate capacity-rejection record.')
 
   return {
     generatedForDate: today,
@@ -258,9 +261,9 @@ export function buildLocalBakeryReport(
       knownContributionCents,
       contributionStatus,
       contributionNote: contributionStatus === 'ok'
-        ? `Estimated item contribution is $${((contributionCents ?? 0) / 100).toFixed(2)} from recorded catalog cost and completed or imported item revenue.`
+        ? `Estimated item contribution is ${formatCents(contributionCents ?? 0)} from recorded catalog cost and completed or imported item revenue.`
         : contributionStatus === 'partial'
-          ? `Known contribution on costed items is $${((knownContributionCents ?? 0) / 100).toFixed(2)}. Overall contribution stays unavailable because some items have no recorded cost.`
+          ? `Known contribution on costed items is ${formatCents(knownContributionCents ?? 0)}. Overall contribution stays unavailable because some items have no recorded cost.`
           : 'Contribution unavailable because item cost is not recorded for these sales.',
       lines: profitLines,
     },
@@ -269,8 +272,8 @@ export function buildLocalBakeryReport(
       cents: adSpendCents,
       recordCount: adSpend.length,
       note: adSpend.length === 0
-        ? 'No local ad spend is recorded. Ad platforms are not connected, and this total uses only bakery-entered records.'
-        : `Local ad spend is $${(adSpendCents / 100).toFixed(2)} from ${adSpend.length} bakery-entered record${adSpend.length === 1 ? '' : 's'}. Ad platforms are not connected.`,
+        ? 'No ad spend recorded yet. Only what you enter yourself is counted.'
+        : `Ad spend is $${(adSpendCents / 100).toFixed(2)} from ${adSpend.length} record${adSpend.length === 1 ? '' : 's'}. Only what you enter yourself is counted.`,
     },
     repeatSales: {
       repeatCustomerCount: repeatCustomers.length,
@@ -283,7 +286,7 @@ export function buildLocalBakeryReport(
       waitlistedNeverConfirmedCount: waitlistedNeverConfirmed.length,
       capacityRejectedCount: waitlistedNeverConfirmed.length,
       lostOrderCount: lostRequests.length,
-      note: 'Lost orders are declined requests plus waitlisted requests that never became confirmed. Capacity overflow is stored as waitlisted.',
+      note: 'Missed orders are requests you declined, plus waitlisted ones you never confirmed. Requests over your daily limit go on the waitlist.',
     },
     hoursSaved: {
       campaignDraftsSaved,
@@ -291,7 +294,7 @@ export function buildLocalBakeryReport(
       completedOrders,
       estimatedHoursSaved,
       formula: HOURS_SAVED_FORMULA,
-      note: 'Production lists are generated on demand and are not stored, so the estimate uses distinct dates with confirmed, ready, or completed orders. This is not a measured time study.',
+      note: 'Production-list dates are the days with confirmed, ready or completed orders.',
     },
     unavailable,
   }

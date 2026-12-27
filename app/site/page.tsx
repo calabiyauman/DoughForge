@@ -4,7 +4,7 @@ import { DEMO_SHOP_STOREFRONT } from '@/lib/workspace/demoShop'
 
 export const metadata = {
   title: 'Bakery site | DoughForge',
-  description: 'Sample branded bakery site with hours, locations, and specials. No payment is taken.',
+  description: 'Sample bakery site with hours, locations and specials.',
 }
 
 export default function DemoSitePage() {

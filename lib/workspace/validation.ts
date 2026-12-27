@@ -5,7 +5,6 @@ import {
   BAKERY_TONES,
   FULFILLMENT_TYPES,
   INGREDIENT_UNITS,
-  INVENTORY_EVENT_KINDS,
   ITEM_FULFILLMENT,
   REQUEST_STATUSES,
   WEEKDAYS,
@@ -29,7 +28,6 @@ import {
   type OnboardingInput,
   type RecipeInput,
   type RequestStatus,
-  type SalesRow,
   type BakeryDeletionInput,
   type BakerySiteInput,
   type ShopRequestInput,
@@ -45,6 +43,11 @@ import {
 import { parsePublicWebsiteUrl } from '@/lib/workspace/websiteImport'
 import { completeCatalogInput, DEFAULT_BAKERY_GOALS } from '@/lib/workspace/profile'
 import { WorkspaceValidationError } from '@/lib/workspace/errors'
+import { preferences, usRegion, validZone } from '@/lib/trends/preferences'
+import { isCalendarDate } from '@/lib/workspace/calendarDate'
+
+export { isCalendarDate }
+export { parseSalesCsv } from '@/lib/workspace/salesCsv'
 
 const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/
 const COLOR_PATTERN = /^#[0-9a-fA-F]{6}$/
@@ -57,6 +60,26 @@ function asRecord(value: unknown): Record<string, unknown> {
   return value as Record<string, unknown>
 }
 
+// What each field is called on its form. The bakery sees these messages.
+const FIELD_NAMES: Record<string, string> = {
+  name: 'Name', timezone: 'Time zone', title: 'Title', headline: 'Headline', customerName: 'Name', email: 'Email',
+  catalogItemId: 'Product', ingredientId: 'Ingredient',
+  priceCents: 'Price', costCents: 'Cost', costPerUnitCents: 'Cost', amountCents: 'Amount', deliveryFeeCents: 'Delivery fee',
+  freeDeliveryOverCents: 'Free delivery amount', 'goals.weeklyRevenueCents': 'Weekly sales goal', 'goals.weeklyOrders': 'Weekly order goal',
+  dailyCapacity: 'Daily limit', leadTimeHours: 'Hours of notice', defaultLeadTimeHours: 'Hours of notice', depositPercent: 'Deposit percent',
+  onHandQuantity: 'Amount on hand', yieldQuantity: 'How many the recipe makes', quantity: 'Amount',
+}
+
+function fieldName(key: string): string {
+  return FIELD_NAMES[key] ?? key
+}
+
+function rangeMessage(key: string, min: number, max: number): string {
+  return key.endsWith('Cents')
+    ? `${fieldName(key)} must be a dollar amount from $${(min / 100).toLocaleString('en-US')} to $${(max / 100).toLocaleString('en-US')}.`
+    : `${fieldName(key)} must be a whole number from ${min} to ${max.toLocaleString('en-US')}.`
+}
+
 function readString(record: Record<string, unknown>, key: string, issues: string[], max: number): string {
   const value = record[key]
   if (typeof value !== 'string') {
@@ -65,22 +88,15 @@ function readString(record: Record<string, unknown>, key: string, issues: string
   }
   const trimmed = value.trim()
   if (!trimmed) {
-    issues.push(`${key} is required.`)
+    issues.push(`${fieldName(key)} is required.`)
   } else if (trimmed.length > max) {
-    issues.push(`${key} must be ${max} characters or fewer.`)
+    issues.push(`${fieldName(key)} must be ${max} characters or fewer.`)
   }
   return trimmed
 }
 
 function isWeekday(value: string): value is Weekday {
   return (WEEKDAYS as readonly string[]).includes(value)
-}
-
-export function isCalendarDate(value: string): boolean {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false
-  const [year, month, day] = value.split('-').map(Number)
-  const date = new Date(Date.UTC(year, month - 1, day))
-  return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day
 }
 
 function isTone(value: string): value is BakeryTone {
@@ -101,7 +117,7 @@ export function parseOnboardingInput(value: unknown): OnboardingInput {
   const issues: string[] = []
   const name = readString(record, 'name', issues, 80)
   const timezone = readString(record, 'timezone', issues, 64)
-  if (timezone && !TIMEZONE_PATTERN.test(timezone)) {
+  if (timezone && (!TIMEZONE_PATTERN.test(timezone) || !validZone(timezone))) {
     issues.push('timezone must be an IANA-style name such as America/New_York.')
   }
 
@@ -117,7 +133,7 @@ export function parseOnboardingInput(value: unknown): OnboardingInput {
     ? brandingRecord.primaryColor.trim()
     : ''
   if (!COLOR_PATTERN.test(primaryColor)) {
-    issues.push('branding.primaryColor must be a hex color such as #354edb.')
+    issues.push('Choose a brand color, such as #354edb.')
   }
 
   const hours = parseHours(record.hours, issues)
@@ -125,7 +141,7 @@ export function parseOnboardingInput(value: unknown): OnboardingInput {
   const goals = parseGoals(record.goals, issues)
   const voiceSample = typeof record.voiceSample === 'string' ? record.voiceSample.trim() : ''
   if (voiceSample.length > 500) {
-    issues.push('voiceSample must be 500 characters or fewer.')
+    issues.push('The sentences that sound like your bakery can have up to 500 characters.')
   }
   const defaultLeadTimeHours = parseNonNegativeInt(record.defaultLeadTimeHours, 24, 168, 'defaultLeadTimeHours', issues)
 
@@ -163,7 +179,7 @@ function parseNonNegativeInt(value: unknown, fallback: number, max: number, labe
   if (value == null || value === '') return fallback
   const numeric = typeof value === 'number' ? value : Number(value)
   if (!Number.isInteger(numeric) || numeric < 0 || numeric > max) {
-    issues.push(`${label} must be an integer between 0 and ${max}.`)
+    issues.push(rangeMessage(label, 0, max))
     return fallback
   }
   return numeric
@@ -175,7 +191,7 @@ export function parseCatalogItemInput(value: unknown): CatalogItemInput {
   const name = readString(record, 'name', issues, 80)
   const priceCents = parseNonNegativeInt(record.priceCents, -1, 1_000_000, 'priceCents', issues)
   if (priceCents < 0) {
-    issues.push('priceCents is required.')
+    issues.push('Enter a price.')
   }
   let costCents: number | null | undefined
   if (record.costCents === undefined) {
@@ -185,13 +201,13 @@ export function parseCatalogItemInput(value: unknown): CatalogItemInput {
   } else {
     costCents = parseNonNegativeInt(record.costCents, -1, 1_000_000, 'costCents', issues)
     if (costCents < 0) {
-      issues.push('costCents must be an integer between 0 and 1000000.')
+      issues.push(rangeMessage('costCents', 0, 1_000_000))
       costCents = null
     }
   }
   const photoUrl = typeof record.photoUrl === 'string' ? record.photoUrl.trim() : ''
   if (photoUrl && !/^https:\/\/[^\s]+$/i.test(photoUrl)) {
-    issues.push('photoUrl must be an https URL.')
+    issues.push('The photo web address must start with https://.')
   }
   const photoId = typeof record.photoId === 'string' ? record.photoId.trim() : ''
   if (photoId.length > 80) {
@@ -201,7 +217,7 @@ export function parseCatalogItemInput(value: unknown): CatalogItemInput {
   const locationCapacities = parseLocationCapacities(record.locationCapacities, issues)
   const leadTimeHours = parseNonNegativeInt(record.leadTimeHours, 24, 168, 'leadTimeHours', issues)
   const description = typeof record.description === 'string' ? record.description.trim() : ''
-  if (description.length > 500) issues.push('description must be 500 characters or fewer.')
+  if (description.length > 500) issues.push('The description can have up to 500 characters.')
   const category = typeof record.category === 'string' ? record.category.trim() : ''
   const occasion = typeof record.occasion === 'string' ? record.occasion.trim() : ''
   const priceNote = typeof record.priceNote === 'string' ? record.priceNote.trim() : ''
@@ -254,7 +270,7 @@ function parseOptionalCalendarDate(record: Record<string, unknown>, key: string,
 
 function assertDateOrder(start: string | undefined, end: string | undefined, startKey: string, endKey: string, issues: string[]) {
   if (start && end && start > end) {
-    issues.push(`${startKey} must be on or before ${endKey}.`)
+    issues.push('The start date must be on or before the end date.')
   }
 }
 
@@ -279,18 +295,18 @@ export function parseStorefrontInput(value: unknown): StorefrontInput {
   if (record.seasonalHeadline != null && typeof record.seasonalHeadline !== 'string') {
     issues.push('seasonalHeadline must be a string.')
   } else if (seasonalHeadline && seasonalHeadline.length > 120) {
-    issues.push('seasonalHeadline must be 120 characters or fewer.')
+    issues.push('The seasonal headline can have up to 120 characters.')
   }
   assertDateOrder(shopAvailableFrom, shopAvailableUntil, 'shopAvailableFrom', 'shopAvailableUntil', issues)
   if ((seasonalStartsOn && !seasonalEndsOn) || (!seasonalStartsOn && seasonalEndsOn)) {
-    issues.push('seasonalStartsOn and seasonalEndsOn must both be set to open a seasonal window.')
+    issues.push('Choose both a start and an end date for seasonal products.')
   }
   assertDateOrder(seasonalStartsOn, seasonalEndsOn, 'seasonalStartsOn', 'seasonalEndsOn', issues)
   const deliveryFeeCents = parseNonNegativeInt(record.deliveryFeeCents, 0, 100000, 'deliveryFeeCents', issues)
   const freeDeliveryOverCents = parseNonNegativeInt(record.freeDeliveryOverCents, 0, 1_000_000, 'freeDeliveryOverCents', issues)
   const depositPercent = parseNonNegativeInt(record.depositPercent, 0, 100, 'depositPercent', issues)
-  if (intro.length > 500) issues.push('intro must be 500 characters or fewer.')
-  if (banner.length > 240) issues.push('banner must be 240 characters or fewer.')
+  if (intro.length > 500) issues.push('The welcome message can have up to 500 characters.')
+  if (banner.length > 240) issues.push('The announcement can have up to 240 characters.')
   if (issues.length > 0) {
     throw new WorkspaceValidationError(issues)
   }
@@ -320,17 +336,17 @@ export function parseShopRequestInput(value: unknown): ShopRequestInput {
   const customerName = readString(record, 'customerName', issues, 80)
   const email = readString(record, 'email', issues, 120).toLowerCase()
   if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-    issues.push('email must be a valid address.')
+    issues.push('Enter a valid email address.')
   }
   const phone = typeof record.phone === 'string' ? record.phone.trim() : ''
-  if (phone.length > 40) issues.push('phone must be 40 characters or fewer.')
+  if (phone.length > 40) issues.push('The phone number can have up to 40 characters.')
   const fulfillment = typeof record.fulfillment === 'string' ? record.fulfillment : ''
   if (!(FULFILLMENT_TYPES as readonly string[]).includes(fulfillment)) {
     issues.push('fulfillment must be pickup or local_delivery.')
   }
   const preferredDate = typeof record.preferredDate === 'string' ? record.preferredDate.trim() : ''
   if (!isCalendarDate(preferredDate)) {
-    issues.push('preferredDate must be a real calendar date in YYYY-MM-DD.')
+    issues.push('Choose a date.')
   }
   const locationId = typeof record.locationId === 'string' ? record.locationId.trim() : ''
   if (record.locationId != null && record.locationId !== '' && typeof record.locationId !== 'string') {
@@ -340,7 +356,7 @@ export function parseShopRequestInput(value: unknown): ShopRequestInput {
     issues.push('locationId must be 80 characters or fewer.')
   }
   const notes = typeof record.notes === 'string' ? record.notes.trim() : ''
-  if (notes.length > 1000) issues.push('notes must be 1000 characters or fewer.')
+  if (notes.length > 1000) issues.push('Notes can have up to 1,000 characters.')
   const items = Array.isArray(record.items) ? record.items : []
   if (items.length === 0) issues.push('Add at least one item to the request.')
   if (items.length > 20) issues.push('A request can include at most 20 items.')
@@ -385,7 +401,7 @@ export function parseInvoiceDepositInput(value: unknown): { amountCents: number 
   const issues: string[] = []
   const amountCents = parseNonNegativeInt(record.amountCents, -1, 1_000_000, 'amountCents', issues)
   if (amountCents <= 0) {
-    issues.push('amountCents must be an integer between 1 and 1000000.')
+    issues.push('Enter an amount greater than $0.')
   }
   if (issues.length > 0) {
     throw new WorkspaceValidationError(issues)
@@ -440,7 +456,7 @@ function parseLocationCapacities(value: unknown, issues: string[]): Record<strin
     }
     const numeric = typeof raw === 'number' ? raw : Number(raw)
     if (!Number.isInteger(numeric) || numeric < 0 || numeric > 10000) {
-      issues.push(`locationCapacities.${locationId} must be an integer between 0 and 10000.`)
+      issues.push(rangeMessage('dailyCapacity', 0, 10_000))
       continue
     }
     capacities[locationId] = numeric
@@ -455,7 +471,7 @@ export function parseBakerySiteInput(value: unknown): BakerySiteInput {
   if (record.about != null && typeof record.about !== 'string') {
     issues.push('about must be a string.')
   } else if (about.length > 800) {
-    issues.push('about must be 800 characters or fewer.')
+    issues.push('About your bakery can have up to 800 characters.')
   }
   const siteAvailableFrom = parseOptionalCalendarDate(record, 'siteAvailableFrom', issues)
   const siteAvailableUntil = parseOptionalCalendarDate(record, 'siteAvailableUntil', issues)
@@ -478,16 +494,16 @@ export function parseWebsiteImportInput(value: unknown): WebsiteImportInput {
   const html = typeof record.html === 'string' ? record.html : ''
   if (record.url != null && typeof record.url !== 'string') issues.push('url must be a string.')
   if (record.html != null && typeof record.html !== 'string') issues.push('html must be a string.')
-  if (!url && !html.trim()) issues.push('Provide a public https url or pasted HTML.')
+  if (!url && !html.trim()) issues.push('Enter a web address or paste the page’s HTML.')
   if (url) {
     try {
       parsePublicWebsiteUrl(url)
     } catch (error) {
       if (error instanceof WorkspaceValidationError) issues.push(...error.issues)
-      else issues.push('url must be a public https address.')
+      else issues.push('Enter a public web address that starts with https://.')
     }
   }
-  if (html.length > 512_000) issues.push('html must be 512000 characters or fewer.')
+  if (html.length > 512_000) issues.push('That page is too long to read here.')
   if (issues.length > 0) {
     throw new WorkspaceValidationError(issues)
   }
@@ -562,52 +578,6 @@ export function parseSeedSampleCatalog(value: unknown): boolean {
   return (value as Record<string, unknown>).seedSampleCatalog === true
 }
 
-export function parseSalesCsv(value: unknown): Array<Omit<SalesRow, 'id' | 'bakeryId' | 'importedAt'>> {
-  const csv = typeof value === 'string'
-    ? value
-    : value && typeof value === 'object' && !Array.isArray(value) && typeof (value as Record<string, unknown>).csv === 'string'
-      ? String((value as Record<string, unknown>).csv)
-      : ''
-  const lines = csv.split(/\r?\n/).map((line) => line.trim()).filter(Boolean)
-  if (lines.length < 2) {
-    throw new WorkspaceValidationError(['CSV sales import needs a header row and at least one data row.'])
-  }
-  const header = lines[0].split(',').map((cell) => cell.trim().toLowerCase())
-  const itemIndex = header.indexOf('item')
-  const quantityIndex = header.indexOf('quantity')
-  const revenueIndex = header.indexOf('revenue')
-  const dateIndex = header.indexOf('date')
-  if (itemIndex < 0 || quantityIndex < 0 || revenueIndex < 0 || dateIndex < 0) {
-    throw new WorkspaceValidationError(['CSV header must include item, quantity, revenue, and date.'])
-  }
-  if (lines.length > 501) {
-    throw new WorkspaceValidationError(['CSV sales import is limited to 500 rows.'])
-  }
-
-  const issues: string[] = []
-  const rows = lines.slice(1).map((line, index) => {
-    const cells = line.split(',').map((cell) => cell.trim())
-    const itemName = cells[itemIndex] ?? ''
-    const quantity = Number(cells[quantityIndex])
-    const revenue = Number(cells[revenueIndex])
-    const soldOn = cells[dateIndex] ?? ''
-    if (!itemName) issues.push(`Row ${index + 2} needs an item name.`)
-    if (!Number.isInteger(quantity) || quantity < 0) issues.push(`Row ${index + 2} needs a whole-number quantity.`)
-    if (!Number.isFinite(revenue) || revenue < 0) issues.push(`Row ${index + 2} needs a revenue amount.`)
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(soldOn)) issues.push(`Row ${index + 2} needs a date in YYYY-MM-DD.`)
-    return {
-      itemName,
-      quantity,
-      revenueCents: Math.round(revenue * 100),
-      soldOn,
-    }
-  })
-  if (issues.length > 0) {
-    throw new WorkspaceValidationError(issues)
-  }
-  return rows
-}
-
 function parseHours(value: unknown, issues: string[]): BakeryHours[] {
   if (!Array.isArray(value) || value.length !== WEEKDAYS.length) {
     issues.push('hours must include every weekday.')
@@ -649,7 +619,7 @@ function parseLocations(value: unknown, issues: string[]): OnboardingInput['loca
     return []
   }
   if (value.length > 8) {
-    issues.push('A bakery can have at most 8 locations in this milestone.')
+    issues.push('A bakery can have up to 8 locations.')
   }
 
   return value.map((entry, index) => {
@@ -662,9 +632,15 @@ function parseLocations(value: unknown, issues: string[]): OnboardingInput['loca
     const city = typeof record.city === 'string' ? record.city.trim() : ''
     const region = typeof record.region === 'string' ? record.region.trim() : ''
     if (!name || !city || !region) {
-      issues.push(`locations[${index}] needs a name, city, and region.`)
+      issues.push(`Location ${index + 1}: add a name, city and state.`)
     }
-    return { name, city, region }
+    const events = preferences(record.events)
+    if (record.events != null && !events) {
+      issues.push(`Location ${index + 1}: use a five-digit ZIP, 1–200 usual miles and an optional larger maximum up to 200 miles.`)
+    }
+    if (events?.enabled && !usRegion(region)) issues.push(`Location ${index + 1}: enter a US state abbreviation for local discovery.`)
+    const id = typeof record.id === 'string' ? record.id : ''
+    return { name, city, region, ...(id && { id }), ...(events && { events }) }
   })
 }
 
@@ -676,7 +652,7 @@ export function parseCampaignDraftInput(value: unknown): CampaignDraftInput {
   if (typeof record.detail !== 'string') {
     issues.push('detail must be a string.')
   } else if (detail.length > 2000) {
-    issues.push('detail must be 2000 characters or fewer.')
+    issues.push('The post or email can have up to 2,000 characters.')
   }
   if (issues.length > 0) {
     throw new WorkspaceValidationError(issues)
@@ -692,7 +668,7 @@ export function parseMarketingDraftInput(value: unknown): { catalogItemId: strin
   if (record.ownerNote != null && typeof record.ownerNote !== 'string') {
     issues.push('ownerNote must be a string.')
   } else if (ownerNote.length > 240) {
-    issues.push('ownerNote must be 240 characters or fewer.')
+    issues.push('What makes it special can have up to 240 characters.')
   }
   if (issues.length > 0) {
     throw new WorkspaceValidationError(issues)
@@ -712,7 +688,7 @@ export function parseBakeryDeletionInput(value: unknown): BakeryDeletionInput {
   const record = asRecord(value)
   const confirm = typeof record.confirm === 'string' ? record.confirm.trim() : ''
   if (!confirm) {
-    throw new WorkspaceValidationError(['Type the bakery shop slug to confirm deletion.'])
+    throw new WorkspaceValidationError(['Type the text shown on the page to confirm.'])
   }
   if (confirm.length > 80) {
     throw new WorkspaceValidationError(['Deletion confirmation is too long.'])
@@ -723,7 +699,7 @@ export function parseBakeryDeletionInput(value: unknown): BakeryDeletionInput {
 function parsePositiveQuantity(value: unknown, label: string, issues: string[]): number {
   const quantity = parseNonNegativeInt(value, -1, 1_000_000, label, issues)
   if (quantity <= 0) {
-    issues.push(`${label} must be an integer between 1 and 1000000.`)
+    issues.push(rangeMessage(label, 1, 1_000_000))
   }
   return quantity
 }
@@ -741,7 +717,7 @@ export function parseIngredientInput(value: unknown): IngredientInput {
   if (record.costPerUnitCents != null && record.costPerUnitCents !== '') {
     costPerUnitCents = parseNonNegativeInt(record.costPerUnitCents, -1, 1_000_000, 'costPerUnitCents', issues)
     if (costPerUnitCents < 0) {
-      issues.push('costPerUnitCents must be an integer between 0 and 1000000.')
+      issues.push(rangeMessage('costPerUnitCents', 0, 1_000_000))
       costPerUnitCents = null
     }
   }
@@ -756,13 +732,22 @@ export function parseIngredientInput(value: unknown): IngredientInput {
   }
 }
 
+// The amount the editor started from, and why it changed. Both optional.
+export function parseStockCorrection(value: unknown): { from?: number; reason?: string } {
+  const { previousOnHandQuantity: from, stockReason } = asRecord(value)
+  if (from !== undefined && !Number.isInteger(from)) throw new WorkspaceValidationError(['previousOnHandQuantity must be a whole number.'])
+  const reason = typeof stockReason === 'string' ? stockReason.replace(/\s+/g, ' ').trim() : ''
+  if (reason.length > 160) throw new WorkspaceValidationError(['The reason must be 160 characters or fewer.'])
+  return { from: from as number | undefined, reason }
+}
+
 export function parseRecipeInput(value: unknown): RecipeInput {
   const record = asRecord(value)
   const issues: string[] = []
   const catalogItemId = readString(record, 'catalogItemId', issues, 80)
   const yieldQuantity = parsePositiveQuantity(record.yieldQuantity ?? 1, 'yieldQuantity', issues)
   const notes = typeof record.notes === 'string' ? record.notes.trim() : ''
-  if (notes.length > 500) issues.push('notes must be 500 characters or fewer.')
+  if (notes.length > 500) issues.push('Notes can have up to 500 characters.')
   if (!Array.isArray(record.ingredients) || record.ingredients.length === 0) {
     issues.push('ingredients must include at least one line.')
   }
@@ -770,8 +755,8 @@ export function parseRecipeInput(value: unknown): RecipeInput {
     ? record.ingredients.map((entry, index) => {
       const line = entry && typeof entry === 'object' && !Array.isArray(entry) ? entry as Record<string, unknown> : {}
       const ingredientId = typeof line.ingredientId === 'string' ? line.ingredientId.trim() : ''
-      if (!ingredientId) issues.push(`ingredients[${index}].ingredientId is required.`)
-      const quantity = parsePositiveQuantity(line.quantity, `ingredients[${index}].quantity`, issues)
+      if (!ingredientId) issues.push(`Choose ingredient ${index + 1}.`)
+      const quantity = parsePositiveQuantity(line.quantity, 'quantity', issues)
       return { ingredientId, quantity }
     })
     : []
@@ -787,21 +772,22 @@ export function parseInventoryEventInput(value: unknown, expectedKind?: Inventor
   const issues: string[] = []
   const ingredientId = readString(record, 'ingredientId', issues, 80)
   const kindValue = expectedKind ?? (typeof record.kind === 'string' ? record.kind : '')
-  if (!(INVENTORY_EVENT_KINDS as readonly string[]).includes(kindValue)) {
+  // Count changes come only from an ingredient edit, never from a request.
+  if (kindValue !== 'purchase' && kindValue !== 'waste') {
     issues.push('kind must be purchase or waste.')
   }
   const quantity = parsePositiveQuantity(record.quantity, 'quantity', issues)
   const occurredOn = typeof record.occurredOn === 'string' ? record.occurredOn.trim() : ''
   if (!isCalendarDate(occurredOn)) {
-    issues.push('occurredOn must be a real calendar date in YYYY-MM-DD.')
+    issues.push('Choose a date.')
   }
   const note = typeof record.note === 'string' ? record.note.trim() : ''
-  if (note.length > 240) issues.push('note must be 240 characters or fewer.')
+  if (note.length > 240) issues.push('The note can have up to 240 characters.')
   let costCents: number | null = null
   if (record.costCents != null && record.costCents !== '') {
     costCents = parseNonNegativeInt(record.costCents, -1, 1_000_000, 'costCents', issues)
     if (costCents < 0) {
-      issues.push('costCents must be an integer between 0 and 1000000.')
+      issues.push(rangeMessage('costCents', 0, 1_000_000))
       costCents = null
     }
   }
@@ -832,7 +818,7 @@ function parseAnalyticsPath(value: unknown, issues: string[]): string {
   if (trimmed.length > 120) {
     issues.push('path must be 120 characters or fewer.')
   }
-  if (trimmed !== '/' && !/^\/[A-Za-z0-9/_-]*$/.test(trimmed)) {
+  if (trimmed !== '/' && trimmed !== '/studio.html' && !/^\/[A-Za-z0-9/_-]*$/.test(trimmed)) {
     issues.push('path contains unsupported characters.')
   }
   return trimmed || '/'
@@ -858,16 +844,16 @@ export function parseBakeryAdsInput(value: unknown): BakeryAdsSettings {
     issues.push('googleConversionLabel must be a string.')
   }
   if (metaPixelId && !/^\d{5,20}$/.test(metaPixelId)) {
-    issues.push('metaPixelId must be 5 to 20 digits.')
+    issues.push('The Meta Pixel ID is 5 to 20 digits.')
   }
   if (googleAdsId && !/^AW-\d{6,12}$/.test(googleAdsId)) {
-    issues.push('googleAdsId must look like AW-123456789.')
+    issues.push('The Google Ads ID looks like AW-123456789.')
   }
   if (googleConversionLabel && !/^[A-Za-z0-9_-]{1,40}$/.test(googleConversionLabel)) {
-    issues.push('googleConversionLabel must be 1 to 40 letters, numbers, underscores, or hyphens.')
+    issues.push('The Google conversion label can have up to 40 letters, numbers, underscores and hyphens.')
   }
   if (googleConversionLabel && !googleAdsId) {
-    issues.push('googleConversionLabel needs a googleAdsId.')
+    issues.push('Add the Google Ads ID that goes with this conversion label.')
   }
   if (issues.length > 0) {
     throw new WorkspaceValidationError(issues)
@@ -880,11 +866,11 @@ export function parseAdSpendInput(value: unknown): AdSpendInput {
   const issues: string[] = []
   const amountCents = parseNonNegativeInt(record.amountCents, -1, 10_000_000, 'amountCents', issues)
   if (amountCents <= 0) {
-    issues.push('amountCents must be an integer between 1 and 10000000.')
+    issues.push('Enter an amount greater than $0.')
   }
   const spentOn = typeof record.spentOn === 'string' ? record.spentOn.trim() : ''
   if (!isCalendarDate(spentOn)) {
-    issues.push('spentOn must be a real calendar date in YYYY-MM-DD.')
+    issues.push('Choose a date.')
   }
   const platformValue = typeof record.platform === 'string' ? record.platform.trim() : ''
   if (!isAdSpendPlatform(platformValue)) {
@@ -892,7 +878,7 @@ export function parseAdSpendInput(value: unknown): AdSpendInput {
   }
   const note = typeof record.note === 'string' ? record.note.trim() : ''
   if (note.length > 200) {
-    issues.push('note must be 200 characters or fewer.')
+    issues.push('The note can have up to 200 characters.')
   }
   if (issues.length > 0) {
     throw new WorkspaceValidationError(issues)

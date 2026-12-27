@@ -1,8 +1,11 @@
 'use client'
 
 import { useRouter } from 'next/navigation'
-import { FormEvent, useState } from 'react'
+import { FormEvent, useEffect, useState } from 'react'
+import { useWorkspaceBackend } from '@/components/workspace/backend'
+import { FormHeading } from '@/components/workspace/FormHeading'
 import type { CatalogItem, ItemFulfillment, Location } from '@/lib/workspace/types'
+import { typedCents, typedNumber } from '@/lib/workspace/typedNumber'
 
 function locationCapacityDraft(locations: Location[], item?: CatalogItem, fallback = '12') {
   const capacities: Record<string, string> = {}
@@ -39,22 +42,43 @@ export function WorkspaceCatalogForm({
   items,
   locations,
   canWrite,
+  campaignsHref,
 }: {
   items: CatalogItem[]
   locations: Location[]
   canWrite: boolean
+  campaignsHref: string
 }) {
   const router = useRouter()
+  const { request, refresh = router.refresh } = useWorkspaceBackend()
   const [saved, setSaved] = useState('')
   const [catalog, setCatalog] = useState(items)
+  const [open, setOpen] = useState(false)
   const [editingId, setEditingId] = useState('')
+  const [openedAt, setOpenedAt] = useState('')
   const [draft, setDraft] = useState(() => emptyDraft(locations))
   const [error, setError] = useState('')
   const [pending, setPending] = useState(false)
 
+  function startNew() {
+    setSaved('')
+    setError('')
+    setEditingId('')
+    setDraft(emptyDraft(locations))
+    setOpen(true)
+  }
+
+  // The getting started steps link straight to an empty form.
+  useEffect(() => {
+    if (canWrite && window.location.hash === '#add') setOpen(true)
+  }, [canWrite])
+
   function startEdit(item: CatalogItem) {
     setSaved('')
+    setError('')
+    setOpen(true)
     setEditingId(item.id)
+    setOpenedAt(item.updatedAt)
     setDraft({
       name: item.name,
       price: (item.priceCents / 100).toFixed(2),
@@ -82,7 +106,7 @@ export function WorkspaceCatalogForm({
     setError('')
     const form = new FormData()
     form.set('file', file)
-    const response = await fetch('/api/workspace/photos', { method: 'POST', body: form })
+    const response = await request('/api/workspace/photos', { method: 'POST', body: form })
     const payload = await response.json()
     setPending(false)
     if (!response.ok) {
@@ -97,17 +121,17 @@ export function WorkspaceCatalogForm({
     setPending(true)
     setError('')
     const locationCapacities = Object.fromEntries(
-      locations.map((location) => [location.id, Number(draft.locationCapacities[location.id] ?? draft.dailyCapacity)])
+      locations.map((location) => [location.id, typedNumber(draft.locationCapacities[location.id] ?? draft.dailyCapacity)])
     )
     const body = {
       name: draft.name,
-      priceCents: Math.round(Number(draft.price) * 100),
-      costCents: draft.cost.trim() === '' ? null : Math.round(Number(draft.cost) * 100),
+      priceCents: typedCents(draft.price),
+      costCents: draft.cost.trim() === '' ? null : typedCents(draft.cost),
       photoUrl: draft.photoUrl,
       photoId: draft.photoId,
-      dailyCapacity: Number(draft.dailyCapacity),
+      dailyCapacity: typedNumber(draft.dailyCapacity),
       locationCapacities,
-      leadTimeHours: Number(draft.leadTimeHours),
+      leadTimeHours: typedNumber(draft.leadTimeHours),
       description: draft.description,
       category: draft.category,
       occasion: draft.occasion,
@@ -117,8 +141,9 @@ export function WorkspaceCatalogForm({
       listedOnShop: draft.listedOnShop,
       seasonal: draft.seasonal,
       ctaLabel: draft.ctaLabel,
+      ...(editingId && { expectedUpdatedAt: openedAt }),
     }
-    const response = await fetch(editingId ? `/api/workspace/catalog/${editingId}` : '/api/workspace/catalog', {
+    const response = await request(editingId ? `/api/workspace/catalog/${editingId}` : '/api/workspace/catalog', {
       method: editingId ? 'PATCH' : 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
@@ -136,88 +161,128 @@ export function WorkspaceCatalogForm({
       return next.sort((a, b) => a.name.localeCompare(b.name))
     })
     setSaved(payload.item.name)
-    router.refresh()
+    refresh()
+    setOpen(false)
     setEditingId('')
     setDraft(emptyDraft(locations))
   }
 
   function capacitySummary(item: CatalogItem) {
-    if (locations.length === 0) return `capacity ${item.dailyCapacity}`
+    // A saved limit of 0 means there isn't one.
+    const limit = (count: number) => count ? `up to ${count} a day` : 'no daily limit'
+    if (locations.length <= 1) return limit(item.locationCapacities?.[locations[0]?.id] ?? item.dailyCapacity)
     return locations
-      .map((location) => `${location.name} ${item.locationCapacities?.[location.id] ?? item.dailyCapacity}`)
+      .map((location) => `${location.name}: ${limit(item.locationCapacities?.[location.id] ?? item.dailyCapacity)}`)
       .join(' · ')
   }
 
-  return (
-    <div>
-      {saved && <p role="status">{saved} saved. <a href="#campaigns">Plan a campaign →</a></p>}
-      {canWrite ? (
-        <form onSubmit={onSubmit}>
-          <label>Item name<input value={draft.name} onChange={(event) => setDraft((current) => ({ ...current, name: event.target.value }))} required /></label>
+  const [only] = locations.length === 1 ? locations : []
+  if (open) {
+    return (
+      <form onSubmit={onSubmit}>
+          <FormHeading>{editingId ? `Edit ${draft.name}` : 'Add a product'}</FormHeading>
+          <label>Name<input value={draft.name} onChange={(event) => setDraft((current) => ({ ...current, name: event.target.value }))} required /></label>
           <div className="row">
-            <label>Price<input value={draft.price} onChange={(event) => setDraft((current) => ({ ...current, price: event.target.value }))} required /></label>
-            <label>Cost<input value={draft.cost} onChange={(event) => setDraft((current) => ({ ...current, cost: event.target.value }))} placeholder="Optional" /></label>
+            <label>Price in dollars<input value={draft.price} inputMode="decimal" placeholder="9.50" onChange={(event) => setDraft((current) => ({ ...current, price: event.target.value }))} required /></label>
+            <label>What it costs you to make<input value={draft.cost} inputMode="decimal" onChange={(event) => setDraft((current) => ({ ...current, cost: event.target.value }))} placeholder="Optional" /></label>
           </div>
-          <div className="row">
-            <label>Photo URL<input value={draft.photoUrl} onChange={(event) => setDraft((current) => ({ ...current, photoUrl: event.target.value }))} placeholder="https://" /></label>
-          </div>
-          <label>Upload photo<input type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => void uploadPhoto(event.target.files?.[0])} /></label>
-          {draft.photoId ? <img className="thumb" src={`/api/workspace/photos/${draft.photoId}`} alt="Catalog photo preview" /> : null}
-          <label>Shop description<textarea value={draft.description} onChange={(event) => setDraft((current) => ({ ...current, description: event.target.value }))} rows={3} /></label>
-          <div className="row">
-            <label>Category<input value={draft.category} onChange={(event) => setDraft((current) => ({ ...current, category: event.target.value }))} /></label>
-            <label>Occasion<input value={draft.occasion} onChange={(event) => setDraft((current) => ({ ...current, occasion: event.target.value }))} /></label>
-          </div>
-          <div className="row">
-            <label>Price note<input value={draft.priceNote} onChange={(event) => setDraft((current) => ({ ...current, priceNote: event.target.value }))} /></label>
-            <label>Notice label<input value={draft.noticeLabel} onChange={(event) => setDraft((current) => ({ ...current, noticeLabel: event.target.value }))} /></label>
-          </div>
-          <div className="row">
-            <label>Fulfillment
-              <select value={draft.fulfillment} onChange={(event) => setDraft((current) => ({ ...current, fulfillment: event.target.value as ItemFulfillment }))}>
-                <option value="both">Pickup and local delivery</option>
-                <option value="pickup">Pickup</option>
-                <option value="local_delivery">Local delivery</option>
-              </select>
-            </label>
-            <label>Shop button<input value={draft.ctaLabel} onChange={(event) => setDraft((current) => ({ ...current, ctaLabel: event.target.value }))} /></label>
-          </div>
-          <label>
-            <input type="checkbox" checked={draft.listedOnShop} onChange={(event) => setDraft((current) => ({ ...current, listedOnShop: event.target.checked }))} />
-            Show this item on the public shop
-          </label>
-          <label>
-            <input type="checkbox" checked={draft.seasonal} onChange={(event) => setDraft((current) => ({ ...current, seasonal: event.target.checked }))} />
-            Seasonal item. Show it only during the shop seasonal window
-          </label>
-          <div className="row">
-            <label>Default daily capacity<input value={draft.dailyCapacity} onChange={(event) => setDraft((current) => ({ ...current, dailyCapacity: event.target.value }))} /></label>
-            <label>Lead time hours<input value={draft.leadTimeHours} onChange={(event) => setDraft((current) => ({ ...current, leadTimeHours: event.target.value }))} /></label>
-          </div>
-          {locations.map((location) => (
+          {locations.length > 1 ? locations.map((location) => (
             <label key={location.id}>
-              {location.name} daily capacity
+              How many can {location.name} make a day? (0 means no limit)
               <input
-                value={draft.locationCapacities[location.id] ?? draft.dailyCapacity}
+                value={draft.locationCapacities[location.id] ?? draft.dailyCapacity} inputMode="numeric"
                 onChange={(event) => setDraft((current) => ({
                   ...current,
                   locationCapacities: { ...current.locationCapacities, [location.id]: event.target.value },
                 }))}
               />
             </label>
-          ))}
+          )) : (
+            <label>How many can you make a day? (0 means no limit)
+              <input
+                value={(only && draft.locationCapacities[only.id]) ?? draft.dailyCapacity} inputMode="numeric"
+                onChange={(event) => setDraft((current) => ({
+                  ...current,
+                  dailyCapacity: event.target.value,
+                  locationCapacities: only ? { [only.id]: event.target.value } : {},
+                }))}
+              />
+            </label>
+          )}
+          <label className="file">Photo<input type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => void uploadPhoto(event.target.files?.[0])} /></label>
+          {draft.photoId ? <img className="thumb" src={`/api/workspace/photos/${draft.photoId}`} alt="Product photo preview" /> : null}
+          <label>Description for customers<textarea value={draft.description} onChange={(event) => setDraft((current) => ({ ...current, description: event.target.value }))} rows={3} /></label>
+          <label className="agree">
+            <input type="checkbox" checked={draft.listedOnShop} onChange={(event) => setDraft((current) => ({ ...current, listedOnShop: event.target.checked }))} />
+            Show this on my public shop
+          </label>
+          <details>
+          <summary>More options</summary>
+          <div className="row">
+            <label>Category<input value={draft.category} onChange={(event) => setDraft((current) => ({ ...current, category: event.target.value }))} /></label>
+            <label>Occasion<input value={draft.occasion} onChange={(event) => setDraft((current) => ({ ...current, occasion: event.target.value }))} /></label>
+          </div>
+          <div className="row">
+            <label>Price note<input value={draft.priceNote} onChange={(event) => setDraft((current) => ({ ...current, priceNote: event.target.value }))} /></label>
+            <label>Order-ahead note<input value={draft.noticeLabel} placeholder="Order a day ahead" onChange={(event) => setDraft((current) => ({ ...current, noticeLabel: event.target.value }))} /></label>
+          </div>
+          <div className="row">
+            <label>Pickup or delivery
+              <select value={draft.fulfillment} onChange={(event) => setDraft((current) => ({ ...current, fulfillment: event.target.value as ItemFulfillment }))}>
+                <option value="both">Pickup and local delivery</option>
+                <option value="pickup">Pickup</option>
+                <option value="local_delivery">Local delivery</option>
+              </select>
+            </label>
+            <label>Button on your shop<input value={draft.ctaLabel} onChange={(event) => setDraft((current) => ({ ...current, ctaLabel: event.target.value }))} /></label>
+          </div>
+          <div className="row">
+            <label>Hours of notice you need<input value={draft.leadTimeHours} inputMode="numeric" onChange={(event) => setDraft((current) => ({ ...current, leadTimeHours: event.target.value }))} /></label>
+            {locations.length > 1 ? (
+              <label>Daily limit for any new location<input value={draft.dailyCapacity} inputMode="numeric" onChange={(event) => setDraft((current) => ({ ...current, dailyCapacity: event.target.value }))} /></label>
+            ) : null}
+          </div>
+          <label>Photo web address, if it’s already online<input value={draft.photoUrl} onChange={(event) => setDraft((current) => ({ ...current, photoUrl: event.target.value }))} placeholder="https://" /></label>
+          <label className="agree">
+            <input type="checkbox" checked={draft.seasonal} onChange={(event) => setDraft((current) => ({ ...current, seasonal: event.target.checked }))} />
+            Seasonal. Show it only between the seasonal dates in Shop settings
+          </label>
+          </details>
           {error ? <p role="alert" className="error">{error}</p> : null}
-          <button type="submit" disabled={pending}>{pending ? 'Saving…' : editingId ? 'Save catalog item' : 'Add catalog item'}</button>
-        </form>
-      ) : (
-        <p className="muted">Your role can view the catalog and location capacities. Owners and managers add or edit items.</p>
-      )}
-      <ul>
+          <div className="buttons">
+            <button type="submit" disabled={pending}>{pending ? 'Saving…' : editingId ? 'Save changes' : 'Add product'}</button>
+            <button type="button" className="secondary" disabled={pending} onClick={() => setOpen(false)}>Cancel</button>
+          </div>
+      </form>
+    )
+  }
+
+  return (
+    <div>
+      <div className="toolbar">
+        <p role="status" className={saved ? 'ok' : 'muted'}>
+          {saved ? <>{saved} saved. <a href={campaignsHref}>Tell people about it</a></> : catalog.length ? `${catalog.length} ${catalog.length === 1 ? 'product' : 'products'}` : ''}
+        </p>
+        {canWrite ? <button type="button" onClick={startNew}>Add a product</button> : null}
+      </div>
+      {canWrite ? null : <p className="muted">Owners and managers add and edit products.</p>}
+      {catalog.length === 0 ? (
+        <div className="empty-state">
+          <h2>No products yet</h2>
+          <p>{canWrite ? 'Add your first one. A name and a price are enough to start, and you can fill in the rest later.' : 'They’ll show up here once an owner or manager adds them.'}</p>
+        </div>
+      ) : null}
+      <ul className="rows">
         {catalog.map((item) => (
-          <li key={item.id}>
+          <li key={item.id} className="entry">
             {item.photoId ? <img className="thumb" src={`/api/workspace/photos/${item.photoId}`} alt="" /> : null}
-            <strong>{item.name}</strong> · ${(item.priceCents / 100).toFixed(2)}{item.costCents == null ? '' : ` · cost $${(item.costCents / 100).toFixed(2)}`} · {item.listedOnShop ? 'on shop' : 'hidden'}{item.seasonal ? ' · seasonal' : ''} · {capacitySummary(item)} · {item.leadTimeHours}h lead
-            {canWrite ? <> · <button type="button" className="secondary" onClick={() => startEdit(item)}>Edit</button></> : null}
+            <div>
+              <strong>{item.name}</strong> · ${(item.priceCents / 100).toFixed(2)}
+              <small>
+                {item.listedOnShop ? 'On your shop' : 'Not on your shop'}{item.seasonal ? ' · seasonal' : ''} · {capacitySummary(item)} · {item.leadTimeHours} hours’ notice{item.costCents == null ? '' : ` · costs $${(item.costCents / 100).toFixed(2)} to make`}
+              </small>
+            </div>
+            {canWrite ? <div className="buttons"><button type="button" className="secondary" aria-label={`Edit ${item.name}`} onClick={() => startEdit(item)}>Edit</button></div> : null}
           </li>
         ))}
       </ul>

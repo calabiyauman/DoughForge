@@ -5,8 +5,9 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import { AppChrome } from '@/components/brand/AppChrome'
 import { workspaceStyles } from '@/components/workspace/workspace.css'
 import { authClient } from '@/lib/auth-client'
+import { safeNextPath } from '@/lib/safeNextPath'
 
-export function SignInForm() {
+export function SignInForm({ inviteOnly, earlyAccessOpen }: { inviteOnly: boolean; earlyAccessOpen: boolean }) {
   const router = useRouter()
   const searchParams = useSearchParams()
   const [email, setEmail] = useState('')
@@ -21,15 +22,15 @@ export function SignInForm() {
     const result = await authClient.signIn.email({ email, password })
     setPending(false)
     if (result.error) {
-      setError(result.error.message || 'Sign-in failed. Check the workspace configuration and your password.')
+      setError(result.error.message || 'We couldn’t sign you in. Check your email and password, or try again later.')
       return
     }
-    router.push(searchParams.get('next') || '/workspace')
+    router.push(safeNextPath(searchParams.get('next')))
     router.refresh()
   }
 
   return (
-    <AppChrome className="ws auth" styles={workspaceStyles} footerNote="Public studio demo stays available without an account.">
+    <AppChrome className="ws auth" styles={workspaceStyles} footerNote="">
       <main id="main-content">
         <h1>Sign in</h1>
         <p>Pick up where you left off with your products, campaign drafts and orders.</p>
@@ -38,7 +39,10 @@ export function SignInForm() {
           <label htmlFor="sign-in-password">Password<input id="sign-in-password" type="password" autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} required /></label>
           {error ? <p className="error" role="alert">{error}</p> : null}
           <button type="submit" disabled={pending}>{pending ? 'Signing in…' : 'Sign in'}</button>
-          <small>Need an account? <a href="/sign-up">Create one</a></small>
+          <small><a href="/forgot-password">Forgot password?</a></small>
+          {!inviteOnly ? <small>Need an account? <a href="/sign-up">Create one</a></small>
+            : earlyAccessOpen ? <small>New accounts are by invitation for now. <a href="/#early-access">Request early access</a></small>
+              : <small>New accounts are by invitation for now. If you have an invite link, open it to sign up.</small>}
         </form>
       </main>
     </AppChrome>

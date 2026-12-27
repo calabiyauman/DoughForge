@@ -1,6 +1,8 @@
 'use client'
 
 import { FormEvent, useState } from 'react'
+import { useWorkspaceBackend } from '@/components/workspace/backend'
+import { friendlyDate } from '@/lib/workspace/calendarDate'
 import type { Location, ProductionList } from '@/lib/workspace/types'
 
 export function WorkspaceProductionList({
@@ -10,6 +12,7 @@ export function WorkspaceProductionList({
   initial: ProductionList
   locations: Location[]
 }) {
+  const { request } = useWorkspaceBackend()
   const [date, setDate] = useState(initial.date)
   const [locationId, setLocationId] = useState(initial.locationId)
   const [production, setProduction] = useState(initial)
@@ -22,7 +25,7 @@ export function WorkspaceProductionList({
     setError('')
     const params = new URLSearchParams({ date })
     if (locationId) params.set('locationId', locationId)
-    const response = await fetch(`/api/workspace/production?${params.toString()}`)
+    const response = await request(`/api/workspace/production?${params.toString()}`)
     const payload = await response.json()
     setPending(false)
     if (!response.ok) {
@@ -35,7 +38,7 @@ export function WorkspaceProductionList({
   return (
     <div className="production-list">
       <form onSubmit={onSubmit}>
-        <label>Production date<input type="date" value={date} onChange={(event) => setDate(event.target.value)} required /></label>
+        <label>Day<input type="date" value={date} onChange={(event) => setDate(event.target.value)} required /></label>
         {locations.length > 1 ? (
           <label>Location
             <select value={locationId} onChange={(event) => setLocationId(event.target.value)}>
@@ -46,14 +49,14 @@ export function WorkspaceProductionList({
             </select>
           </label>
         ) : null}
-        {error ? <p className="error">{error}</p> : null}
-        <div className="row">
+        {error ? <p className="error" role="alert">{error}</p> : null}
+        <div className="buttons">
           <button type="submit" disabled={pending}>{pending ? 'Loading…' : 'Show list'}</button>
           <button type="button" className="secondary" onClick={() => window.print()}>Print list</button>
         </div>
       </form>
-      <p className="muted">{production.bakeryName} · {production.date} · {production.timezone} · {production.locationName}</p>
-      {production.items.length === 0 ? <p className="muted">No confirmed or ready orders for this date.</p> : (
+      <h3>{production.bakeryName} · {friendlyDate(production.date)}{production.locationName ? ` · ${production.locationName}` : ''}</h3>
+      {production.items.length === 0 ? <p>No confirmed orders for this day. To see another day, change the date and choose Show list.</p> : (
         <ul>
           {production.items.map((item) => (
             <li key={item.catalogItemId}><strong>{item.quantity} × {item.name}</strong></li>
@@ -61,32 +64,34 @@ export function WorkspaceProductionList({
         </ul>
       )}
       {production.missingRecipes.length > 0 ? (
-        <p className="muted">Missing recipes: {production.missingRecipes.join(', ')}</p>
+        <p className="muted">Add a recipe to see the ingredients for: {production.missingRecipes.join(', ')}</p>
       ) : null}
-      {production.ingredients.length > 0 ? (
+      {production.ingredients.length > 0 ? <>
+        <h3>Ingredients you’ll need</h3>
         <ul>
           {production.ingredients.map((need) => (
             <li key={need.ingredientId}>
               <strong>{need.quantityNeeded} {need.unit} {need.name}</strong>
               {' · '}
-              on hand {need.onHandQuantity} {need.unit}
-              {need.shortfall > 0 ? ` · short ${need.shortfall} ${need.unit}` : ''}
+              {need.onHandQuantity} {need.unit} on hand
+              {need.shortfall > 0 ? <strong> · short {need.shortfall} {need.unit}</strong> : ''}
             </li>
           ))}
         </ul>
-      ) : production.items.length > 0 ? <p className="muted">No scaled ingredient needs yet. Add kitchen recipes for these items.</p> : null}
-      {production.orders.length > 0 ? (
+      </> : null}
+      {production.orders.length > 0 ? <>
+        <h3>Orders</h3>
         <ul>
           {production.orders.map((order) => (
             <li key={order.id}>
-              {order.customerName} · {order.fulfillment} · {order.locationName} · {order.status}
+              {order.customerName} · {order.fulfillment === 'pickup' ? 'pickup' : 'delivery'} · {order.locationName} · {order.status}
               <br />
               <span className="muted">{order.items.map((item) => `${item.quantity} × ${item.name}`).join(', ')}</span>
               {order.notes ? <><br /><span className="muted">{order.notes}</span></> : null}
             </li>
           ))}
         </ul>
-      ) : null}
+      </> : null}
     </div>
   )
 }

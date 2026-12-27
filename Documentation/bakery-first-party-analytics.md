@@ -11,9 +11,19 @@ Experimental local event tracking for DoughForge and DoughForge-hosted bakery si
 - Order started
 - Order completed
 
-DoughForge homepage, sample shop, sample site, sign-up, and signed-in workspace page views are recorded as platform or bakery events. Live `/shop/[slug]` and `/site/[slug]` page views are tenant-scoped from the public slug.
+DoughForge homepage, demo, Studio, sign-up, sign-in, privacy, terms, cookie cutter, Recipe Lab, sample shop, sample site, and signed-in workspace page views are recorded as platform or bakery events. Live `/shop/[slug]` and `/site/[slug]` page views are tenant-scoped from the public slug.
 
 Sign-up is recorded after a successful local account creation. Onboarding complete, campaign draft saved, order started, and order completed are recorded by the workspace after those local flows succeed. Public intake accepts page views only.
+
+## What a page view saves
+
+Views saved from December 27, 2026 also have a `visit`:
+
+- `referrer`: the referring website's name, or `direct`, `internal` or `other`. The browser never sends the full link.
+- `device`: phone, tablet, desktop or unknown, worked out from the browser's user agent, which isn't saved.
+- `source`, `medium`, `campaign`: from `utm_` tags, up to 60 characters. Anything with an `@` is dropped.
+
+Older views don't have these and show as "Not recorded". IP addresses, other query values and visitor IDs are never saved. The intake refuses other websites and more than 2 KB, and answers 204 without saving for known bots, `/admin` and the site owner. The site owner's report is described in `Documentation/site-admin.md`.
 
 ## Isolation and fail-closed behavior
 
@@ -28,6 +38,8 @@ Sign-up is recorded after a successful local account creation. Onboarding comple
 Marketing consent defaults to denied and is stored in local storage. Marketing pixels stay off unless that local consent value is `granted`. First-party page views stay cookieless. DoughForge itself does not set advertising cookies. Essential auth cookies may run without marketing consent. Live bakery shops and sites may load that bakery’s Meta or Google tag after consent if tracking IDs are stored. See `Documentation/bakery-ads-tracking.md`.
 
 ## Retention
+
+The workspace demo adds a `/demo` page view. A completed early access form adds `early_access_requested`, recorded by the server with no personal details. Page views from DoughForge’s own public pages are sent without cookies, so they never touch a signed-in session.
 
 Local analytics events are kept for 90 days. Older events are dropped on read and write. Data is not sent to third parties.
 

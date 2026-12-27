@@ -1,11 +1,17 @@
 import { randomUUID } from 'crypto'
+import { isDeepStrictEqual } from 'node:util'
+import { WorkspaceValidationError } from '@/lib/workspace/errors'
+import { applyInventoryDelta, STOCK_CHANGED } from '@/lib/workspace/inventory'
 import type { WorkspaceStore } from '@/lib/workspace/store'
 import { analyticsEventIsRetained, analyticsRetentionCutoffIso } from '@/lib/workspace/analytics'
 import { reconcileLocations } from '@/lib/workspace/locations'
-import { DEFAULT_BAKERY_ADS, defaultStorefront, normalizeBakery, normalizeCatalogItem, normalizeShopRequest } from '@/lib/workspace/profile'
+import { DEFAULT_BAKERY_ADS, defaultStorefront, normalizeBakery, normalizeCatalogItem, normalizeShopRequest, PRODUCT_CHANGED } from '@/lib/workspace/profile'
 import type { AdSpendRecord, AiContextImportRecord, AnalyticsEvent, Bakery, BakeryAdsSettings, BakeryTenantRestoreSnapshot, Campaign, CatalogItem, CatalogItemInput, CatalogPhoto, CatalogPhotoUpload, Ingredient, IngredientInput, InventoryEvent, Invoice, Location, Membership, OnboardingInput, Recipe, RequestStatus, SalesRow, ShopRequest, StorefrontSettings } from '@/lib/workspace/types'
 
 export class MemoryWorkspaceStore implements WorkspaceStore {
+  // Records kept outside this store, such as assistant chats, that must go with the bakery.
+  readonly onTenantPurge: Array<(bakeryId: string) => void> = []
+
   private bakeries = new Map<string, Bakery>()
   private memberships: Membership[] = []
   private locations: Location[] = []
@@ -220,8 +226,9 @@ export class MemoryWorkspaceStore implements WorkspaceStore {
     return item
   }
 
-  async updateCatalogItem(itemId: string, input: CatalogItemInput, now: string) {
+  async updateCatalogItem(itemId: string, input: CatalogItemInput, now: string, expected?: CatalogItem) {
     const current = this.catalog.get(itemId)
+    if (expected && !isDeepStrictEqual(current, expected)) throw new WorkspaceValidationError([PRODUCT_CHANGED])
     if (!current) {
       throw new Error('Catalog item missing from memory store.')
     }
@@ -263,14 +270,16 @@ export class MemoryWorkspaceStore implements WorkspaceStore {
       .sort((a, b) => b.soldOn.localeCompare(a.soldOn))
   }
 
-  async importSales(bakeryId: string, rows: Array<Omit<SalesRow, 'id' | 'bakeryId' | 'importedAt'>>, now: string) {
-    const imported = rows.map((row) => ({
-      id: randomUUID(),
-      bakeryId,
-      ...row,
-      importedAt: now,
-    }))
-    this.sales.push(...imported)
+  async importSales(bakeryId: string, rows: Array<Omit<SalesRow, 'id' | 'bakeryId' | 'importedAt'> & { id?: string }>, now: string) {
+    const taken = new Set(this.sales.map((row) => row.id))
+    const imported: SalesRow[] = []
+    for (const row of rows) {
+      const id = row.id ?? randomUUID()
+      if (taken.has(id)) continue
+      taken.add(id)
+      imported.push({ ...row, id, bakeryId, importedAt: now })
+    }
+    this.sales = this.sales.concat(imported)
     return imported
   }
 
@@ -292,8 +301,11 @@ export class MemoryWorkspaceStore implements WorkspaceStore {
     return stored
   }
 
-  async updateRequestStatus(requestId: string, status: RequestStatus, now: string) {
+  async updateRequestStatus(requestId: string, status: RequestStatus, now: string, expected?: ShopRequest) {
     const current = this.requests.find((request) => request.id === requestId)
+    if (expected && !isDeepStrictEqual(current, expected)) {
+      throw new WorkspaceValidationError(['This order changed. Check its current status.'])
+    }
     if (!current) {
       throw new Error('Request missing from memory store.')
     }
@@ -351,8 +363,12 @@ export class MemoryWorkspaceStore implements WorkspaceStore {
     return ingredient
   }
 
-  async updateIngredient(ingredient: Ingredient): Promise<Ingredient> {
+  async updateIngredient(ingredient: Ingredient, expected?: Ingredient, event?: InventoryEvent): Promise<Ingredient> {
+    if (expected && !isDeepStrictEqual(this.ingredients.find(entry => entry.id === ingredient.id), expected)) {
+      throw new WorkspaceValidationError(['This ingredient changed. Check its current stock.'])
+    }
     this.ingredients = this.ingredients.map((entry) => entry.id === ingredient.id ? ingredient : entry)
+    if (event) this.inventoryEvents.push(event)
     return ingredient
   }
 
@@ -370,7 +386,13 @@ export class MemoryWorkspaceStore implements WorkspaceStore {
     return this.recipes.find((recipe) => recipe.bakeryId === bakeryId && recipe.catalogItemId === catalogItemId) ?? null
   }
 
-  async saveRecipe(recipe: Recipe): Promise<Recipe> {
+  async saveRecipe(recipe: Recipe, { createOnly, expected }: { createOnly?: boolean; expected?: Recipe } = {}): Promise<Recipe> {
+    if (expected && !isDeepStrictEqual(this.recipes.find((entry) => entry.id === recipe.id), expected)) {
+      throw new WorkspaceValidationError(['This recipe changed. Check its current ingredients.'])
+    }
+    if (createOnly && this.recipes.some(row => row.bakeryId === recipe.bakeryId && row.catalogItemId === recipe.catalogItemId)) {
+      throw new WorkspaceValidationError(['This product already has a recipe.'])
+    }
     const existing = this.recipes.find((entry) => entry.id === recipe.id)
     this.recipes = existing
       ? this.recipes.map((entry) => entry.id === recipe.id ? recipe : entry)
@@ -384,9 +406,16 @@ export class MemoryWorkspaceStore implements WorkspaceStore {
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
   }
 
-  async createInventoryEvent(event: InventoryEvent): Promise<InventoryEvent> {
+  async recordInventoryEvent(event: InventoryEvent, expected?: Ingredient): Promise<Ingredient> {
+    const current = this.ingredients.find((entry) => entry.id === event.ingredientId && entry.bakeryId === event.bakeryId)
+    const onHandQuantity = applyInventoryDelta(current?.onHandQuantity ?? 0, event.kind, event.quantity)
+    if (!current || onHandQuantity < 0 || (expected && !isDeepStrictEqual(current, expected))) {
+      throw new WorkspaceValidationError([STOCK_CHANGED])
+    }
+    const updated = { ...current, onHandQuantity, updatedAt: event.createdAt }
+    this.ingredients = this.ingredients.map((entry) => entry.id === updated.id ? updated : entry)
     this.inventoryEvents.push(event)
-    return event
+    return updated
   }
 
   async createAnalyticsEvent(event: AnalyticsEvent): Promise<AnalyticsEvent> {
@@ -435,6 +464,7 @@ export class MemoryWorkspaceStore implements WorkspaceStore {
     this.analyticsEvents = this.analyticsEvents.filter((event) => event.bakeryId !== bakeryId)
     this.adSpend = this.adSpend.filter((record) => record.bakeryId !== bakeryId)
     this.aiContextImports = this.aiContextImports.filter((record) => record.bakeryId !== bakeryId)
+    for (const purge of this.onTenantPurge) purge(bakeryId)
     return { removedMemberships }
   }
 
@@ -463,6 +493,7 @@ export class MemoryWorkspaceStore implements WorkspaceStore {
     this.analyticsEvents = this.analyticsEvents.filter((event) => event.bakeryId !== bakeryId)
     this.adSpend = this.adSpend.filter((record) => record.bakeryId !== bakeryId)
     this.aiContextImports = this.aiContextImports.filter((record) => record.bakeryId !== bakeryId)
+    for (const purge of this.onTenantPurge) purge(bakeryId)
 
     this.bakeries.set(bakeryId, normalizeBakery({ ...snapshot.bakery, id: bakeryId }))
     this.memberships.push(...snapshot.memberships.map((membership) => ({ ...membership, bakeryId })))

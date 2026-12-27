@@ -31,7 +31,7 @@ Signed-in owners and managers can:
 - Edit per-location daily capacity for catalog items at `/workspace`
 - Read local invoices and record deposits received outside DoughForge
 
-Employees can read requests, the production list, invoices, kitchen inventory, and location capacities. They cannot change shop settings, request status, recorded amounts, or location capacities. See `Documentation/bakery-approval-and-production.md`, `Documentation/bakery-waitlists-invoices.md`, `Documentation/bakery-recipes-inventory.md`, `Documentation/bakery-multi-location-capacity.md`, and `Documentation/bakery-seasonal-checkout-and-expired-links.md`.
+Employees can read requests, the production list, invoices, kitchen inventory, and location capacities. They can mark a confirmed order ready. They cannot change shop settings, make other status changes, or change recorded amounts or location capacities. See `Documentation/bakery-approval-and-production.md`, `Documentation/bakery-waitlists-invoices.md`, `Documentation/bakery-recipes-inventory.md`, `Documentation/bakery-multi-location-capacity.md`, and `Documentation/bakery-seasonal-checkout-and-expired-links.md`.
 
 ## Routes
 

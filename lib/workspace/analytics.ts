@@ -20,6 +20,7 @@ export function emptyAnalyticsCounts(): Record<AnalyticsEventName, number> {
     campaign_draft_saved: 0,
     order_started: 0,
     order_completed: 0,
+    early_access_requested: 0,
   }
 }
 

@@ -8,9 +8,15 @@ For local development, create `.env.local` in the project root:
 
 ```env
 OPENAI_API_KEY=sk-your-project-key
-# Optional; defaults to gpt-4o-mini
-OPENAI_MODEL=gpt-4o-mini
+# Optional; defaults to gpt-6-luna
+OPENAI_MODEL=
 ```
+
+OpenAI shuts down `gpt-4.1-mini` and `gpt-4o-mini` on January 14, 2027. If `OPENAI_MODEL` is still set to either one, locally or in Vercel, it overrides the new default. Remove it. The image model, `OPENAI_IMAGE_MODEL`, defaults to `gpt-image-2.6-flare`. If the variable is still set to `gpt-image-2`, which shuts down on February 10, 2027, remove it.
+
+OpenAI's documentation confirms that Flare accepts this route's request (image generation endpoint, `1024x1024`, `low` quality) and returns PNG data as `b64_json`. One live image on December 27, 2026 worked in 3.5 seconds and traced to a valid, recognizable cupcake outline, with a rough edge where the cherry stem was. OpenAI estimates $0.0247 per image, up from $0.0059 for `gpt-image-2` at the same settings, plus a small charge for the prompt. OpenAI may require organization verification before the first image. If the image call fails, the route falls back to the text model.
+
+`OPENAI_MODEL` only changes that text fallback. The workspace assistant ignores it. In one live try each, `gpt-6-luna` and `gpt-5.4-mini` both needed a second attempt and returned outlines that passed the print checks but didn't look like the cupcake that was asked for.
 
 For Vercel, add `OPENAI_API_KEY` under **Project Settings → Environment Variables** for Production, Preview, and Development. Add `OPENAI_MODEL` only when you want to override the default. Redeploy after changing the variables.
 

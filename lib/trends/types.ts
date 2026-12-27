@@ -11,7 +11,11 @@ export type TrendTopic = {
   article: string
   tag: string
   category: string
-  redditQuery: string
+  discussionQuery: string
+  /** A post must name the product in its own text to be counted. */
+  mention: RegExp
+  /** Common other meanings of the same word. */
+  notAbout?: RegExp
   occasionIds: string[]
 }
 
@@ -48,17 +52,31 @@ export type MastodonSignal = {
   reason: string | null
 }
 
-export type RedditSignal = {
+export type BlueskyExample = { excerpt: string; date: string; likes: number; replies: number; url: string }
+
+export type BlueskySignal = {
   status: SourceStatus
   source: string
   query: string
+  /** Posts kept after filtering. Never a total for the network. */
   posts: number | null
-  scoreSum: number | null
-  commentSum: number | null
-  sampleSize: number
-  start: string | null
-  end: string | null
-  examples: Array<{ title: string; subreddit: string; score: number; comments: number; url: string }>
+  authors: number | null
+  likeSum: number | null
+  replySum: number | null
+  /** Matches Bluesky returned before filtering. */
+  returned: number
+  /** More matches existed than the sample could hold. */
+  capped: boolean
+  /** Recent and large enough to support the confidence label. */
+  adequate: boolean
+  start: string
+  end: string
+  /** Oldest day the returned matches reach. Later than `start` when capped. */
+  coversFrom: string | null
+  checkedAt: string | null
+  /** An earlier reading shown because the latest attempt failed. */
+  stale: boolean
+  examples: BlueskyExample[]
   reason: string | null
 }
 
@@ -92,7 +110,7 @@ export type TrendRow = {
   social: number[] | null
   customer: {
     wikipedia: WikipediaSignal
-    reddit: RedditSignal
+    bluesky: BlueskySignal
     seasonal: SeasonalSignal
   }
   bakery: {
@@ -136,14 +154,7 @@ export type WeatherDay = {
 export type WeatherReport = {
   status: SourceStatus
   source: string
-  location: {
-    name: string
-    region: string
-    latitude: number
-    longitude: number
-    timezone: string
-    note: string
-  }
+  location: null
   days: WeatherDay[]
   context: string | null
   reason: string | null

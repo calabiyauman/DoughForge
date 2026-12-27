@@ -89,7 +89,7 @@ const videoExplorer = (() => {
     const links='<div class="video-links">'+link('https://www.youtube.com/results?search_query='+encodeURIComponent(prompt),'Search YouTube')+
       link('https://ads.tiktok.com/business/creativecenter/','TikTok Creative Center')+'</div></section>'
     if(mode==='live'&&!['ok','ready'].includes(response.status))return header+tabs+'<p>'+
-      (response.status==='limited'?'Search limit reached. Try again in an hour.':response.status==='unconfigured'?'Live search needs a YouTube API key.':'Live search is temporarily unavailable.')+
+      (response.status==='limited'?'Search limit reached. Try again in an hour.':response.status==='unconfigured'?'Live search isn’t available yet.':'Live search is temporarily unavailable.')+
       '</p>'+button('data-video-search','Retry connection')+links
     if(mode==='recent'&&fetching)return header+tabs+'<p role="status">Checking baking channels…</p></section>'
     if(mode==='recent'&&!recent?.videos.length)return header+tabs+'<p>No channel feeds returned videos. The baking library is still available.</p>'+button('data-video-retry','Check again')+links

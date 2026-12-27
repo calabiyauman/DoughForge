@@ -3,6 +3,7 @@
 import { FormEvent, useState } from 'react'
 import type { AdSpendPlatform, AdSpendRecord, BakeryAdsSettings } from '@/lib/workspace/types'
 import { AD_SPEND_PLATFORMS } from '@/lib/workspace/types'
+import { typedCents } from '@/lib/workspace/typedNumber'
 
 function platformLabel(platform: AdSpendPlatform): string {
   switch (platform) {
@@ -55,7 +56,7 @@ export function WorkspaceAdsForm({
       return
     }
     setDraft(payload.ads)
-    setSaved('Tracking IDs saved. Tags load on this bakery’s public shop and site only after marketing consent.')
+    setSaved('Tracking IDs saved. They’re used only for visitors who agree to marketing cookies.')
   }
 
   async function saveSpend(event: FormEvent) {
@@ -63,7 +64,7 @@ export function WorkspaceAdsForm({
     setPending(true)
     setError('')
     setSaved('')
-    const amountCents = Math.round(Number(amount) * 100)
+    const amountCents = typedCents(amount)
     const response = await fetch('/api/workspace/ad-spend', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -78,13 +79,16 @@ export function WorkspaceAdsForm({
     setRecords((current) => [payload.adSpend, ...current])
     setAmount('')
     setNote('')
-    setSaved('Ad spend recorded locally. Nothing was charged or sent to an ad platform.')
+    setSaved('Ad spend recorded. Nothing was charged or sent to an ad platform.')
   }
 
   return (
+    <>
+    {error ? <p className="error" role="alert">{error}</p> : null}
+    {saved ? <p className="ok" role="status">{saved}</p> : null}
     <div className="card">
-      <h2>Ads tracking and spend</h2>
-      <p>Store this bakery’s Meta Pixel and Google Ads IDs. Tags stay off until a visitor grants marketing consent, and they never use another bakery’s IDs. Local ad spend is a bakery-entered record, not a connected ad account.</p>
+      <h2>Tracking IDs</h2>
+      <p>These load on your shop and site only for visitors who agree to marketing cookies.</p>
       {canWrite ? (
         <form onSubmit={saveAds}>
           <label>
@@ -102,15 +106,21 @@ export function WorkspaceAdsForm({
           <button type="submit" disabled={pending}>{pending ? 'Saving…' : 'Save tracking IDs'}</button>
         </form>
       ) : (
-        <p className="muted">Your role can view tracking IDs. Owners and managers edit them.</p>
+        <p className="muted">
+          Meta {draft.metaPixelId || 'not set'}
+          {' · '}
+          Google {draft.googleAdsId || 'not set'}
+          {draft.googleConversionLabel ? ` · label ${draft.googleConversionLabel}` : ''}
+          . Owners and managers edit these.
+        </p>
       )}
-      <p className="muted">
-        Meta {draft.metaPixelId || 'not set'}
-        {' · '}
-        Google {draft.googleAdsId || 'not set'}
-        {draft.googleConversionLabel ? ` · label ${draft.googleConversionLabel}` : ''}
-      </p>
+    </div>
+    <div className="card">
+      <h2>What you’ve spent on ads</h2>
+      <p>Keep your own record here so your reports can include it. It isn’t connected to an ad account.</p>
       {canWrite ? (
+        <details className="quiet">
+        <summary>Record ad spend</summary>
         <form onSubmit={saveSpend}>
           <div className="row">
             <label>
@@ -136,8 +146,9 @@ export function WorkspaceAdsForm({
           </label>
           <button type="submit" disabled={pending}>{pending ? 'Saving…' : 'Record ad spend'}</button>
         </form>
+        </details>
       ) : null}
-      {records.length === 0 ? <p className="muted">No local ad spend recorded yet.</p> : (
+      {records.length === 0 ? <p className="muted">Nothing recorded yet.</p> : (
         <ul>
           {records.map((record) => (
             <li key={record.id}>
@@ -147,8 +158,7 @@ export function WorkspaceAdsForm({
           ))}
         </ul>
       )}
-      {error ? <p className="error">{error}</p> : null}
-      {saved ? <p className="ok">{saved}</p> : null}
     </div>
+    </>
   )
 }

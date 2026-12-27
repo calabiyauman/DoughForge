@@ -5,11 +5,9 @@ import type { StorefrontSettings, WebsiteImportPreview } from '@/lib/workspace/t
 
 export function WorkspaceSiteForm({
   settings,
-  sitePath,
   canWrite,
 }: {
   settings: StorefrontSettings
-  sitePath: string
   canWrite: boolean
 }) {
   const [siteEnabled, setSiteEnabled] = useState(settings.siteEnabled)
@@ -81,48 +79,56 @@ export function WorkspaceSiteForm({
       return
     }
     setPreview(payload.preview)
-    setSaved(`Saved imported copy. Added ${payload.createdItems.length} catalog items.`)
+    setSaved(`Details saved. Added ${payload.createdItems.length} ${payload.createdItems.length === 1 ? 'product' : 'products'}.`)
   }
 
   return (
     <div>
-      <p><a href={sitePath}>Open public bakery site</a></p>
+
       {canWrite ? (
         <form onSubmit={saveSite}>
-          <label>
+          <label className="agree">
             <input type="checkbox" checked={siteEnabled} onChange={(event) => setSiteEnabled(event.target.checked)} />
-            Public bakery site is open
+            My bakery site is live
           </label>
-          <label>About<textarea value={about} onChange={(event) => setAbout(event.target.value)} rows={4} /></label>
+          <label>About your bakery<textarea value={about} onChange={(event) => setAbout(event.target.value)} rows={5} /></label>
+          <details>
+          <summary>More options</summary>
           <div className="row">
-            <label>Site available from<input type="date" value={siteAvailableFrom} onChange={(event) => setSiteAvailableFrom(event.target.value)} /></label>
-            <label>Site available until<input type="date" value={siteAvailableUntil} onChange={(event) => setSiteAvailableUntil(event.target.value)} /></label>
+            <label>Show the site from<input type="date" value={siteAvailableFrom} onChange={(event) => setSiteAvailableFrom(event.target.value)} /></label>
+            <label>Show the site until<input type="date" value={siteAvailableUntil} onChange={(event) => setSiteAvailableUntil(event.target.value)} /></label>
           </div>
-          <p className="muted">After the until date in the bakery timezone, the public site link shows a closed state. Leave the dates empty to keep the site available.</p>
-          {error ? <p className="error">{error}</p> : null}
-          {saved ? <p className="muted">{saved}</p> : null}
-          <button type="submit" disabled={pending}>{pending ? 'Saving…' : 'Save site settings'}</button>
+          <p className="muted">Outside these dates the page says it’s closed. Leave them empty to keep it open.</p>
+          </details>
+          {error ? <p className="error" role="alert">{error}</p> : null}
+          {saved ? <p className="ok" role="status">{saved}</p> : null}
+          <div><button type="submit" disabled={pending}>{pending ? 'Saving…' : 'Save site'}</button></div>
         </form>
-      ) : <p className="muted">Your role can view the bakery site. Owners and managers edit it.</p>}
+      ) : <p>Your bakery site is {settings.siteEnabled ? 'live' : 'turned off'}. Owners and managers edit it.</p>}
       {canWrite ? (
+        <details className="quiet">
+        <summary>Copy details from another website</summary>
         <form onSubmit={previewImport}>
-          <h3>Import a public page</h3>
-          <p className="muted">Paste HTML or a public https URL. Import does not change the other website or take over its hosting. Kay & Rose live pages are not imported automatically.</p>
-          <label>Public https URL<input value={url} onChange={(event) => setUrl(event.target.value)} placeholder="https://example.com" /></label>
-          <label>Or paste HTML<textarea value={html} onChange={(event) => setHtml(event.target.value)} rows={8} /></label>
-          <div className="row">
-            <button type="submit" disabled={pending}>{pending ? 'Reading…' : 'Preview import'}</button>
-            <button type="button" className="secondary" disabled={pending || !preview} onClick={applyImport}>Apply reviewed import</button>
+          <p className="muted">We show what we found before anything is saved.</p>
+          <label>Web address<input value={url} onChange={(event) => setUrl(event.target.value)} placeholder="https://example.com" /></label>
+          <details>
+            <summary>Or paste the page’s HTML</summary>
+            <label>HTML<textarea value={html} onChange={(event) => setHtml(event.target.value)} rows={8} /></label>
+          </details>
+          <div className="buttons">
+            <button type="submit" disabled={pending}>{pending ? 'Reading…' : 'Read this page'}</button>
+            {preview ? <button type="button" className="secondary" disabled={pending} onClick={applyImport}>Use these details</button> : null}
           </div>
         </form>
+        </details>
       ) : null}
       {preview ? (
         <div>
-          <h3>Import preview</h3>
+          <h3>What we found</h3>
           <p><strong>{preview.name || 'No name found'}</strong></p>
           <p>{preview.intro}</p>
-          {preview.hoursNotes.length > 0 ? <p className="muted">Hours cues: {preview.hoursNotes.join('; ')}</p> : null}
-          {preview.locations.length > 0 ? <p className="muted">Location cues: {preview.locations.map((location) => `${location.city}, ${location.region}`).join('; ')}</p> : null}
+          {preview.hoursNotes.length > 0 ? <p className="muted">Hours: {preview.hoursNotes.join('; ')}</p> : null}
+          {preview.locations.length > 0 ? <p className="muted">Locations: {preview.locations.map((location) => `${location.city}, ${location.region}`).join('; ')}</p> : null}
           <ul>
             {preview.menuCues.map((cue) => (
               <li key={cue.name}>{cue.name}{cue.priceCents == null ? '' : ` · $${(cue.priceCents / 100).toFixed(2)}`}</li>

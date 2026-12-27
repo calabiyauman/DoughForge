@@ -16,7 +16,7 @@ test('public DoughForge pages expose skip link, main landmark, and labeled contr
   const shop = read('components/shop/ShopClient.tsx')
   const site = read('components/site/SiteClient.tsx')
   const signIn = read('app/sign-in/SignInForm.tsx')
-  const signUp = read('app/sign-up/page.tsx')
+  const signUp = read('app/sign-up/page.tsx') + read('app/sign-up/SignUpForm.tsx')
   const consent = read('components/analytics/MarketingConsentBanner.tsx')
   const globals = read('app/globals.css')
   const brand = read('app/brand.css')

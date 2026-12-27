@@ -54,6 +54,12 @@ test('kill switch defaults to a safe open state', () => {
     'ai-context-import',
     'analytics-intake',
     'new-onboarding',
+    'assistant',
+    'email',
+    'connections',
+    'early-access',
+    'admin-inbox',
+    'password-reset',
   ])
 })
 

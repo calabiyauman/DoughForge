@@ -6,7 +6,11 @@ export function SiteFooter({
   return (
     <footer className="df-footer">
       <small>{note}</small>
-      <a href="/studio.html#trends">Explore bakery trends</a>
+      <div className="df-links">
+        <a href="/studio.html#trends">Explore bakery trends</a>
+        <a href="/privacy">Privacy</a>
+        <a href="/terms">Terms</a>
+      </div>
     </footer>
   )
 }

@@ -6,12 +6,29 @@ import type {
   Recipe,
 } from '@/lib/workspace/types'
 
+export const STOCK_CHANGED = 'This stock changed or there isn’t enough on hand. Check the current amount.'
+
 export function applyInventoryDelta(onHandQuantity: number, kind: InventoryEventKind, quantity: number): number {
   switch (kind) {
     case 'purchase':
+    case 'count_increase':
       return onHandQuantity + quantity
     case 'waste':
+    case 'count_decrease':
       return onHandQuantity - quantity
+    default: {
+      const exhaustive: never = kind
+      return exhaustive
+    }
+  }
+}
+
+export function inventoryEventLabel(kind: InventoryEventKind): string {
+  switch (kind) {
+    case 'purchase': return 'Purchase'
+    case 'waste': return 'Waste'
+    case 'count_increase': return 'Stock edited, added'
+    case 'count_decrease': return 'Stock edited, removed'
     default: {
       const exhaustive: never = kind
       return exhaustive

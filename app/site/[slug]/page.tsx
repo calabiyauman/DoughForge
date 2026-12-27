@@ -14,16 +14,16 @@ import { WorkspaceError, WorkspaceExpiredError, WorkspaceKillSwitchError } from 
 export const dynamic = 'force-dynamic'
 export const metadata = {
   title: 'Bakery site | DoughForge',
-  description: 'Branded bakery site for hours, locations, and specials. No payment is taken on this page.',
+  description: 'Bakery hours, locations and specials.',
 }
 
 export default async function BakerySitePage({ params }: { params: { slug: string } }) {
   if (!isWorkspaceConfigured()) {
     return (
-      <AppChrome className="site" styles={siteStyles} footerNote="Live bakery sites stay closed until workspace storage is configured.">
+      <AppChrome className="site" styles={siteStyles}>
         <main id="main-content">
           <h1>Site unavailable</h1>
-          <p>Live bakery sites fail closed until MONGODB_URI, MONGODB_DB, and BETTER_AUTH_SECRET are set.</p>
+          <p>This site isn’t available right now. Please try again later.</p>
           <p><a href="/site">Open the sample site</a></p>
         </main>
       </AppChrome>
@@ -45,7 +45,7 @@ export default async function BakerySitePage({ params }: { params: { slug: strin
   } catch (error) {
     if (error instanceof WorkspaceKillSwitchError) {
       return (
-        <AppChrome className="site" styles={siteStyles} footerNote="Public bakery sites can be closed locally without a production deploy.">
+        <AppChrome className="site" styles={siteStyles}>
           <main id="main-content">
             <h1>Site unavailable</h1>
             <p>{error.message}</p>

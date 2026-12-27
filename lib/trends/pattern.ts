@@ -1,5 +1,5 @@
 import { mean, median, seriesStat } from './stats'
-import type { ConfidenceResult, MastodonSignal, PatternKind, PatternResult, RedditSignal, SeasonalSignal, WikipediaSignal } from './types'
+import type { BlueskySignal, ConfidenceResult, MastodonSignal, PatternKind, PatternResult, SeasonalSignal, WikipediaSignal } from './types'
 
 function spikeAgainstBaseline(series: number[] | null): boolean {
   if (!series || series.length < 24) return false
@@ -79,31 +79,35 @@ export function classifyPattern(input: {
 export function confidenceForRow(input: {
   wikipedia: WikipediaSignal
   mastodon: MastodonSignal
-  reddit: RedditSignal
+  bluesky: BlueskySignal
   seasonal: SeasonalSignal
 }): ConfidenceResult {
+  // A thin or older sample is still shown, but it cannot raise the label.
+  const discussion = input.bluesky.status === 'ok' && input.bluesky.adequate
   const flags = [
     input.wikipedia.status === 'ok',
     input.mastodon.status === 'ok',
-    input.reddit.status === 'ok',
+    discussion,
     input.seasonal.status === 'ok',
   ]
   const availableSources = flags.filter(Boolean).length
   const attemptedSources = flags.length
-  const measured = Number(input.wikipedia.status === 'ok') + Number(input.mastodon.status === 'ok') + Number(input.reddit.status === 'ok')
+  const measured = Number(input.wikipedia.status === 'ok') + Number(input.mastodon.status === 'ok') + Number(discussion)
 
   if (measured === 0) {
     return {
       level: 'unavailable',
-      reason: 'No customer reading, bakery hashtag, or public discussion sample is available for this topic.',
+      reason: 'No public reading, bakery hashtag, or adequate public conversation sample is available for this topic.',
       availableSources,
       attemptedSources,
     }
   }
-  if (input.wikipedia.status === 'ok' && input.mastodon.status === 'ok' && (input.reddit.status === 'ok' || input.seasonal.inSeason)) {
+  if (input.wikipedia.status === 'ok' && input.mastodon.status === 'ok' && (discussion || input.seasonal.inSeason)) {
     return {
       level: 'high',
-      reason: 'Customer reading and bakery posting series are both present, with either a discussion sample or a seasonal window.',
+      reason: discussion
+        ? 'Public reading and bakery posting series are both present, with an adequate sample of public conversation.'
+        : 'Public reading and bakery posting series are both present, inside a listed seasonal window.',
       availableSources,
       attemptedSources,
     }
@@ -111,7 +115,7 @@ export function confidenceForRow(input: {
   if (measured >= 2 || (input.wikipedia.status === 'ok' && input.wikipedia.sampleSize >= 28)) {
     return {
       level: 'medium',
-      reason: 'At least one complete measured series is present. Missing sources stay marked unavailable.',
+      reason: 'At least one complete measured series is present. Missing or thin sources do not count.',
       availableSources,
       attemptedSources,
     }

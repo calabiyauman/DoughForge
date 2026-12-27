@@ -2,6 +2,10 @@ import type { JsonFetcher } from './types'
 
 export const TRENDS_USER_AGENT = 'DoughForgeBakeryTrends/1.0 (https://www.doughforge.com/)'
 
+// Replies from this host hold people's posts and account details. Only the
+// summary built from them is kept, so the raw reply must not reach the disk cache.
+const UNCACHED_HOST = 'api.bsky.app'
+
 export const defaultFetchJson: JsonFetcher = async (url, timeoutMs = 4200) => {
   const init: RequestInit & { next?: { revalidate: number } } = {
     headers: {
@@ -9,7 +13,7 @@ export const defaultFetchJson: JsonFetcher = async (url, timeoutMs = 4200) => {
       Accept: 'application/json',
     },
     signal: AbortSignal.timeout(timeoutMs),
-    next: { revalidate: 14400 },
+    ...(new URL(url).hostname === UNCACHED_HOST ? { cache: 'no-store' } : { next: { revalidate: 14400 } }),
   }
   const response = await fetch(url, init)
   if (!response.ok) throw new Error(String(response.status))

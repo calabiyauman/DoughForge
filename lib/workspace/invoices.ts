@@ -1,7 +1,7 @@
 import type { Bakery, Invoice, InvoiceStatus, ShopRequest } from '@/lib/workspace/types'
 
 export const INVOICE_RECORD_NOTE =
-  'This invoice is a local bakery record. DoughForge does not charge cards or collect deposits.'
+  'This is a record for your books. DoughForge does not charge cards or collect deposits.'
 
 export function depositDueCents(totalCents: number, depositPercent: number): number {
   if (depositPercent <= 0) return 0

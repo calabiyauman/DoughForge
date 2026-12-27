@@ -20,10 +20,10 @@ export const metadata = {
 export default async function BakeryShopPage({ params }: { params: { slug: string } }) {
   if (!isWorkspaceConfigured()) {
     return (
-      <AppChrome className="shop" styles={shopStyles} footerNote="Live bakery shops stay closed until workspace storage is configured.">
+      <AppChrome className="shop" styles={shopStyles}>
         <main id="main-content">
           <h1>Shop unavailable</h1>
-          <p>Live bakery shops fail closed until MONGODB_URI, MONGODB_DB, and BETTER_AUTH_SECRET are set.</p>
+          <p>This shop isn’t available right now. Please try again later.</p>
           <p><a href="/shop">Open the sample shop</a></p>
         </main>
       </AppChrome>
@@ -45,7 +45,7 @@ export default async function BakeryShopPage({ params }: { params: { slug: strin
   } catch (error) {
     if (error instanceof WorkspaceKillSwitchError) {
       return (
-        <AppChrome className="shop" styles={shopStyles} footerNote="Public bakery shops can be closed locally without a production deploy.">
+        <AppChrome className="shop" styles={shopStyles}>
           <main id="main-content">
             <h1>Shop unavailable</h1>
             <p>{error.message}</p>

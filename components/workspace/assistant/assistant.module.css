@@ -1,0 +1,131 @@
+.assistant {
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.assistant p, .assistant h2 { margin: 0; }
+.assistant .notice { font-size: 13px; line-height: 1.5; }
+.assistant .notice a { text-decoration: underline; }
+.waiting { display: grid; place-items: center; min-height: 340px; background: white; border: 1px solid var(--rule); border-radius: 16px; }
+
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 300px);
+  gap: 24px;
+  align-items: start;
+}
+
+/* One fixed-height column. A change waiting for review takes its room from the chat, so both stay in view. */
+.talk { display: flex; flex-direction: column; gap: 12px; min-width: 0; height: clamp(440px, 52vh, 520px); }
+.talk[data-started] { height: clamp(520px, calc(100vh - 230px), 860px); }
+
+.bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
+.bar p { display: flex; flex: 1 1 110px; align-items: center; gap: 10px; min-width: 0; min-height: 32px; }
+.bar strong { overflow: hidden; color: var(--ink); text-overflow: ellipsis; white-space: nowrap; }
+.assistant .bar button { flex: none; gap: 6px; padding: 8px 14px; font-size: 14px; }
+/* Beside the chat list, which has its own New button. */
+.assistant .bar :is(.toggle, .fresh) { display: none; }
+.talk:not([data-started]) .bar { display: none; }
+
+.chat {
+  position: relative;
+  flex: 1 1 0;
+  overflow: hidden;
+  min-width: 0;
+  min-height: 170px;
+  background: white;
+  border: 1px solid var(--rule);
+  border-radius: 16px;
+}
+
+/* React 18 forwards className to custom elements as a literal "classname" attribute. */
+.chat openai-chatkit { display: block; width: 100%; height: 100%; }
+
+.loading {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  background: white;
+}
+
+.starters { display: flex; flex-wrap: wrap; gap: 8px; }
+.assistant .starters button { gap: 8px; padding: 10px 14px; font-size: 14px; font-weight: 600; text-align: left; }
+.assistant .starters button:enabled:hover { box-shadow: 0 0 0 2px #bec6f7; }
+
+.problem {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  padding: 12px 16px;
+  background: #fff4dd;
+  border: 1px solid #e8cf96;
+  border-radius: 12px;
+}
+
+.list { min-width: 0; }
+
+.review { min-width: 0; }
+.talk .review { flex: 0 1 auto; max-height: 72%; overflow-y: auto; gap: 8px; padding: 12px 16px; }
+
+/* Only takes room when there is something to say. It stays in the page so screen readers hear the first message. */
+:global(.df-shell.ws) .review:not(:has(article, [role='alert'], .said, details)) { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; border: 0; overflow: hidden; clip-path: inset(50%); }
+.review h2.reviewTitle { font-size: 20px; }
+.review [role='status'] { font-weight: 600; }
+.review [role='alert'] { color: #af3030; }
+.assistant .review details { margin: 0; }
+:global(.df-shell.ws) .assistant .review summary { min-height: 32px; margin: 0; padding: 4px 0; border: 0; font: 600 14px/1.6 var(--face); cursor: pointer; }
+.review ul { display: grid; gap: 6px; margin: 4px 0; padding: 0; list-style: none; font-size: 14px; }
+:global(.df-shell.ws) .assistant .review li { display: flex; flex-wrap: wrap; gap: 2px 10px; }
+
+.review .preview {
+  margin-bottom: 8px;
+  white-space: pre-wrap;
+  color: var(--ink);
+}
+
+.review small { font-size: 14px; }
+.buttons { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+.buttons button { flex: 1; }
+.talk .buttons { position: sticky; bottom: -12px; margin-top: 8px; padding-block: 8px 12px; background: white; }
+.review button:disabled { cursor: wait; opacity: .6; }
+.review button:enabled:hover { box-shadow: 0 0 0 2px #bec6f7; }
+.assistant :is(a, button, summary):focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+/* On a phone and in the Ask DoughForge panel the chat list takes the chat's place while it's open. */
+@media (max-width: 1100px) {
+  .layout { grid-template-columns: minmax(0, 1fr); }
+  .assistant .bar .toggle, .layout:not([data-list]) .bar .fresh { display: inline-flex; }
+  .talk:not([data-started]) .bar { display: flex; }
+  .layout:not([data-list]) .list { display: none; }
+  .layout[data-list] .talk { height: auto; }
+  .layout[data-list] .talk > :not(.bar) { display: none; }
+}
+
+@media (max-width: 860px) {
+  .talk { height: clamp(500px, 74vh, 640px); height: clamp(500px, 74dvh, 640px); }
+  .talk[data-started] { height: clamp(500px, calc(100vh - 170px), 760px); height: clamp(500px, calc(100dvh - 170px), 760px); }
+  .talk[data-started] .bar p { flex-basis: 100%; }
+  .starters { display: grid; grid-template-columns: 1fr 1fr; }
+  .assistant .starters button { justify-content: flex-start; padding: 8px 10px; line-height: 1.25; }
+}
+
+.compact { height: 100%; min-height: 400px; }
+.compact .layout { display: flex; flex-direction: column; align-items: stretch; gap: 10px; height: 100%; }
+.compact .talk, .compact .talk[data-started] { flex: 1; height: auto; min-height: 0; gap: 10px; }
+.compact .layout[data-list] .talk { flex: none; }
+.compact .bar .toggle, .compact .layout:not([data-list]) .bar .fresh { display: inline-flex; }
+.compact .talk[data-started] .bar p { flex-basis: 100%; }
+.compact .talk:not([data-started]) .bar { display: flex; }
+.compact .layout:not([data-list]) .list { display: none; }
+.compact .layout[data-list] .talk > :not(.bar) { display: none; }
+@media (max-height: 760px) {
+  .talk:has(article) .notice { display: none; }
+}
+
+@media print {
+  .assistant { display: none; }
+}

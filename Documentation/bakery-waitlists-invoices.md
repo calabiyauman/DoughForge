@@ -10,7 +10,9 @@ Experimental workspace bookkeeping for bakery requests. DoughForge does not send
 - Duplicate pending `requested` or `waitlisted` matches from the same email, date, fulfillment, location, and items are rejected
 - Owners and managers can move a waitlisted request to `requested` when remaining capacity at that location fits, or decline it
 - Declining a reserved request frees capacity at that location and automatically moves the oldest waitlisted requests for that date to `requested` when they now fit their location
+- If someone else changes a waitlisted request at the same moment, the automatic move skips it
 - Waitlisted orders stay off the production list until they are confirmed
+- The [assistant](workspace-assistant.md) can propose these moves for owners and managers, with the same rules
 
 The public shop tells the customer when a request is waitlisted. No payment is taken.
 

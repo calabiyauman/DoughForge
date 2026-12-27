@@ -1,6 +1,7 @@
 'use client'
 
 import { FormEvent, useState } from 'react'
+import { typedCents } from '@/lib/workspace/typedNumber'
 import type { Invoice } from '@/lib/workspace/types'
 
 export function WorkspaceInvoiceList({ invoices, canWrite }: { invoices: Invoice[]; canWrite: boolean }) {
@@ -11,7 +12,7 @@ export function WorkspaceInvoiceList({ invoices, canWrite }: { invoices: Invoice
   async function onRecord(event: FormEvent, invoice: Invoice) {
     event.preventDefault()
     setError('')
-    const amountCents = Math.round(Number(amounts[invoice.id] || '0') * 100)
+    const amountCents = typedCents(amounts[invoice.id] ?? '')
     const response = await fetch(`/api/workspace/invoices/${invoice.id}/deposit`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -28,30 +29,30 @@ export function WorkspaceInvoiceList({ invoices, canWrite }: { invoices: Invoice
 
   return (
     <div>
-      <p className="muted">Invoices are local bakery records. Recording a deposit notes money received outside DoughForge. No card is charged.</p>
-      {error ? <p className="error">{error}</p> : null}
-      {items.length === 0 ? <p className="muted">No invoices yet. Confirm a request to create one.</p> : null}
-      <ul>
+      {error ? <p className="error" role="alert">{error}</p> : null}
+      {items.length === 0 ? <div className="empty-state"><p>No invoices yet. One is created for you each time you confirm an order.</p></div> : null}
+      <ul className="rows">
         {items.map((invoice) => (
           <li key={invoice.id}>
             <strong>{invoice.customerName}</strong> · {invoice.status} · total ${(invoice.totalCents / 100).toFixed(2)}
             <br />
             <span className="muted">
-              Deposit due ${(invoice.depositDueCents / 100).toFixed(2)} · recorded ${(invoice.depositRecordedCents / 100).toFixed(2)} · balance ${(invoice.balanceDueCents / 100).toFixed(2)}
+              {invoice.depositDueCents ? `Deposit due $${(invoice.depositDueCents / 100).toFixed(2)} · ` : ''}received ${(invoice.depositRecordedCents / 100).toFixed(2)} · still owed ${(invoice.balanceDueCents / 100).toFixed(2)}
             </span>
-            <br />
-            <span className="muted">{invoice.note}</span>
             {canWrite && invoice.status !== 'void' && invoice.balanceDueCents > 0 ? (
+              <details>
+              <summary>Record money received</summary>
               <form onSubmit={(event) => void onRecord(event, invoice)}>
-                <label>Record amount received
+                <label>Amount in dollars
                   <input
                     value={amounts[invoice.id] ?? ''}
                     onChange={(event) => setAmounts((current) => ({ ...current, [invoice.id]: event.target.value }))}
-                    placeholder="0.00"
+                    placeholder="0.00" inputMode="decimal" required
                   />
                 </label>
-                <button type="submit">Record deposit</button>
+                <div><button type="submit">Record deposit</button></div>
               </form>
+              </details>
             ) : null}
           </li>
         ))}

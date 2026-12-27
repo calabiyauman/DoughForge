@@ -49,7 +49,8 @@ export type InvoiceStatus = (typeof INVOICE_STATUSES)[number]
 export const INGREDIENT_UNITS = ['g', 'kg', 'oz', 'lb', 'ml', 'l', 'each', 'cup', 'tbsp', 'tsp'] as const
 export type IngredientUnit = (typeof INGREDIENT_UNITS)[number]
 
-export const INVENTORY_EVENT_KINDS = ['purchase', 'waste'] as const
+// count_*: an ingredient edit set a different stock amount. quantity is the difference.
+export const INVENTORY_EVENT_KINDS = ['purchase', 'waste', 'count_increase', 'count_decrease'] as const
 export type InventoryEventKind = (typeof INVENTORY_EVENT_KINDS)[number]
 
 export const ANALYTICS_EVENT_NAMES = [
@@ -59,6 +60,7 @@ export const ANALYTICS_EVENT_NAMES = [
   'campaign_draft_saved',
   'order_started',
   'order_completed',
+  'early_access_requested',
 ] as const
 export type AnalyticsEventName = (typeof ANALYTICS_EVENT_NAMES)[number]
 
@@ -264,6 +266,12 @@ export interface SalesRow {
   quantity: number
   revenueCents: number
   soldOn: string
+  // Set only when the source file covered several days. soldOn is then the last day.
+  periodStart?: string
+  // Bakery-scoped hash of the imported file's sales. Missing on rows imported before previews existed.
+  importKey?: string
+  // Set on rows from a connected account. File imports leave it out.
+  origin?: 'square'
   importedAt: string
 }
 
@@ -285,12 +293,20 @@ export interface Membership {
   createdAt: string
 }
 
+export interface EventPreferences {
+  zip: string
+  miles: number
+  stretch: number | null
+  enabled: boolean
+}
+
 export interface Location {
   id: string
   bakeryId: string
   name: string
   city: string
   region: string
+  events?: EventPreferences
   createdAt: string
   updatedAt: string
 }
@@ -564,7 +580,7 @@ export interface OnboardingInput {
   tone: BakeryTone
   branding: BakeryBranding
   hours: BakeryHours[]
-  locations: Array<{ name: string; city: string; region: string }>
+  locations: Array<{ id?: string; name: string; city: string; region: string; events?: EventPreferences }>
   goals: BakeryGoals
   voiceSample: string
   defaultLeadTimeHours: number
@@ -782,6 +798,18 @@ export interface InventoryEventInput {
   note: string
 }
 
+export type VisitDevice = 'phone' | 'tablet' | 'desktop' | 'unknown'
+
+// Where a page view came from. Never an address, a full link or anything about the person.
+export interface AnalyticsVisit {
+  // A website name, or 'direct', 'internal' or 'other'.
+  referrer: string
+  device: VisitDevice
+  source?: string
+  medium?: string
+  campaign?: string
+}
+
 export interface AnalyticsEvent {
   id: string
   bakeryId: string | null
@@ -789,6 +817,8 @@ export interface AnalyticsEvent {
   path: string
   surface: AnalyticsSurface
   createdAt: string
+  // Page views only. Views saved before December 27, 2026 don't have it.
+  visit?: AnalyticsVisit
 }
 
 export interface AnalyticsEventInput {
@@ -796,6 +826,7 @@ export interface AnalyticsEventInput {
   path: string
   surface: AnalyticsSurface
   slug: string
+  visit?: AnalyticsVisit
 }
 
 export interface BakeryAnalyticsEventView {
@@ -862,6 +893,8 @@ export interface BakeryDeletionResult {
   bakeryId: string
   membershipsRemoved: number
   accountsKept: true
+  // Connected services that did not confirm our access has ended.
+  accessNotEnded: string[]
 }
 
 export interface BakeryRestoreInput {
@@ -899,6 +932,7 @@ export interface BakeryRestorePreview {
 }
 
 export interface BakeryRestoreResult {
+  accessNotEnded: string[]
   restored: true
   bakeryId: string
   slug: string

@@ -84,7 +84,7 @@ export const DEMO_SHOP_STOREFRONT: PublicStorefront = {
     storefront: {
       slug: 'demo',
       ...DEFAULT_STOREFRONT,
-      banner: 'Sample shop · Requests stay on this page and are not sent to a bakery.',
+      banner: 'Sample shop · Requests aren’t sent to a real bakery.',
       pickupNote: 'Pickup in Johnsonburg or Kane.',
       deliveryNote: 'Local delivery by arrangement.',
     },

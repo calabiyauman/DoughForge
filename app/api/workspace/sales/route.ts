@@ -1,8 +1,10 @@
 import { NextResponse } from 'next/server'
 import { requireWorkspaceActor } from '@/lib/workspace/session'
 import { getMongoWorkspaceStore } from '@/lib/workspace/mongoStore'
-import { getWorkspaceSnapshot, importSalesCsv } from '@/lib/workspace/service'
-import { parseBakeryId, parseSalesCsv } from '@/lib/workspace/validation'
+import { MAX_SALES_REQUEST_BYTES } from '@/lib/workspace/salesCsv'
+import { parseSalesImportInput } from '@/lib/workspace/salesImport'
+import { confirmSalesImport, getWorkspaceSnapshot } from '@/lib/workspace/service'
+import { parseBakeryId } from '@/lib/workspace/validation'
 import { readJsonBody, workspaceErrorResponse } from '@/lib/workspace/http'
 
 export const runtime = 'nodejs'
@@ -22,14 +24,12 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   try {
     const actor = await requireWorkspaceActor()
-    const body = await readJsonBody(request)
-    const rows = parseSalesCsv(body)
-    const bakeryId = parseBakeryId(
-      body && typeof body === 'object' && !Array.isArray(body) ? (body as Record<string, unknown>).bakeryId : undefined
-    )
+    const body = await readJsonBody(request, MAX_SALES_REQUEST_BYTES)
+    const input = parseSalesImportInput(body)
+    const bakeryId = parseBakeryId((body as Record<string, unknown>).bakeryId)
     const store = await getMongoWorkspaceStore()
-    const sales = await importSalesCsv(store, actor, rows, bakeryId)
-    return NextResponse.json({ sales }, { status: 201 })
+    const { sales, skipped } = await confirmSalesImport(store, actor, input, bakeryId)
+    return NextResponse.json({ imported: sales.length, skipped, sales: sales.slice(0, 50) }, { status: 201 })
   } catch (error) {
     return workspaceErrorResponse(error)
   }

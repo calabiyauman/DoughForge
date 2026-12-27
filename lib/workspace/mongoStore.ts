@@ -1,14 +1,19 @@
 import { randomUUID } from 'crypto'
-import { Binary, type Db, type Document } from 'mongodb'
+import { isDeepStrictEqual } from 'node:util'
+import { Binary, type Db, type Document, type Filter } from 'mongodb'
+import { openMemberships, publicBakery } from '@/lib/admin/suspension'
+import { WorkspaceValidationError } from '@/lib/workspace/errors'
 import { getMongoDb } from '@/lib/workspace/mongo'
-import { completeWrite, ignoreSuccessfulWriteConcern, isSuccessfulWriteConcernQuirk } from '@/lib/workspace/mongoWrite'
+import { completeWrite, duplicateInsertIndexes, ignoreSuccessfulWriteConcern, isSuccessfulWriteConcernQuirk } from '@/lib/workspace/mongoWrite'
 import type { WorkspaceStore } from '@/lib/workspace/store'
 import { analyticsEventIsRetained, analyticsRetentionCutoffIso } from '@/lib/workspace/analytics'
+import { applyInventoryDelta, STOCK_CHANGED } from '@/lib/workspace/inventory'
 import { reconcileLocations } from '@/lib/workspace/locations'
-import { DEFAULT_BAKERY_ADS, defaultStorefront, normalizeBakery, normalizeCatalogItem, normalizeShopRequest } from '@/lib/workspace/profile'
+import { DEFAULT_BAKERY_ADS, defaultStorefront, normalizeBakery, normalizeCatalogItem, normalizeShopRequest, PRODUCT_CHANGED } from '@/lib/workspace/profile'
+import { OWNER_ONLY_COLLECTIONS, TENANT_COLLECTIONS } from '@/lib/workspace/tenantCollections'
 import type { AdSpendRecord, AiContextImportRecord, AnalyticsEvent, Bakery, BakeryAdsSettings, BakeryTenantRestoreSnapshot, Campaign, CatalogItem, CatalogItemInput, CatalogPhoto, CatalogPhotoUpload, Ingredient, IngredientInput, InventoryEvent, Invoice, Location, Membership, OnboardingInput, Recipe, RequestStatus, SalesRow, ShopRequest, StorefrontSettings } from '@/lib/workspace/types'
 
-type BakeryDoc = Bakery & { _id: string }
+type BakeryDoc = Bakery & { _id: string; businessSettings?: unknown; bakerySpecialties?: unknown }
 type MembershipDoc = Membership & { _id: string }
 type LocationDoc = Location & { _id: string }
 type CampaignDoc = Campaign & { _id: string }
@@ -25,7 +30,8 @@ type AdSpendDoc = AdSpendRecord & { _id: string }
 type AiContextImportDoc = AiContextImportRecord & { _id: string }
 
 function fromBakery(doc: BakeryDoc): Bakery {
-  const { _id, ...bakery } = doc
+  // Private settings have a separate access check. Never spread them into snapshots or writes.
+  const { _id, businessSettings: _privateSettings, bakerySpecialties: _privateSpecialties, ...bakery } = doc
   return { ...bakery, id: bakery.id || _id }
 }
 
@@ -77,6 +83,10 @@ function fromInvoice(doc: InvoiceDoc): Invoice {
 function fromIngredient(doc: IngredientDoc): Ingredient {
   const { _id, ...ingredient } = doc
   return { ...ingredient, id: ingredient.id || _id }
+}
+
+function unchangedIngredient({ name, unit, onHandQuantity, costPerUnitCents, createdAt, updatedAt }: Ingredient) {
+  return { name, unit, onHandQuantity, costPerUnitCents, createdAt, updatedAt }
 }
 
 function fromRecipe(doc: RecipeDoc): Recipe {
@@ -155,12 +165,12 @@ export class MongoWorkspaceStore implements WorkspaceStore {
 
   async findMembershipsByUser(userId: string): Promise<Membership[]> {
     const docs = await this.collection('memberships').find({ userId }).toArray() as MembershipDoc[]
-    return docs.map(fromMembership)
+    return openMemberships(this.db, docs.map(fromMembership))
   }
 
   async findMembership(userId: string, bakeryId: string): Promise<Membership | null> {
     const doc = await this.collection('memberships').findOne({ userId, bakeryId }) as MembershipDoc | null
-    return doc ? fromMembership(doc) : null
+    return doc ? (await openMemberships(this.db, [fromMembership(doc)]))[0] : null
   }
 
   async listMembershipsByBakery(bakeryId: string): Promise<Membership[]> {
@@ -175,9 +185,10 @@ export class MongoWorkspaceStore implements WorkspaceStore {
 
   async findBakeryBySlug(slug: string): Promise<Bakery | null> {
     const doc = await this.collection('bakeries').findOne({ 'storefront.slug': slug }) as BakeryDoc | null
-    if (doc) return normalizeBakery(fromBakery(doc))
+    if (doc) return publicBakery(this.db, normalizeBakery(fromBakery(doc)))
     const docs = await this.collection('bakeries').find({}).toArray() as BakeryDoc[]
-    return docs.map((entry) => normalizeBakery(fromBakery(entry))).find((bakery) => bakery.storefront.slug === slug) ?? null
+    const match = docs.map((entry) => normalizeBakery(fromBakery(entry))).find((bakery) => bakery.storefront.slug === slug)
+    return match ? publicBakery(this.db, match) : null
   }
 
   async updateStorefront(bakeryId: string, storefront: StorefrontSettings, now: string) {
@@ -356,12 +367,20 @@ export class MongoWorkspaceStore implements WorkspaceStore {
     return item
   }
 
-  async updateCatalogItem(itemId: string, input: CatalogItemInput, now: string) {
-    const item = await this.getCatalogItem(itemId)
-    if (!item) {
+  async updateCatalogItem(itemId: string, input: CatalogItemInput, now: string, expected?: CatalogItem) {
+    const doc = await this.db.collection<CatalogDoc>('catalog').findOne({ id: itemId })
+    if (!doc) {
       throw new Error('Catalog item missing from Mongo store.')
     }
+    const item = fromCatalog(doc)
     const updated = normalizeCatalogItem({ ...item, ...input, updatedAt: now })
+    if (expected) {
+      // Match the saved document itself: older ones lack fields that reads fill in.
+      const result = isDeepStrictEqual(item, expected)
+        && await this.db.collection<CatalogDoc>('catalog').updateOne(doc as Filter<CatalogDoc>, { $set: updated })
+      if (!result || !result.matchedCount) throw new WorkspaceValidationError([PRODUCT_CHANGED])
+      return updated
+    }
     await this.collection('catalog').updateOne({ id: itemId }, { $set: updated })
     return updated
   }
@@ -403,17 +422,24 @@ export class MongoWorkspaceStore implements WorkspaceStore {
     return docs.map(fromSales)
   }
 
-  async importSales(bakeryId: string, rows: Array<Omit<SalesRow, 'id' | 'bakeryId' | 'importedAt'>>, now: string) {
+  async importSales(bakeryId: string, rows: Array<Omit<SalesRow, 'id' | 'bakeryId' | 'importedAt'> & { id?: string }>, now: string) {
     const imported: SalesRow[] = rows.map((row) => ({
-      id: randomUUID(),
-      bakeryId,
       ...row,
+      id: row.id ?? randomUUID(),
+      bakeryId,
       importedAt: now,
     }))
-    if (imported.length > 0) {
-      await this.collection('sales').insertMany(imported.map((row) => ({ _id: row.id, ...row })))
+    if (imported.length === 0) return []
+    try {
+      // The always-present unique _id index arbitrates concurrent imports of the same sales.
+      await this.db.collection<SalesDoc>('sales').insertMany(imported.map((row) => ({ _id: row.id, ...row })), { ordered: false })
+      return imported
+    } catch (error) {
+      const taken = duplicateInsertIndexes(error)
+      if (taken) return imported.filter((_, index) => !taken.has(index))
+      if (isSuccessfulWriteConcernQuirk(error)) return imported
+      throw error
     }
-    return imported
   }
 
   async listRequests(bakeryId: string): Promise<ShopRequest[]> {
@@ -431,7 +457,17 @@ export class MongoWorkspaceStore implements WorkspaceStore {
     return request
   }
 
-  async updateRequestStatus(requestId: string, status: RequestStatus, now: string) {
+  async updateRequestStatus(requestId: string, status: RequestStatus, now: string, expected?: ShopRequest) {
+    if (expected) {
+      // Orders saved before locations existed have no locationId; reads turn that into ''.
+      const { bakeryId, createdAt, updatedAt, preferredDate, fulfillment, locationId, items } = expected
+      const changed = await this.db.collection<RequestDoc>('requests').findOneAndUpdate(
+        { id: requestId, bakeryId, status: expected.status, createdAt, updatedAt, preferredDate, fulfillment, locationId: locationId || { $in: ['', null] }, items } as Filter<RequestDoc>,
+        { $set: { status, updatedAt: now } }, { returnDocument: 'after' }
+      )
+      if (!changed) throw new WorkspaceValidationError(['This order changed. Check its current status.'])
+      return fromRequest(changed)
+    }
     const request = await this.getRequest(requestId)
     if (!request) {
       throw new Error('Request missing from Mongo store.')
@@ -491,7 +527,21 @@ export class MongoWorkspaceStore implements WorkspaceStore {
     return ingredient
   }
 
-  async updateIngredient(ingredient: Ingredient): Promise<Ingredient> {
+  async updateIngredient(ingredient: Ingredient, expected?: Ingredient, event?: InventoryEvent): Promise<Ingredient> {
+    if (expected) {
+      // Same order as recordInventoryEvent: never a stock change without its event.
+      if (event) await this.collection('inventoryEvents').insertOne({ _id: event.id, ...event })
+      const { id, bakeryId } = ingredient
+      const result = await this.db.collection<IngredientDoc>('ingredients').updateOne(
+        { id, bakeryId, ...unchangedIngredient(expected) },
+        { $set: ingredient }
+      )
+      if (!result.matchedCount) {
+        if (event) await this.collection('inventoryEvents').deleteOne({ _id: event.id, bakeryId })
+        throw new WorkspaceValidationError(['This ingredient changed. Check its current stock.'])
+      }
+      return ingredient
+    }
     await this.collection('ingredients').updateOne({ id: ingredient.id }, { $set: ingredient })
     return ingredient
   }
@@ -511,7 +561,25 @@ export class MongoWorkspaceStore implements WorkspaceStore {
     return doc ? fromRecipe(doc) : null
   }
 
-  async saveRecipe(recipe: Recipe): Promise<Recipe> {
+  async saveRecipe(recipe: Recipe, { createOnly, expected }: { createOnly?: boolean; expected?: Recipe } = {}): Promise<Recipe> {
+    if (createOnly) {
+      // The unique bakeryId + catalogItemId index arbitrates concurrent creates.
+      try {
+        await this.collection('recipes').insertOne({ _id: recipe.id, ...recipe })
+      } catch (error) {
+        if ((error as { code?: number })?.code === 11000) throw new WorkspaceValidationError(['This product already has a recipe.'])
+        throw error
+      }
+      return recipe
+    }
+    if (expected) {
+      const { yieldQuantity, ingredients, notes, createdAt, updatedAt } = expected
+      const result = await this.db.collection<RecipeDoc>('recipes').updateOne(
+        { id: recipe.id, bakeryId: recipe.bakeryId, yieldQuantity, ingredients, notes, createdAt, updatedAt }, { $set: recipe }
+      )
+      if (!result.matchedCount) throw new WorkspaceValidationError(['This recipe changed. Check its current ingredients.'])
+      return recipe
+    }
     await this.collection('recipes').replaceOne({ id: recipe.id }, { _id: recipe.id, ...recipe }, { upsert: true })
     return recipe
   }
@@ -521,9 +589,24 @@ export class MongoWorkspaceStore implements WorkspaceStore {
     return docs.map(fromInventoryEvent)
   }
 
-  async createInventoryEvent(event: InventoryEvent): Promise<InventoryEvent> {
+  async recordInventoryEvent(event: InventoryEvent, expected?: Ingredient): Promise<Ingredient> {
+    // Two collections without a transaction. The event goes first, so an interruption
+    // can leave an event without its stock change but never stock without an event.
     await this.collection('inventoryEvents').insertOne({ _id: event.id, ...event })
-    return event
+    const updated = await this.db.collection<IngredientDoc>('ingredients').findOneAndUpdate(
+      {
+        id: event.ingredientId, bakeryId: event.bakeryId,
+        ...(event.kind === 'waste' && { onHandQuantity: { $gte: event.quantity } }),
+        ...(expected && unchangedIngredient(expected)),
+      },
+      { $inc: { onHandQuantity: applyInventoryDelta(0, event.kind, event.quantity) }, $set: { updatedAt: event.createdAt } },
+      { returnDocument: 'after' }
+    )
+    if (!updated) {
+      await this.collection('inventoryEvents').deleteOne({ _id: event.id, bakeryId: event.bakeryId })
+      throw new WorkspaceValidationError([STOCK_CHANGED])
+    }
+    return fromIngredient(updated)
   }
 
   async createAnalyticsEvent(event: AnalyticsEvent): Promise<AnalyticsEvent> {
@@ -562,23 +645,7 @@ export class MongoWorkspaceStore implements WorkspaceStore {
       throw new Error('Bakery missing from Mongo store.')
     }
     const memberships = await this.listMembershipsByBakery(bakeryId)
-    const tenantCollections = [
-      'memberships',
-      'locations',
-      'campaigns',
-      'catalog',
-      'photos',
-      'sales',
-      'requests',
-      'invoices',
-      'ingredients',
-      'recipes',
-      'inventoryEvents',
-      'analyticsEvents',
-      'adSpend',
-      'aiContextImports',
-    ] as const
-    for (const name of tenantCollections) {
+    for (const name of [...TENANT_COLLECTIONS, ...OWNER_ONLY_COLLECTIONS]) {
       await ignoreSuccessfulWriteConcern(this.collection(name).deleteMany({ bakeryId }), undefined)
     }
     await ignoreSuccessfulWriteConcern(this.collection('bakeries').deleteOne({ id: bakeryId }), undefined)
@@ -592,23 +659,7 @@ export class MongoWorkspaceStore implements WorkspaceStore {
     }
     const existingPhotos = await this.collection('photos').find({ bakeryId }).toArray() as PhotoDoc[]
     const bytesById = new Map(existingPhotos.map((photo) => [photo.id || photo._id, photo.bytes]))
-    const tenantCollections = [
-      'memberships',
-      'locations',
-      'campaigns',
-      'catalog',
-      'photos',
-      'sales',
-      'requests',
-      'invoices',
-      'ingredients',
-      'recipes',
-      'inventoryEvents',
-      'analyticsEvents',
-      'adSpend',
-      'aiContextImports',
-    ] as const
-    for (const name of tenantCollections) {
+    for (const name of TENANT_COLLECTIONS) {
       await ignoreSuccessfulWriteConcern(this.collection(name).deleteMany({ bakeryId }), undefined)
     }
     await ignoreSuccessfulWriteConcern(

@@ -1,0 +1,197 @@
+.demo {
+  --top: 61px;
+}
+
+.demo h1,
+.demo h2 {
+  scroll-margin-top: 130px;
+}
+
+/* The signed-in pages space direct children of main. Here they sit one level down. */
+.content > :global(.card),
+.content > details {
+  margin: 24px 0;
+}
+
+.example {
+  display: grid;
+  gap: 16px;
+  margin: 24px 0;
+}
+
+.columns {
+  display: grid;
+  gap: 16px;
+  max-width: 860px;
+}
+
+.demo h1:focus,
+.demo h2:focus {
+  outline: none;
+}
+
+.demo h1:focus-visible,
+.demo h2:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 6px;
+}
+
+.bar {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 24px;
+  padding: 8px 24px;
+  background: #fff3cf;
+  border-bottom: 1px solid #ead9a0;
+}
+
+.demo .bar p {
+  margin: 0;
+  color: #4b3c0d;
+  font-size: 15px;
+}
+
+.bar div {
+  display: flex;
+  flex-shrink: 0;
+  gap: 8px;
+}
+
+.demo .bar button {
+  padding: 8px 16px;
+  font-size: 14px;
+}
+
+.demo button:disabled {
+  opacity: .6;
+  cursor: default;
+}
+
+
+.empty {
+  margin: 0;
+}
+
+.touring {
+  padding-bottom: 320px !important;
+}
+
+.tour {
+  position: fixed;
+  z-index: 10;
+  right: 24px;
+  bottom: 24px;
+  width: min(400px, calc(100vw - 24px));
+  box-sizing: border-box;
+  max-height: 60vh;
+  overflow: auto;
+  padding: 20px;
+  background: white;
+  border: 2px solid var(--accent);
+  border-radius: 16px;
+  box-shadow: 0 12px 40px #20243640;
+}
+
+.demo .tour p,
+.demo .tour h2 {
+  margin: 0 0 8px;
+}
+
+.demo .tour h2 {
+  font: 500 24px/1.2 var(--display);
+}
+
+.tourButtons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.demo .tourButtons > * {
+  padding: 8px 16px;
+}
+
+.demo .tourButtons a {
+  color: white;
+}
+
+.chat {
+  display: grid;
+  gap: 16px;
+  padding: 22px;
+}
+
+.questions {
+  display: grid;
+  gap: 8px;
+}
+
+.demo .questions button {
+  justify-content: flex-start;
+  text-align: left;
+  color: var(--accent);
+}
+
+.log {
+  display: grid;
+  gap: 18px;
+}
+
+.log > div {
+  display: grid;
+  gap: 14px;
+  padding-top: 16px;
+  border-top: 1px solid var(--rule);
+}
+
+.demo .log p {
+  color: var(--ink);
+}
+
+.demo .log :global(.overline) {
+  margin-bottom: 4px;
+}
+
+.log .question {
+  justify-self: end;
+  max-width: 85%;
+  padding: 12px 16px;
+  border-radius: 14px;
+  background: #eff2fc;
+}
+
+@media (max-width: 720px) {
+  .bar p span {
+    display: none;
+  }
+
+  .bar {
+    padding-inline: 16px;
+  }
+
+  .demo .bar button {
+    padding: 8px 12px;
+  }
+
+  .tour {
+    right: 12px;
+    bottom: 12px;
+    padding: 16px;
+  }
+
+  .chat {
+    padding: 16px;
+  }
+}
+
+@media print {
+  .bar,
+  .tour {
+    display: none;
+  }
+}

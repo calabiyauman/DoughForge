@@ -1,6 +1,6 @@
 # Campaign approval and production lists
 
-Experimental workspace steps for reviewing drafts and baking confirmed orders. Nothing is sent, posted, or billed.
+Experimental workspace steps for reviewing drafts and baking confirmed orders. Nothing is posted or billed. A customer is emailed only when someone reviews the email and chooses to send it.
 
 ## Campaign approval
 
@@ -19,7 +19,9 @@ Owners and managers can move a request through:
 - `confirmed` → `ready` or `declined`
 - `ready` → `completed`
 
-Employees can read requests. They cannot change status. Invalid jumps, such as `requested` to `ready`, are rejected.
+Employees can read requests and mark a confirmed order ready. They cannot make any other status change. If someone else changed the order first, the change is refused. Invalid jumps, such as `requested` to `ready`, are rejected.
+
+Confirming an order or marking it ready can also email the customer, if the person making the change chooses to. See [Customer order emails](customer-order-emails.md).
 
 ## Production lists
 

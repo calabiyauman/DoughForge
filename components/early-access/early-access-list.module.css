@@ -1,0 +1,38 @@
+.list {
+  display: grid;
+  gap: 16px;
+  margin: 0;
+  padding: 0 !important;
+  list-style: none;
+}
+
+.list li {
+  overflow-wrap: anywhere;
+}
+
+.list p {
+  margin: 0;
+}
+
+.list dl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 32px;
+  margin: 0;
+}
+
+.list dt {
+  color: var(--quiet);
+  font-size: 14px;
+}
+
+.list dd {
+  margin: 0;
+  font-weight: 600;
+}
+
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}

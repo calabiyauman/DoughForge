@@ -1,40 +1,42 @@
 import { redirect } from 'next/navigation'
+import { Suspense } from 'react'
 import { FirstPartyAnalyticsBeacon } from '@/components/analytics/FirstPartyAnalyticsBeacon'
 import { AppChrome } from '@/components/brand/AppChrome'
-import { isWorkspaceConfigured } from '@/lib/workspace/config'
-import { getWorkspaceActor } from '@/lib/workspace/session'
+import { AskButton } from '@/components/workspace/assistant/AskButton'
+import { AdminLink } from '@/components/workspace/shell/AdminLink'
+import { SignedInShell } from '@/components/workspace/shell/SignedInShell'
 import { workspaceStyles } from '@/components/workspace/workspace.css'
-import { WorkspaceSignOut } from '@/components/workspace/WorkspaceSignOut'
+import { isSiteOwner } from '@/lib/earlyAccess/gate'
+import { isWorkspaceConfigured } from '@/lib/workspace/config'
+import { getMongoWorkspaceStore } from '@/lib/workspace/mongoStore'
+import { getWorkspaceActor } from '@/lib/workspace/session'
 
 export const dynamic = 'force-dynamic'
 export const metadata = {
   title: 'Bakery workspace | DoughForge',
-  description: 'Authenticated bakery workspace for shop settings, catalog, and order requests.',
+  description: 'Your bakery’s orders, kitchen, products and assistant.',
 }
 
-function WorkspaceSubnav() {
-  return (
-    <div className="df-subnav">
-      <a href="/workspace">Overview</a>
-      <a href="/workspace#campaigns">Campaigns</a>
-      <a href="/workspace#catalog">Products</a>
-      <a href="/workspace/onboarding">Bakery profile</a>
-      <a href="/workspace/shop">Orders &amp; pickup</a>
-      <a href="/workspace/kitchen">Kitchen</a>
-      <a href="/workspace/site">Bakery site</a>
-      <a href="/workspace/context">Bakery notes</a>
-      <a href="/workspace/support">Support</a>
-    </div>
-  )
+// Only for the menu, from the same default membership every page uses. Errors here would skip
+// the workspace's own error page, so a paused bakery or a lost connection just hides the menu.
+async function menuBakery(userId: string) {
+  try {
+    const store = await getMongoWorkspaceStore()
+    const [membership] = await store.findMembershipsByUser(userId)
+    const bakery = membership && await store.getBakery(membership.bakeryId)
+    return bakery?.onboardingComplete ? { name: bakery.name, role: membership.role } : null
+  } catch {
+    return null
+  }
 }
 
 export default async function WorkspaceLayout({ children }: { children: React.ReactNode }) {
   if (!isWorkspaceConfigured()) {
     return (
-      <AppChrome className="ws" styles={workspaceStyles} footerNote="Workspace stays closed until required environment names are set.">
+      <AppChrome className="ws" styles={workspaceStyles} footerNote="">
         <main id="main-content">
           <h1>Workspace unavailable</h1>
-          <p>The bakery workspace fails closed until MONGODB_URI, MONGODB_DB, and BETTER_AUTH_SECRET are set.</p>
+          <p>Your workspace isn’t available right now. Please try again later.</p>
           <p><a href="/studio.html">Open the bakery studio</a> · <a href="/shop">Visit the sample shop</a></p>
         </main>
       </AppChrome>
@@ -47,16 +49,10 @@ export default async function WorkspaceLayout({ children }: { children: React.Re
   }
 
   return (
-    <AppChrome
-      className="ws"
-      styles={workspaceStyles}
-      workspaceHref="/workspace"
-      trailing={<WorkspaceSignOut />}
-      subnav={<WorkspaceSubnav />}
-      footerNote="Authenticated bakery workspace"
-    >
+    <SignedInShell bakery={await menuBakery(actor.userId)} admin={isSiteOwner(actor.userId) ? <AdminLink /> : null}>
       <FirstPartyAnalyticsBeacon path="/workspace" surface="workspace" />
       {children}
-    </AppChrome>
+      <Suspense fallback={null}><AskButton actor={actor} /></Suspense>
+    </SignedInShell>
   )
 }

@@ -3,24 +3,15 @@ import { asArray, asNumber, asRecord, asString } from './http'
 import { allFinite, seriesStat, sum } from './stats'
 import { POPULAR_READING_KEYWORDS } from './topics'
 import type {
+  BlueskyExample,
+  BlueskySignal,
   JsonFetcher,
   MastodonSignal,
   PopularReadingMatch,
   PopularReadingReport,
-  RedditSignal,
-  WeatherDay,
-  WeatherReport,
+  TrendTopic,
   WikipediaSignal,
 } from './types'
-
-export const DEFAULT_WEATHER_LOCATION = {
-  name: 'Johnsonburg, Pennsylvania',
-  region: 'US-PA',
-  latitude: 41.4856,
-  longitude: -78.6775,
-  timezone: 'America/New_York',
-  note: 'Default demonstration point for the Kay & Rose pilot area. This is not read from a signed-in bakery profile and is not a live Kay & Rose data feed.',
-}
 
 function unavailableWikipedia(article: string, start: string, end: string, reason: string): WikipediaSignal {
   return {
@@ -61,10 +52,10 @@ export async function fetchWikipediaSeries(
       const row = asRecord(item)
       const timestamp = asString(row?.timestamp)
       const views = asNumber(row?.views)
-      if (timestamp && views != null) byDay.set(timestamp.slice(0, 8), views)
+      if (timestamp && views != null && Number.isSafeInteger(views) && views >= 0) byDay.set(timestamp.slice(0, 8), views)
     }
     const views = stamps.map((stamp) => byDay.get(stamp))
-    if (!allFinite(views)) return unavailableWikipedia(article, start, end, 'Wikipedia pageviews did not return a complete 28-day series.')
+    if (!allFinite(views)) return unavailableWikipedia(article, start, end, `Wikipedia pageviews did not return a complete ${stamps.length}-day series.`)
     return {
       status: 'ok',
       source: 'English Wikipedia pageviews, human traffic, worldwide',
@@ -110,10 +101,13 @@ export async function fetchMastodonSeries(
     const byDay = new Map<string, number>()
     for (const item of history) {
       const row = asRecord(item)
-      const dayValue = asNumber(row?.day) ?? Number(asString(row?.day) ?? '')
-      const uses = asNumber(row?.uses) ?? Number(asString(row?.uses) ?? '')
-      if (Number.isFinite(dayValue) && Number.isFinite(uses)) {
-        byDay.set(new Date(dayValue * 1000).toISOString().slice(0, 10), uses)
+      const dayValue = asNumber(row?.day) ?? Number(asString(row?.day))
+      const raw = row?.uses
+      const uses = typeof raw === 'string' && /^\d+$/.test(raw) ? Number(raw) : asNumber(raw)
+      if (Number.isSafeInteger(dayValue) && uses !== null && Number.isSafeInteger(uses) && uses >= 0) {
+        const date = new Date(dayValue * 1000).toISOString().slice(0, 10)
+        if (byDay.has(date)) return unavailableMastodon(tag, start, end, 'Duplicate hashtag history day.')
+        byDay.set(date, uses)
       }
     }
     const uses = days.map((day) => byDay.get(day))
@@ -135,145 +129,226 @@ export async function fetchMastodonSeries(
   }
 }
 
-function unavailableReddit(query: string, start: string, end: string, reason: string): RedditSignal {
+const BLUESKY_SEARCH = 'https://api.bsky.app/xrpc/app.bsky.feed.searchPosts'
+const BLUESKY_SOURCE = 'Public Bluesky post search, last 7 days'
+const BLUESKY_LIMIT = 100
+const BLUESKY_CONCURRENCY = 3
+const BLUESKY_BUDGET_MS = 6500
+const HOUR = 3_600_000
+const BLUESKY_WINDOW = 4 * HOUR
+const BLUESKY_RETRY = HOUR / 12
+const BLUESKY_PAUSE = HOUR / 4
+const BLUESKY_KEEP = 72 * HOUR
+const ADEQUATE_POSTS = 20
+const ADEQUATE_AUTHORS = 10
+
+const ADULT_TEXT = /\b(?:nsfw|porn\w*|onlyfans|smut|hentai|nudes?|cock|xxx)\b|\b18\+/i
+const COARSE_TEXT = /\b(?:\w*fuck\w*|\w*shit\w*|bitch\w*|ass|asshole|dick|pussy|tits|cum|nigg\w*|fag\w*|retard\w*|rap(?:e|ist)|kill\w*)\b/i
+// Links shown to bakers should be about making or eating the product, not a
+// passing mention in a popular post. Counts do not use this narrower check.
+const FOOD_TEXT = /\b(?:bak(?:e[ds]?|ing|ery|er)|homemade|made|making|recipes?|oven|dough|frost(?:ed|ing)|icing|batch|loaf|loaves|dessert|breakfast|delicious|tast(?:e|y|ed|ing)|flavou?rs?|eat(?:ing)?|ate)\b/i
+
+export type BlueskyStore = {
+  readings: Map<string, { since: string; signal: BlueskySignal }>
+  retryAt: Map<string, number>
+  pausedUntil: number
+  running: Promise<BlueskySignal[]> | null
+}
+
+export function createBlueskyStore(): BlueskyStore {
+  return { readings: new Map(), retryAt: new Map(), pausedUntil: 0, running: null }
+}
+
+const sharedBlueskyStore = createBlueskyStore()
+
+function cleanText(text: string): string {
+  return text
+    .replace(/[\u0000-\u001f\u007f-\u009f\u200b\u200e\u200f\u2028-\u202e\u2060-\u2069\ufeff]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
+function excerptOf(text: string): string {
+  const characters = Array.from(cleanText(text.replace(/https?:\/\/\S+/gi, '')))
+  return characters.length > 140 ? characters.slice(0, 139).join('').trimEnd() + '…' : characters.join('')
+}
+
+// Includes "!no-unauthenticated", the author's request not to be shown to
+// logged-out readers, as well as adult, spam and other moderation labels.
+function isLabelled(post: Record<string, unknown>, record: Record<string, unknown>): boolean {
+  const lists = [post.labels, asRecord(post.author)?.labels, asRecord(record.labels)?.values]
+  return lists.some((list) => (asArray(list) ?? []).some((label) => asRecord(label)?.neg !== true))
+}
+
+function postUrl(uri: string, did: string): string | null {
+  if (!/^did:(?:plc:[a-z2-7]{24}|web:[a-z0-9.-]{1,253})$/i.test(did)) return null
+  const prefix = 'at://' + did + '/app.bsky.feed.post/'
+  const key = uri.startsWith(prefix) ? uri.slice(prefix.length) : ''
+  return /^[A-Za-z0-9_-]{1,64}$/.test(key) ? 'https://bsky.app/profile/' + did + '/post/' + key : null
+}
+
+function countOf(value: unknown): number {
+  const count = asNumber(value)
+  return count !== null && Number.isSafeInteger(count) && count >= 0 ? count : 0
+}
+
+function unavailableBluesky(topic: TrendTopic, since: string, now: Date): BlueskySignal {
   return {
     status: 'unavailable',
-    source: 'Public Reddit search JSON, last 7 days',
-    query,
+    source: BLUESKY_SOURCE,
+    query: topic.discussionQuery,
     posts: null,
-    scoreSum: null,
-    commentSum: null,
-    sampleSize: 0,
-    start,
-    end,
+    authors: null,
+    likeSum: null,
+    replySum: null,
+    returned: 0,
+    capped: false,
+    adequate: false,
+    start: since.slice(0, 10),
+    end: utcDay(now, 0),
+    coversFrom: null,
+    checkedAt: null,
+    stale: false,
     examples: [],
-    reason,
+    reason: 'Bluesky conversation could not be read for this topic just now. No numbers have been filled in.',
   }
 }
 
-export async function fetchRedditSearch(
+/** Throws when the request fails or the reply is not a usable post listing. */
+export async function fetchBlueskySearch(
   fetchJson: JsonFetcher,
-  query: string,
-  start: string,
-  end: string,
-): Promise<RedditSignal> {
-  try {
-    const payload = asRecord(await fetchJson(
-      'https://www.reddit.com/search.json?q=' + encodeURIComponent(query) + '&sort=new&t=week&limit=25&type=link',
-      2800,
-    ))
-    const listing = asRecord(payload?.data)
-    const children = asArray(listing?.children)
-    if (!children) return unavailableReddit(query, start, end, 'Reddit search JSON did not return a public listing.')
-    const examples: RedditSignal['examples'] = []
-    let scoreSum = 0
-    let commentSum = 0
-    let posts = 0
-    for (const child of children) {
-      const data = asRecord(asRecord(child)?.data)
-      if (!data || data.over_18 === true) continue
-      const title = asString(data.title)
-      const permalink = asString(data.permalink)
-      const subreddit = asString(data.subreddit) ?? ''
-      const score = asNumber(data.score) ?? 0
-      const comments = asNumber(data.num_comments) ?? 0
-      if (!title || !permalink) continue
-      posts += 1
-      scoreSum += score
-      commentSum += comments
-      if (examples.length < 3) {
-        examples.push({
-          title,
-          subreddit,
-          score,
-          comments,
-          url: permalink.startsWith('http') ? permalink : 'https://www.reddit.com' + permalink,
-        })
-      }
+  topic: TrendTopic,
+  since: string,
+  now: Date,
+  timeoutMs = 3000,
+): Promise<BlueskySignal> {
+  const params = new URLSearchParams({ q: topic.discussionQuery, sort: 'latest', since, lang: 'en', limit: String(BLUESKY_LIMIT) })
+  const payload = asRecord(await fetchJson(BLUESKY_SEARCH + '?' + params, timeoutMs))
+  const listing = asArray(payload?.posts)
+  if (!listing) throw new Error('Unexpected Bluesky reply')
+
+  const seen = new Set<string>()
+  const authors = new Set<string>()
+  const candidates: Array<BlueskyExample & { isReply: boolean }> = []
+  let readable = 0
+  let posts = 0
+  let likeSum = 0
+  let replySum = 0
+  let oldest = Infinity
+  for (const item of listing) {
+    const post = asRecord(item)
+    const record = asRecord(post?.record)
+    const did = asString(asRecord(post?.author)?.did)
+    const uri = asString(post?.uri)
+    const text = asString(record?.text)
+    const created = Date.parse(asString(record?.createdAt) ?? '')
+    if (!post || !record || !did || !uri || text === null || !Number.isFinite(created)) continue
+    readable += 1
+    // Post dates are supplied by the author's app, so drop impossible ones.
+    if (created < Date.parse(since) || created > now.getTime() + HOUR) continue
+    oldest = Math.min(oldest, created)
+    const plain = cleanText(text)
+    if (!topic.mention.test(plain) || topic.notAbout?.test(plain) || ADULT_TEXT.test(plain) || isLabelled(post, record)) continue
+    const fingerprint = did + ' ' + plain.toLowerCase().replace(/https?:\/\/\S+/g, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim()
+    if (seen.has(fingerprint)) continue
+    seen.add(fingerprint)
+    const likes = countOf(post.likeCount)
+    const replies = countOf(post.replyCount)
+    authors.add(did)
+    posts += 1
+    likeSum += likes
+    replySum += replies
+    const url = postUrl(uri, did)
+    if (url && FOOD_TEXT.test(plain) && !COARSE_TEXT.test(plain)) {
+      candidates.push({ excerpt: excerptOf(text), date: new Date(created).toISOString().slice(0, 10), likes, replies, url, isReply: record.reply != null })
     }
-    return {
-      status: 'ok',
-      source: 'Public Reddit search JSON, last 7 days',
-      query,
-      posts,
-      scoreSum,
-      commentSum,
-      sampleSize: posts,
-      start,
-      end,
-      examples,
-      reason: children.length ? null : 'Reddit search returned no public posts in this 7-day sample.',
-    }
-  } catch (error) {
-    return unavailableReddit(query, start, end, 'Reddit public JSON unavailable' + statusSuffix(error) + '.')
+  }
+  if (listing.length && !readable) throw new Error('Unexpected Bluesky reply')
+
+  return {
+    status: 'ok',
+    source: BLUESKY_SOURCE,
+    query: topic.discussionQuery,
+    posts,
+    authors: authors.size,
+    likeSum,
+    replySum,
+    returned: listing.length,
+    capped: listing.length >= BLUESKY_LIMIT || Boolean(asString(payload?.cursor)),
+    adequate: posts >= ADEQUATE_POSTS && authors.size >= ADEQUATE_AUTHORS,
+    start: since.slice(0, 10),
+    end: utcDay(now, 0),
+    coversFrom: Number.isFinite(oldest) ? new Date(oldest).toISOString().slice(0, 10) : null,
+    checkedAt: now.toISOString(),
+    stale: false,
+    examples: candidates
+      .sort((a, b) => Number(a.isReply) - Number(b.isReply) || (b.likes + b.replies) - (a.likes + a.replies))
+      .slice(0, 3)
+      .map(({ isReply: _isReply, ...example }) => example),
+    reason: posts ? null : 'No matching public posts were found in this sample.',
   }
 }
 
-function weatherSummary(code: number | null): string {
-  if (code == null) return 'Unknown'
-  if (code === 0) return 'Clear'
-  if (code <= 3) return 'Cloudy'
-  if (code <= 48) return 'Fog'
-  if (code <= 67) return 'Rain'
-  if (code <= 77) return 'Snow'
-  if (code <= 82) return 'Rain showers'
-  if (code <= 86) return 'Snow showers'
-  return 'Stormy'
-}
+/**
+ * One reading per topic. A failed topic does not affect the others; only a
+ * refusal (403 or 429) stops further requests. The start time moves in
+ * four-hour steps so repeat visits reuse the reading held in memory.
+ */
+export function collectBluesky(
+  fetchJson: JsonFetcher,
+  topics: TrendTopic[],
+  now: Date,
+  store: BlueskyStore = sharedBlueskyStore,
+): Promise<BlueskySignal[]> {
+  if (store.running) return store.running
+  const time = now.getTime()
+  const since = new Date(Math.floor(time / BLUESKY_WINDOW) * BLUESKY_WINDOW - 7 * 24 * HOUR).toISOString()
+  const deadline = Date.now() + BLUESKY_BUDGET_MS
 
-export async function fetchWeather(fetchJson: JsonFetcher): Promise<WeatherReport> {
-  const location = DEFAULT_WEATHER_LOCATION
-  try {
-    const payload = asRecord(await fetchJson(
-      'https://api.open-meteo.com/v1/forecast?latitude=' +
-        location.latitude +
-        '&longitude=' +
-        location.longitude +
-        '&daily=temperature_2m_max,temperature_2m_min,precipitation_sum,snowfall_sum,weather_code&timezone=' +
-        encodeURIComponent(location.timezone) +
-        '&forecast_days=7',
-      5000,
-    ))
-    const daily = asRecord(payload?.daily)
-    const dates = asArray(daily?.time) ?? []
-    const maxes = asArray(daily?.temperature_2m_max) ?? []
-    const mins = asArray(daily?.temperature_2m_min) ?? []
-    const precip = asArray(daily?.precipitation_sum) ?? []
-    const snow = asArray(daily?.snowfall_sum) ?? []
-    const codes = asArray(daily?.weather_code) ?? []
-    const days: WeatherDay[] = dates.map((value, index) => {
-      const weatherCode = asNumber(codes[index])
-      return {
-        date: asString(value) ?? '',
-        tempMaxC: asNumber(maxes[index]),
-        tempMinC: asNumber(mins[index]),
-        precipitationMm: asNumber(precip[index]),
-        snowfallCm: asNumber(snow[index]),
-        weatherCode,
-        summary: weatherSummary(weatherCode),
+  const read = async (topic: TrendTopic): Promise<BlueskySignal> => {
+    const key = topic.discussionQuery
+    const saved = store.readings.get(key)
+    if (saved?.since === since) return saved.signal
+    const remaining = deadline - Date.now()
+    if (time >= store.pausedUntil && time >= (store.retryAt.get(key) ?? 0) && remaining > 0) {
+      try {
+        const signal = await fetchBlueskySearch(fetchJson, topic, since, now, Math.min(3000, remaining))
+        store.readings.set(key, { since, signal })
+        store.retryAt.delete(key)
+        return signal
+      } catch (error) {
+        store.retryAt.set(key, time + BLUESKY_RETRY)
+        if (error instanceof Error && /^(?:403|429)$/.test(error.message)) store.pausedUntil = time + BLUESKY_PAUSE
       }
-    }).filter((day) => day.date)
-    if (!days.length) {
-      return { status: 'unavailable', source: 'Open-Meteo forecast', location, days: [], context: null, reason: 'Open-Meteo returned no daily forecast rows.' }
     }
-    const cold = days.some((day) => (day.tempMinC ?? 99) <= 2 || (day.snowfallCm ?? 0) > 0)
-    const wet = days.some((day) => (day.precipitationMm ?? 0) >= 4)
-    const context = cold
-      ? 'Cold or wintry weather is in the 7-day forecast for this demonstration point. That can coincide with comfort baking and holiday pickup, but it is not a sales forecast.'
-      : wet
-        ? 'Wet days appear in the 7-day forecast for this demonstration point. Pickup details may matter more than walk-in assumptions. This is not a sales forecast.'
-        : 'The 7-day forecast for this demonstration point is included as local context only. It is not a sales forecast.'
-    return { status: 'ok', source: 'Open-Meteo forecast, no API key', location, days, context, reason: null }
-  } catch (error) {
-    return {
-      status: 'unavailable',
-      source: 'Open-Meteo forecast, no API key',
-      location,
-      days: [],
-      context: null,
-      reason: 'Open-Meteo forecast unavailable' + statusSuffix(error) + '.',
+    if (!saved || time - Date.parse(saved.signal.checkedAt ?? '') > BLUESKY_KEEP) {
+      store.readings.delete(key)
+      return unavailableBluesky(topic, since, now)
+    }
+    // Keep only counts from an older reading, never its post text or links.
+    const signal: BlueskySignal = {
+      ...saved.signal,
+      stale: true,
+      adequate: false,
+      examples: [],
+      reason: 'Bluesky could not be read just now, so this is the last good reading, from ' + saved.signal.end + '.',
+    }
+    store.readings.set(key, { since: saved.since, signal })
+    return signal
+  }
+
+  const results: BlueskySignal[] = new Array(topics.length)
+  let next = 0
+  const worker = async () => {
+    while (next < topics.length) {
+      const index = next++
+      results[index] = await read(topics[index])
     }
   }
+  store.running = Promise.all(Array.from({ length: BLUESKY_CONCURRENCY }, worker))
+    .then(() => results)
+    .finally(() => { store.running = null })
+  return store.running
 }
 
 function matchesKeyword(article: string): boolean {

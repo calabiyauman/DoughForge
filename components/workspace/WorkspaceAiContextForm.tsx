@@ -81,23 +81,30 @@ export function WorkspaceAiContextForm({
     }
     setPreview(payload.preview)
     setCurrentPack(payload.pack)
-    setSaved(`Imported ${payload.preview.conversationCount} conversation${payload.preview.conversationCount === 1 ? '' : 's'}. Catalog cues stay unlisted until you confirm them.`)
+    setSaved(`Imported ${payload.preview.conversationCount} conversation${payload.preview.conversationCount === 1 ? '' : 's'}. Any products we found stay off your shop until you list them.`)
   }
 
   return (
     <div className="card">
-      <h2>AI account context</h2>
-      <p>ChatGPT, Claude, and Gemini sign-in cannot share chat history with DoughForge. Export your own conversations, then import that file or paste bakery notes. The preview stays on this bakery for later workspace and agent use. Nothing is sent to the AI provider.</p>
-      <p className="muted">{currentPack.note}</p>
-      <p className="muted">
-        {currentPack.conversationCount} conversation{currentPack.conversationCount === 1 ? '' : 's'}
-        {' · '}
-        {currentPack.cueCount} cue{currentPack.cueCount === 1 ? '' : 's'}
-      </p>
+      <div className="toolbar">
+        <h2>Saved notes</h2>
+        <p className="muted">{currentPack.conversationCount} saved</p>
+      </div>
+      {currentPack.imports.length ? null : <p>Nothing saved yet.</p>}
       {canWrite ? (
+        <details className="quiet">
+        <summary>Add notes</summary>
         <form onSubmit={previewImport}>
           <label>
-            Source
+            Paste your notes
+            <textarea value={text} onChange={(event) => setText(event.target.value)} rows={8} />
+          </label>
+          <label>
+            Or choose a file you exported from ChatGPT, Claude or Gemini
+            <input type="file" accept=".json,.zip,.txt,.md,application/json,application/zip,text/plain" onChange={(event) => setFile(event.target.files?.[0] ?? null)} />
+          </label>
+          <label>
+            Where it’s from
             <select value={provider} onChange={(event) => setProvider(event.target.value as AiContextProvider | 'auto')}>
               <option value="auto">{providerLabel('auto')}</option>
               {AI_CONTEXT_PROVIDERS.map((value) => (
@@ -105,18 +112,11 @@ export function WorkspaceAiContextForm({
               ))}
             </select>
           </label>
-          <label>
-            Export file
-            <input type="file" accept=".json,.zip,.txt,.md,application/json,application/zip,text/plain" onChange={(event) => setFile(event.target.files?.[0] ?? null)} />
-          </label>
-          <label>
-            Or paste notes or conversations.json
-            <textarea value={text} onChange={(event) => setText(event.target.value)} rows={8} />
-          </label>
-          <button type="submit" disabled={pending}>{pending ? 'Reading…' : 'Preview AI context'}</button>
+          <div><button type="submit" disabled={pending}>{pending ? 'Reading…' : 'Read these notes'}</button></div>
         </form>
+        </details>
       ) : (
-        <p className="muted">Your role can read imported context. Owners and managers import it.</p>
+        <p className="muted">Owners and managers add notes.</p>
       )}
       {preview ? (
         <div>
@@ -134,14 +134,14 @@ export function WorkspaceAiContextForm({
                 <li key={`${cue.kind}-${cue.name}`}>{cue.kind}: {cue.name}{cue.priceCents != null ? ` · $${(cue.priceCents / 100).toFixed(2)}` : ''}</li>
               ))}
             </ul>
-          ) : <p className="muted">No catalog, hours, location, or ingredient cues were found. The conversation excerpts are still stored for later agent use.</p>}
-          {canWrite ? <button type="button" onClick={applyImport} disabled={pending}>{pending ? 'Importing…' : 'Import this context'}</button> : null}
+          ) : <p className="muted">We didn’t spot any products, hours, places or ingredients. You can still save the notes.</p>}
+          {canWrite ? <button type="button" onClick={applyImport} disabled={pending}>{pending ? 'Saving…' : 'Save these notes'}</button> : null}
         </div>
       ) : null}
       {currentPack.imports.map((record) => (
         <div key={record.id}>
           <h3>{providerLabel(record.provider)}</h3>
-          <p className="muted">{record.importedAt} · {record.conversationCount} conversations</p>
+          <p className="muted">{new Date(record.importedAt).toLocaleDateString('en-US', { timeZone: 'UTC' })} · {record.conversationCount} saved</p>
           <ul>
             {record.conversations.slice(0, 8).map((conversation) => (
               <li key={conversation.id}>{conversation.title}: {conversation.excerpt}</li>
@@ -149,8 +149,8 @@ export function WorkspaceAiContextForm({
           </ul>
         </div>
       ))}
-      {error ? <p className="error">{error}</p> : null}
-      {saved ? <p className="ok">{saved}</p> : null}
+      {error ? <p className="error" role="alert">{error}</p> : null}
+      {saved ? <p className="ok" role="status">{saved}</p> : null}
     </div>
   )
 }

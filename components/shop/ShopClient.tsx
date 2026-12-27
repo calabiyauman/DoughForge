@@ -79,7 +79,7 @@ export function ShopClient({
       return
     }
     if (demo) {
-      setSuccess('Demo request saved on this page only. Live bakery shops store requests in the workspace.')
+      setSuccess('This is a sample shop, so nothing was sent. In a real shop, the bakery would see this request in its orders.')
       setCart([])
       return
     }
@@ -143,6 +143,7 @@ export function ShopClient({
                 </select>
               </label>
             </div>
+            {storefront.catalog.length === 0 ? <p>There’s nothing to order here yet. Please check back soon.</p> : null}
             <div className="grid">
               {visible.map((item) => (
                 <article className="card" key={item.id}>

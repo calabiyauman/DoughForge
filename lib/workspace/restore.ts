@@ -4,6 +4,7 @@ import { WorkspaceValidationError } from '@/lib/workspace/errors'
 import { normalizeBakery, normalizeCatalogItem, normalizeShopRequest } from '@/lib/workspace/profile'
 import { sanitizeBakeryAds } from '@/lib/workspace/ads'
 import { isCalendarDate } from '@/lib/workspace/validation'
+import { preferences } from '@/lib/trends/preferences'
 import {
   AD_SPEND_PLATFORMS,
   AI_CONTEXT_CUE_KINDS,
@@ -349,7 +350,10 @@ function parseLocation(value: unknown, expectedBakeryId: string, index: number):
   const record = asRecord(value, `locations[${index}]`)
   const bakeryId = readString(record, 'bakeryId', `locations[${index}]`)
   assertBakeryId(bakeryId, expectedBakeryId, `locations[${index}]`)
+  const events = preferences(record.events)
+  if (record.events != null && !events) throw new WorkspaceValidationError(['Invalid event preferences in backup.'])
   return {
+    ...(events && { events }),
     id: readString(record, 'id', `locations[${index}]`),
     bakeryId: expectedBakeryId,
     name: readString(record, 'name', `locations[${index}]`),
@@ -447,6 +451,9 @@ function parseSalesRow(value: unknown, expectedBakeryId: string, index: number):
     quantity: readNumber(record, 'quantity', `sales[${index}]`),
     revenueCents: readNumber(record, 'revenueCents', `sales[${index}]`),
     soldOn: readString(record, 'soldOn', `sales[${index}]`),
+    ...(typeof record.periodStart === 'string' && isCalendarDate(record.periodStart) && { periodStart: record.periodStart }),
+    ...(typeof record.importKey === 'string' && { importKey: record.importKey }),
+    ...(record.origin === 'square' && { origin: 'square' as const }),
     importedAt: typeof record.importedAt === 'string' ? record.importedAt : new Date().toISOString(),
   }
 }
@@ -625,12 +632,12 @@ export function parseBakeryRestoreInput(value: unknown): BakeryRestoreInput {
   const record = asRecord(value, 'restore request')
   const exportPayload = record.export ?? record.backup
   if (!exportPayload) {
-    throw new WorkspaceValidationError(['Attach a bakery privacy export JSON file.'])
+    throw new WorkspaceValidationError(['Choose a backup file you downloaded from DoughForge.'])
   }
   const dryRun = record.dryRun === true
   const confirm = typeof record.confirm === 'string' ? record.confirm.trim() : ''
   if (!dryRun && !confirm) {
-    throw new WorkspaceValidationError(['Type the bakery shop slug to confirm restore.'])
+    throw new WorkspaceValidationError(['Type the text shown on the page to confirm.'])
   }
   if (confirm.length > 80) {
     throw new WorkspaceValidationError(['Restore confirmation is too long.'])

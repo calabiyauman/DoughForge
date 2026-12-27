@@ -71,6 +71,19 @@ export function reservedQuantity(
     .reduce((total, entry) => total + entry.quantity, 0)
 }
 
+// Oldest first, each promotion taking its share before the next is checked.
+export function waitlistPromotions(catalog: CatalogItem[], requests: ShopRequest[], preferredDate: string): ShopRequest[] {
+  let current = requests
+  return requests
+    .filter((request) => request.status === 'waitlisted' && request.preferredDate === preferredDate)
+    .sort((left, right) => left.createdAt.localeCompare(right.createdAt))
+    .filter((request) => {
+      if (!requestFitsCapacity(catalog, current, request)) return false
+      current = current.map((entry) => entry.id === request.id ? { ...entry, status: 'requested' } : entry)
+      return true
+    })
+}
+
 export function requestFitsCapacity(
   catalog: CatalogItem[],
   requests: ShopRequest[],

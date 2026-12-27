@@ -10,16 +10,22 @@ Environment name:
 
 - `DOUGHFORGE_KILL_SWITCH`
 
-Leave the name unset or empty for the safe default. In that state, public bakery shops, branded sites, website import, AI context import, analytics intake, and new bakery onboarding stay available.
+Leave the name unset or empty for the safe default. In that state, public bakery shops, branded sites, website import, AI context import, analytics intake, new bakery onboarding, the bakery assistant, customer order emails, connections to outside accounts, and early access requests stay available. Early access also needs its own setting before it opens.
 
 Recognized values:
 
 - `public-shop` closes live `/shop/[slug]` reads, photos, and request writes
 - `public-sites` closes live `/site/[slug]` reads and photos
-- `website-import` closes website import preview and apply
+- `website-import` closes website import preview and apply, and the website import in Business settings
 - `ai-context-import` closes AI context preview and apply
 - `analytics-intake` closes `POST /api/analytics/events`
 - `new-onboarding` blocks first-time bakery creation. Existing owners can still update their profile
+- `assistant` closes the bakery assistant page, chat and confirmations. Proposals waiting for confirmation can't be confirmed while it is closed
+- `email` stops customer order emails. Orders can still be confirmed and marked ready, and the screen says no email will be sent
+- `connections` stops connecting, syncing and renewing outside accounts such as Square. Disconnecting still works. See `Documentation/bakery-connections.md`
+- `admin-inbox` turns off the site owner's email page. Email still arrives in Resend. See `Documentation/admin-inbox.md`
+- `early-access` closes the early access form and refuses new requests. The owner can still view, export and delete earlier ones. See `Documentation/public-demo-and-early-access.md`
+- `password-reset` stops reset emails and new-password links. Signing in still works. See `Documentation/account-password-reset.md`
 - `all`, `1`, `true`, `yes`, or `on` closes every listed surface
 - Comma-separated combinations are allowed, for example `public-shop,analytics-intake`
 

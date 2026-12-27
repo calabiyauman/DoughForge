@@ -1,11 +1,14 @@
 import { Suspense } from 'react'
+import { FirstPartyAnalyticsBeacon } from '@/components/analytics/FirstPartyAnalyticsBeacon'
 import { AppChrome } from '@/components/brand/AppChrome'
 import { SignInForm } from '@/app/sign-in/SignInForm'
 import { workspaceStyles } from '@/components/workspace/workspace.css'
+import { isInviteOnly } from '@/lib/admin/invites'
+import { openEarlyAccess } from '@/lib/earlyAccess/gate'
 
 export const metadata = {
   title: 'Sign in | DoughForge',
-  description: 'Sign in to the authenticated bakery workspace.',
+  description: 'Sign in to your DoughForge bakery workspace.',
 }
 
 export default function SignInPage() {
@@ -15,7 +18,8 @@ export default function SignInPage() {
         <main id="main-content"><p>Loading sign-in…</p></main>
       </AppChrome>
     )}>
-      <SignInForm />
+      <FirstPartyAnalyticsBeacon path="/sign-in" surface="doughforge" />
+      <SignInForm inviteOnly={isInviteOnly()} earlyAccessOpen={openEarlyAccess() !== null} />
     </Suspense>
   )
 }

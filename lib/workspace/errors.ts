@@ -11,7 +11,7 @@ export class WorkspaceError extends Error {
 }
 
 export class WorkspaceConfigError extends WorkspaceError {
-  constructor(message = 'Bakery workspace is not configured.') {
+  constructor(message = 'Your workspace isn’t available right now. Please try again later.') {
     super(503, 'workspace_unconfigured', message)
     this.name = 'WorkspaceConfigError'
   }
@@ -28,6 +28,16 @@ export class WorkspaceForbiddenError extends WorkspaceError {
   constructor(message = 'You do not have access to this bakery.') {
     super(403, 'forbidden', message)
     this.name = 'WorkspaceForbiddenError'
+  }
+}
+
+export class WorkspaceSuspendedError extends WorkspaceError {
+  // Next.js passes this to the error page in production, where the message is hidden.
+  readonly digest = 'bakery_suspended'
+
+  constructor(message = 'DoughForge has paused this bakery. Nothing has been deleted. Contact DoughForge to get it back.') {
+    super(403, 'bakery_suspended', message)
+    this.name = 'WorkspaceSuspendedError'
   }
 }
 

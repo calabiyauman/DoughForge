@@ -1,8 +1,8 @@
 import { WorkspaceValidationError } from '@/lib/workspace/errors'
+import { publicUrl } from '@/lib/business-settings/publicUrl'
 import type { WebsiteImportPreview, WebsiteMenuCue } from '@/lib/workspace/types'
 
 const MAX_HTML_BYTES = 512_000
-const PRIVATE_HOSTS = new Set(['localhost', '127.0.0.1', '::1', '0.0.0.0'])
 
 function decodeEntities(value: string): string {
   return value
@@ -14,8 +14,38 @@ function decodeEntities(value: string): string {
     .replace(/&gt;/gi, '>')
 }
 
+// Everything from an opening to the next closing. It stops at the first opening with no closing,
+// because searching again from every later one would let a hostile page tie up the server.
+function blocks(html: string, open: RegExp, close: RegExp, limit = Infinity): Array<{ start: number; end: number; inner: string }> {
+  const [opening, closing] = [new RegExp(open, 'gi'), new RegExp(close, 'gi')]
+  const found: Array<{ start: number; end: number; inner: string }> = []
+  while (found.length < limit) {
+    const start = opening.exec(html)
+    if (!start) break
+    closing.lastIndex = opening.lastIndex
+    const end = closing.exec(html)
+    if (!end) break
+    found.push({ start: start.index, end: closing.lastIndex, inner: html.slice(opening.lastIndex, end.index) })
+    opening.lastIndex = closing.lastIndex
+  }
+  return found
+}
+
+function without(html: string, open: RegExp, close: RegExp): string {
+  let position = 0
+  const kept = blocks(html, open, close).map(({ start, end }) => {
+    const piece = html.slice(position, start)
+    position = end
+    return piece
+  })
+  return [...kept, html.slice(position)].join(' ')
+}
+
 function stripTags(value: string): string {
-  return decodeEntities(value.replace(/<script[\s\S]*?<\/script>/gi, ' ').replace(/<style[\s\S]*?<\/style>/gi, ' ').replace(/<[^>]+>/g, ' '))
+  const text = without(without(value, /<script/, /<\/script>/), /<style/, /<\/style>/)
+  // Nothing after the last ">" can be a tag.
+  const end = text.lastIndexOf('>') + 1
+  return decodeEntities(text.slice(0, end).replace(/<[^>]+>/g, ' ') + text.slice(end))
     .replace(/\s+/g, ' ')
     .trim()
 }
@@ -23,6 +53,10 @@ function stripTags(value: string): string {
 function firstMatch(html: string, pattern: RegExp): string {
   const match = html.match(pattern)
   return match?.[1] ? stripTags(match[1]) : ''
+}
+
+function firstBlock(html: string, open: RegExp, close: RegExp): string {
+  return stripTags(blocks(html, open, close, 1)[0]?.inner ?? '')
 }
 
 function unique(values: string[], limit: number): string[] {
@@ -40,51 +74,26 @@ function unique(values: string[], limit: number): string[] {
   return next
 }
 
-export function isPrivateHostname(hostname: string): boolean {
-  const host = hostname.trim().toLowerCase().replace(/\.$/, '')
-  if (!host || PRIVATE_HOSTS.has(host) || host.endsWith('.local') || host.endsWith('.internal') || host.endsWith('.localhost')) {
-    return true
-  }
-  if (host === 'metadata.google.internal') return true
-  const ipv4 = host.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/)
-  if (ipv4) {
-    const [a, b] = [Number(ipv4[1]), Number(ipv4[2])]
-    if (a === 10 || a === 127 || a === 0 || (a === 169 && b === 254) || (a === 192 && b === 168) || (a === 172 && b >= 16 && b <= 31)) {
-      return true
-    }
-  }
-  return host.includes(':')
-}
+/** Reads one public page. The server's version is in lib/business-settings/server.ts. */
+export type WebsitePageReader = (address: URL, who: { userId: string; bakeryId: string }) => Promise<{ html: string; sourceUrl: string }>
 
 export function parsePublicWebsiteUrl(value: string): URL {
-  let parsed: URL
   try {
-    parsed = new URL(value)
-  } catch {
-    throw new WorkspaceValidationError(['url must be a public https address.'])
-  }
-  if (parsed.protocol !== 'https:') {
-    throw new WorkspaceValidationError(['url must be a public https address.'])
-  }
-  if (parsed.username || parsed.password) {
-    throw new WorkspaceValidationError(['url cannot include credentials.'])
-  }
-  if (isPrivateHostname(parsed.hostname)) {
-    throw new WorkspaceValidationError(['url must be a public https address.'])
-  }
-  return parsed
+    if (/^\s*https:/i.test(value)) return publicUrl(value)
+  } catch { /* The same message covers every kind of bad address. */ }
+  throw new WorkspaceValidationError(['Enter a public web address that starts with https://.'])
 }
 
 export function parseWebsiteHtml(html: string, sourceUrl = ''): WebsiteImportPreview {
   if (html.length > MAX_HTML_BYTES) {
-    throw new WorkspaceValidationError(['Imported page HTML must be 512000 characters or fewer.'])
+    throw new WorkspaceValidationError(['That page is too long to read here.'])
   }
 
-  const name = firstMatch(html, /<meta[^>]+property=["']og:title["'][^>]+content=["']([^"']+)["']/i)
-    || firstMatch(html, /<title[^>]*>([\s\S]*?)<\/title>/i)
-    || firstMatch(html, /<h1[^>]*>([\s\S]*?)<\/h1>/i)
-  const intro = firstMatch(html, /<meta[^>]+name=["']description["'][^>]+content=["']([^"']+)["']/i)
-    || firstMatch(html, /<meta[^>]+property=["']og:description["'][^>]+content=["']([^"']+)["']/i)
+  const name = firstMatch(html, /<meta[^<>]{1,2000}property=["']og:title["'][^<>]{1,2000}content=["']([^"']+)["']/i)
+    || firstBlock(html, /<title[^<>]*>/, /<\/title>/)
+    || firstBlock(html, /<h1[^<>]*>/, /<\/h1>/)
+  const intro = firstMatch(html, /<meta[^<>]{1,2000}name=["']description["'][^<>]{1,2000}content=["']([^"']+)["']/i)
+    || firstMatch(html, /<meta[^<>]{1,2000}property=["']og:description["'][^<>]{1,2000}content=["']([^"']+)["']/i)
 
   const text = stripTags(html)
   const hoursNotes = unique(
@@ -100,12 +109,11 @@ export function parseWebsiteHtml(html: string, sourceUrl = ''): WebsiteImportPre
   })
 
   const menuCues: WebsiteMenuCue[] = []
-  const headingPattern = /<h[23][^>]*>([\s\S]*?)<\/h[23]>/gi
-  let headingMatch: RegExpExecArray | null
-  while ((headingMatch = headingPattern.exec(html)) && menuCues.length < 12) {
-    const heading = stripTags(headingMatch[1] ?? '')
+  for (const { start, inner } of blocks(html, /<h[23][^<>]*>/, /<\/h[23]>/)) {
+    if (menuCues.length >= 12) break
+    const heading = stripTags(inner)
     if (!heading || heading.length > 80) continue
-    const window = stripTags(html.slice(headingMatch.index, headingMatch.index + 280))
+    const window = stripTags(html.slice(start, start + 280))
     const priceMatch = window.match(/\$(\d+(?:\.\d{2})?)/)
     menuCues.push({
       name: heading,
@@ -116,15 +124,14 @@ export function parseWebsiteHtml(html: string, sourceUrl = ''): WebsiteImportPre
 
   const photoUrls = unique(
     [
-      ...[...html.matchAll(/<meta[^>]+property=["']og:image["'][^>]+content=["']([^"']+)["']/gi)].map((match) => match[1] ?? ''),
-      ...[...html.matchAll(/<img[^>]+src=["'](https:[^"']+)["']/gi)].map((match) => match[1] ?? ''),
+      ...[...html.matchAll(/<meta[^<>]{1,2000}property=["']og:image["'][^<>]{1,2000}content=["']([^"']+)["']/gi)].map((match) => match[1] ?? ''),
+      ...[...html.matchAll(/<img[^<>]+src=["'](https:[^"']+)["']/gi)].map((match) => match[1] ?? ''),
     ].filter((url) => url.startsWith('https://')),
     8
   )
 
   const notes = [
-    'Import reads public page text only. It does not change the other website or its hosting.',
-    'Review extracted names, hours, locations, and menu cues before saving them to this bakery.',
+    'Check the name, hours, locations and menu items before you use them.',
   ]
   if (!name) notes.push('No bakery name was found on the page.')
   if (menuCues.length === 0) notes.push('No menu headings were found on the page.')
@@ -138,33 +145,5 @@ export function parseWebsiteHtml(html: string, sourceUrl = ''): WebsiteImportPre
     menuCues,
     photoUrls,
     notes,
-  }
-}
-
-export async function fetchPublicWebsiteHtml(url: string): Promise<{ html: string; sourceUrl: string }> {
-  const parsed = parsePublicWebsiteUrl(url)
-  const controller = new AbortController()
-  const timer = setTimeout(() => controller.abort(), 8000)
-  try {
-    const response = await fetch(parsed.toString(), {
-      method: 'GET',
-      redirect: 'follow',
-      signal: controller.signal,
-      headers: { Accept: 'text/html,application/xhtml+xml', 'User-Agent': 'DoughForgeWebsiteImport/1.0' },
-    })
-    const finalUrl = parsePublicWebsiteUrl(response.url || parsed.toString())
-    if (!response.ok) {
-      throw new WorkspaceValidationError(['The public page could not be read.'])
-    }
-    const html = await response.text()
-    if (html.length > MAX_HTML_BYTES) {
-      throw new WorkspaceValidationError(['Imported page HTML must be 512000 characters or fewer.'])
-    }
-    return { html, sourceUrl: finalUrl.toString() }
-  } catch (error) {
-    if (error instanceof WorkspaceValidationError) throw error
-    throw new WorkspaceValidationError(['The public page could not be read.'])
-  } finally {
-    clearTimeout(timer)
   }
 }

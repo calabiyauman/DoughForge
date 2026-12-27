@@ -1,45 +1,62 @@
-import { trendWindows, utcDay } from './dates'
+import { trendWindows } from './dates'
 import { defaultFetchJson } from './http'
 import { classifyPattern, confidenceForRow } from './pattern'
 import { calendarNote, occasionArticle, occasionsAround, seasonalSignalForTopic } from './seasonal'
-import { fetchMastodonSeries, fetchOccasionReading, fetchPopularReading, fetchRedditSearch, fetchWeather, fetchWikipediaSeries } from './sources'
+import { collectBluesky, fetchMastodonSeries, fetchOccasionReading, fetchPopularReading, fetchWikipediaSeries } from './sources'
+import type { BlueskyStore } from './sources'
 import { TREND_TOPICS } from './topics'
-import type { JsonFetcher, SourceReport, TrendsPayload } from './types'
+import type { BlueskySignal, JsonFetcher, SourceReport, TrendsPayload, WeatherReport } from './types'
 
 export type CollectTrendsOptions = {
   now?: Date
   fetchJson?: JsonFetcher
+  blueskyStore?: BlueskyStore
 }
 
 function sourceStatus(okCount: number): 'ok' | 'unavailable' {
   return okCount > 0 ? 'ok' : 'unavailable'
 }
 
+function blueskyReport(signals: BlueskySignal[]): SourceReport {
+  const current = signals.filter((signal) => signal.status === 'ok' && !signal.stale)
+  const older = signals.filter((signal) => signal.stale)
+  const shown = current.length ? current : older
+  const capped = current.filter((signal) => signal.capped).length
+  const missing = signals.length - current.length
+  return {
+    id: 'bluesky-search',
+    role: 'customer',
+    name: 'Public conversation on Bluesky',
+    status: sourceStatus(current.length),
+    sampleSize: shown.reduce((total, signal) => total + (signal.posts ?? 0), 0),
+    range: shown.length ? shown[0].start + ' to ' + shown[0].end + ' UTC' : null,
+    coverage: current.length + ' of ' + signals.length + ' topic searches worked. Each reads up to 100 of the newest English posts from the past 7 days and keeps those that name the product.'
+      + (capped ? ' ' + capped + ' had more matches than that, so their counts are samples, not totals.' : '')
+      + ' This is public conversation on Bluesky, not customers, local demand or sales.',
+    reason: !missing ? null
+      : 'Bluesky could not be read for ' + (current.length ? missing + ' of the topics' : 'any topic') + ' just now. '
+        + (older.length ? 'The last good reading is shown for ' + older.length + ', with its date.' : 'Those topics show no numbers until it can be read again.'),
+  }
+}
+
 export async function collectTrends(options: CollectTrendsOptions = {}): Promise<TrendsPayload> {
   const now = options.now ?? new Date()
   const fetchJson = options.fetchJson ?? defaultFetchJson
   const windows = trendWindows(now)
-  const redditStart = utcDay(now, 7)
-  const redditEnd = utcDay(now, 0)
   const occasions = occasionsAround(now)
 
-  const redditProbe = await fetchRedditSearch(fetchJson, TREND_TOPICS[0].redditQuery, redditStart, redditEnd)
-  const redditBlocked = redditProbe.status === 'unavailable'
-
-  const [topicResults, weather, popularReading, occasionReadings] = await Promise.all([
+  // This response is CDN-cacheable. Local conditions live only on the opt-in planner.
+  const weather: WeatherReport = {
+    status: 'unavailable', source: 'National Weather Service', location: null, days: [], context: null,
+    reason: 'Select a US ZIP in Planner for local weather. The shared feed has no location.',
+  }
+  const discussion = collectBluesky(fetchJson, TREND_TOPICS, now, options.blueskyStore)
+  const [topicResults, popularReading, occasionReadings] = await Promise.all([
     Promise.all(TREND_TOPICS.map(async (topic, index) => {
-      const [wikipedia, mastodon, reddit] = await Promise.all([
+      const [wikipedia, mastodon, bluesky] = await Promise.all([
         fetchWikipediaSeries(fetchJson, topic.article, windows.wikiDays, windows.viewsStampStart, windows.viewsStampEnd, windows.viewsStart, windows.viewsEnd),
         fetchMastodonSeries(fetchJson, topic.tag, windows.socialDays, windows.socialStart, windows.socialEnd),
-        index === 0
-          ? Promise.resolve(redditProbe)
-          : redditBlocked
-            ? Promise.resolve({
-                ...redditProbe,
-                query: topic.redditQuery,
-                reason: redditProbe.reason ?? 'Reddit public JSON unavailable.',
-              })
-            : fetchRedditSearch(fetchJson, topic.redditQuery, redditStart, redditEnd),
+        discussion.then((signals) => signals[index]),
       ])
       const seasonal = seasonalSignalForTopic(topic, now)
       return {
@@ -49,13 +66,12 @@ export async function collectTrends(options: CollectTrendsOptions = {}): Promise
         category: topic.category,
         views: wikipedia.views,
         social: mastodon.uses,
-        customer: { wikipedia, reddit, seasonal },
+        customer: { wikipedia, bluesky, seasonal },
         bakery: { mastodon },
         pattern: classifyPattern({ wikipedia, mastodon, seasonal }),
-        confidence: confidenceForRow({ wikipedia, mastodon, reddit, seasonal }),
+        confidence: confidenceForRow({ wikipedia, mastodon, bluesky, seasonal }),
       }
     })),
-    fetchWeather(fetchJson),
     fetchPopularReading(fetchJson, now),
     Promise.all(occasions.slice(0, 4).map(async (occasion) => {
       const article = occasionArticle(occasion.id)
@@ -67,8 +83,6 @@ export async function collectTrends(options: CollectTrendsOptions = {}): Promise
 
   const wikiOk = topicResults.filter((row) => row.customer.wikipedia.status === 'ok').length
   const mastodonOk = topicResults.filter((row) => row.bakery.mastodon.status === 'ok').length
-  const redditOk = topicResults.filter((row) => row.customer.reddit.status === 'ok').length
-  const redditReason = topicResults.find((row) => row.customer.reddit.reason)?.customer.reddit.reason ?? null
 
   const sources: SourceReport[] = [
     {
@@ -81,16 +95,7 @@ export async function collectTrends(options: CollectTrendsOptions = {}): Promise
       coverage: wikiOk + ' of ' + topicResults.length + ' topics returned a complete 28-day series. Human visits worldwide, not local bakery customers.',
       reason: wikiOk ? null : 'Wikipedia pageviews unavailable for every topic.',
     },
-    {
-      id: 'reddit-search',
-      role: 'customer',
-      name: 'Public Reddit search',
-      status: sourceStatus(redditOk),
-      sampleSize: redditOk ? topicResults.reduce((total, row) => total + row.customer.reddit.sampleSize, 0) : 0,
-      range: redditStart + ' to ' + redditEnd,
-      coverage: redditOk + ' of ' + topicResults.length + ' topic searches returned a public listing. Sample is recent posts, not all Reddit and not local sales.',
-      reason: redditOk ? null : (redditReason ?? 'Reddit public JSON unavailable.'),
-    },
+    blueskyReport(topicResults.map((row) => row.customer.bluesky)),
     {
       id: 'wikipedia-popular-reading',
       role: 'customer',
@@ -122,13 +127,13 @@ export async function collectTrends(options: CollectTrendsOptions = {}): Promise
       reason: mastodonOk ? null : 'Mastodon hashtag history unavailable for every topic.',
     },
     {
-      id: 'open-meteo',
+      id: 'local-weather',
       role: 'context',
-      name: 'Open-Meteo weather',
+      name: weather.source,
       status: weather.status,
       sampleSize: weather.days.length,
       range: weather.days.length ? weather.days[0].date + ' to ' + weather.days[weather.days.length - 1].date : null,
-      coverage: weather.location.note,
+      coverage: 'Opt-in US ZIP forecast, not part of shared readings.',
       reason: weather.reason,
     },
     {
@@ -171,7 +176,9 @@ export async function collectTrends(options: CollectTrendsOptions = {}): Promise
 }
 
 export function trendsCacheControl(payload: TrendsPayload): string {
-  return payload.rows.some((row) => row.views || row.social) || payload.demand.weather.status === 'ok'
-    ? 'public, s-maxage=14400, stale-while-revalidate=3600'
-    : 'no-store'
+  if (!payload.rows.some((row) => row.views || row.social) && payload.demand.weather.status !== 'ok') return 'no-store'
+  // Do not hold a temporary Bluesky gap at the edge for the full four hours.
+  return payload.rows.some(({ customer: { bluesky } }) => bluesky.stale || bluesky.status !== 'ok')
+    ? 'public, s-maxage=300'
+    : 'public, s-maxage=14400, stale-while-revalidate=3600'
 }

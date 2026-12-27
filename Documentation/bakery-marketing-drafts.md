@@ -18,7 +18,7 @@ Signed-in owners, managers, and employees can generate a draft from a catalog it
 - A photo note that says whether an original catalog photo is already stored
 - A planning note from the local posting window when recommendations are available
 - Local character caps: Facebook 500, Instagram 400, email 800
-- A cost note that generation used no paid copy API
+- A note that the draft was written from the product's details
 
 Recorded item cost stays out of the customer-facing copy. Unlisted items do not get a public shop path.
 

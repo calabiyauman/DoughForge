@@ -20,8 +20,17 @@ Experimental DoughForge-hosted bakery pages. This does not take over another hos
 - Preview comes first. Apply updates site copy and adds catalog items that are not already present
 - Items without a parsed price stay unlisted until the bakery confirms them
 - Import does not change the other website or its hosting
-- Private, local, and non-https URLs are rejected
+- Private, local, and non-https URLs are rejected, and so are addresses with a port number
 - Kay & Rose live pages are not imported automatically
+
+### How the page is read
+
+Since December 27, 2026 this uses the same safe reader as [Business settings](business-settings.md#how-a-website-is-read), with the same address checks, redirect checks, `robots.txt` rule and size limit. The differences:
+
+- It reads one page, in up to 8 seconds, plus the site's `robots.txt`. Pages over 512,000 characters are still refused.
+- Preview and Apply each read the page, so each uses a try. The tries are shared with Business settings: 6 in 10 minutes and 30 a day per person, 40 a day per bakery. Pasted HTML doesn't use any.
+- Pages on Facebook, Instagram, Google, Etsy and similar services aren't opened. Paste the HTML instead.
+- Photo addresses are listed in the preview data only. DoughForge doesn't download them.
 
 ## Routes
 
@@ -39,7 +48,7 @@ npm test
 npm run typecheck
 ```
 
-`tests/workspace-branded-sites.test.ts` covers HTML parsing, private URL rejection, public site omission of tenant internals, closed site and shop links, import apply, role limits, and duplicate order rejection. Seasonal windows and expired public links are in `Documentation/bakery-seasonal-checkout-and-expired-links.md`.
+`tests/workspace-branded-sites.test.ts` covers HTML parsing, private URL rejection, public site omission of tenant internals, closed site and shop links, import apply, role limits, and duplicate order rejection. `tests/business-import-website.test.ts` covers reading a page: private networks, redirects, `robots.txt`, file types, limits and hostile pages. Seasonal windows and expired public links are in `Documentation/bakery-seasonal-checkout-and-expired-links.md`.
 
 ## Out of scope
 

@@ -9,6 +9,12 @@ export const KILL_SWITCH_SURFACES = [
   'ai-context-import',
   'analytics-intake',
   'new-onboarding',
+  'assistant',
+  'email',
+  'connections',
+  'early-access',
+  'admin-inbox',
+  'password-reset',
 ] as const
 
 export type KillSwitchSurface = (typeof KILL_SWITCH_SURFACES)[number]
@@ -79,17 +85,29 @@ export function isKillSwitchSurfaceDisabled(surface: KillSwitchSurface, env: Env
 export function killSwitchMessage(surface: KillSwitchSurface): string {
   switch (surface) {
     case 'public-shop':
-      return 'Public bakery shop ordering is temporarily disabled by the local launch kill switch.'
+      return 'This shop isn’t taking orders right now. Please check back later.'
     case 'public-sites':
-      return 'Public branded bakery sites are temporarily disabled by the local launch kill switch.'
+      return 'This bakery site isn’t available right now. Please check back later.'
     case 'website-import':
-      return 'Website import is temporarily disabled by the local launch kill switch.'
+      return 'Importing from a website is paused for now. Please try again later.'
     case 'ai-context-import':
-      return 'AI context import is temporarily disabled by the local launch kill switch.'
+      return 'Importing notes is paused for now. Please try again later.'
     case 'analytics-intake':
-      return 'Analytics intake is temporarily disabled by the local launch kill switch.'
+      return 'Counting page views is paused for now.'
     case 'new-onboarding':
-      return 'New bakery onboarding is temporarily disabled by the local launch kill switch.'
+      return 'Setting up a new bakery is paused for now. Please try again later.'
+    case 'assistant':
+      return 'The assistant is paused for now. Please try again later.'
+    case 'email':
+      return 'Customer order emails are paused for now.'
+    case 'connections':
+      return 'Connections to other accounts are paused for now. Please try again later.'
+    case 'early-access':
+      return 'Early access requests are paused for now. Please try again later.'
+    case 'admin-inbox':
+      return 'The site owner’s email inbox is temporarily disabled by the local launch kill switch.'
+    case 'password-reset':
+      return 'Password reset is paused for now. Please try again later.'
     default: {
       const exhaustive: never = surface
       return exhaustive

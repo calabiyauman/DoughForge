@@ -1,3 +1,4 @@
+import { formatCents, isCustomAmount, salePartlyWithin, saleWithin, sumQuantity } from '@/lib/workspace/sales'
 import type {
   Bakery,
   CatalogItem,
@@ -58,7 +59,7 @@ function postingWindowFor(bakery: Bakery, today: string, leadTimeHours: number |
   const postDate = addDays(pickupDate, -leadDays)
   const hours = bakery.hours.find((entry) => entry.day === weekdayFromIso(postDate))
   const clock = hours && !hours.closed && hours.open ? hours.open : '16:00'
-  return `Post by ${postDate} ${clock} ${bakery.timezone} for ${pickupDate} pickup, using a ${leadDays}-day notice window.`
+  return `Post by ${postDate} ${clock} ${bakery.timezone} for ${pickupDate} pickup. That gives customers ${leadDays} ${leadDays === 1 ? 'day' : 'days'} to order.`
 }
 
 export function buildLocalRecommendations(
@@ -69,22 +70,27 @@ export function buildLocalRecommendations(
 ): LocalRecommendations {
   const today = calendarDateInTimeZone(now, bakery.timezone)
   const weekStart = addDays(today, -6)
-  const recentSales = sales.filter((row) => row.soldOn >= weekStart && row.soldOn <= today)
-  const lastSevenDaysQuantity = recentSales.reduce((total, row) => total + row.quantity, 0)
+  const recentSales = sales.filter((row) => saleWithin(row, weekStart, today))
+  const lastSevenDaysQuantity = sumQuantity(recentSales)
   const lastSevenDaysRevenueCents = recentSales.reduce((total, row) => total + row.revenueCents, 0)
   const unavailable: string[] = []
 
   if (sales.length === 0) {
-    unavailable.push('No imported sales rows are available for this bakery yet.')
+    unavailable.push('No imported sales yet.')
+  }
+  if (sales.some((row) => salePartlyWithin(row, weekStart, today))) {
+    unavailable.push('Some imported totals cover more than the last 7 days, so they are not in the 7-day figures.')
   }
   if (catalog.length === 0) {
-    unavailable.push('Add catalog items before local recommendations can include posting windows and margins.')
+    unavailable.push('Add your products to see the profit on each one and when to post about it.')
   } else if (catalog.every((item) => item.costCents == null)) {
-    unavailable.push('Local margins stay unavailable until catalog items have a recorded cost.')
+    unavailable.push('Add what each product costs to make to see your profit on it.')
   }
 
   const salesByName = new Map<string, SalesRow[]>()
   for (const row of sales) {
+    // Counted in the totals above, but there is no product to recommend.
+    if (isCustomAmount(row)) continue
     const key = normalizeName(row.itemName)
     const current = salesByName.get(key) ?? []
     current.push(row)
@@ -104,8 +110,8 @@ export function buildLocalRecommendations(
   }
 
   const goalNote = sales.length === 0
-    ? `Weekly goals are ${bakery.goals.weeklyOrders} orders and $${(bakery.goals.weeklyRevenueCents / 100).toFixed(2)}. Import sales to compare recent local demand.`
-    : `Last 7 days in ${bakery.timezone}: ${lastSevenDaysQuantity} items / $${(lastSevenDaysRevenueCents / 100).toFixed(2)} versus goals of ${bakery.goals.weeklyOrders} orders and $${(bakery.goals.weeklyRevenueCents / 100).toFixed(2)}.`
+    ? `Weekly goals are ${bakery.goals.weeklyOrders} orders and $${(bakery.goals.weeklyRevenueCents / 100).toLocaleString('en-US', { minimumFractionDigits: 2 })}. Import your sales to see how you’re doing.`
+    : `Last 7 days in ${bakery.timezone}: ${lastSevenDaysQuantity} items / ${formatCents(lastSevenDaysRevenueCents)} versus goals of ${bakery.goals.weeklyOrders} orders and $${(bakery.goals.weeklyRevenueCents / 100).toFixed(2)}.`
 
   return {
     generatedForDate: today,
@@ -127,7 +133,7 @@ function recommendationFor(
   bakery: Bakery,
   today: string
 ): LocalItemRecommendation {
-  const salesQuantity = rows.reduce((total, row) => total + row.quantity, 0)
+  const salesQuantity = sumQuantity(rows)
   const salesRevenueCents = rows.reduce((total, row) => total + row.revenueCents, 0)
   const averageSalePriceCents = salesQuantity > 0 ? Math.round(salesRevenueCents / salesQuantity) : null
   const costCents = item?.costCents ?? null
@@ -148,12 +154,12 @@ function recommendationFor(
     unitMarginCents,
     marginStatus: marginAvailable ? 'ok' : 'unavailable',
     marginNote: marginAvailable
-      ? `Estimated unit margin is $${((unitMarginCents ?? 0) / 100).toFixed(2)} from the recorded catalog price and cost.`
-      : 'Margin unavailable because item cost is not recorded.',
+      ? `About $${((unitMarginCents ?? 0) / 100).toFixed(2)} profit each, from your price and cost.`
+      : 'add what it costs to make to see your profit',
     leadTimeHours: item?.leadTimeHours ?? bakery.defaultLeadTimeHours,
     postingWindow: postingWindowFor(bakery, today, item?.leadTimeHours ?? bakery.defaultLeadTimeHours),
     sampleNote: rows.length === 0
-      ? 'No imported sales match this item name.'
-      : `${rows.length} imported sales row${rows.length === 1 ? '' : 's'} matched this item name.`,
+      ? 'No imported sales have this name yet.'
+      : '',
   }
 }

@@ -1,0 +1,56 @@
+demo-business-settings { display:block }
+.bs-editor { line-height:1.5; overflow-wrap:anywhere; margin-block:22px }
+.bs-editor * { box-sizing:border-box; min-width:0 }
+.bs-stack { display:grid; gap:18px }
+.bs-editor :is(p,small) { display:block; font-size:14px; font-weight:400; margin:0; color:var(--quiet,#515665) }
+.bs-editor :is(p,small,div):empty { display:none }
+.bs-editor [hidden] { display:none !important }
+.bs-editor h3 { font:650 17px/1.35 var(--face); letter-spacing:0; margin:0; color:var(--ink) }
+.bs-import { background:#eef1fc; border-radius:16px; padding:clamp(16px,3vw,26px); gap:14px }
+.bs-import h2,.bs-review h2 { margin:0 }
+.bs-sources { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px }
+.bs-source { display:grid; align-content:start; justify-items:start; gap:10px; padding:16px; border-radius:12px; border:1px solid #d3daf3 }
+.bs-source.bs-ready { background:white }
+.bs-source :is(label,input) { width:100% }
+.bs-badge { display:inline-block; font:600 12px/1.4 var(--face); padding:2px 9px; border-radius:20px; background:#dfe5fa; color:#243983 }
+.bs-editor .bs-link { display:inline-flex; align-items:center; min-height:44px; color:var(--accent); font-weight:600; text-decoration:underline; text-underline-offset:3px }
+.bs-editor details.bs-other summary { font-size:16px; cursor:pointer; font-weight:600; padding:10px 0; border:0; color:#243983 }
+.bs-other > div { padding-top:6px; gap:12px }
+.bs-source label,.bs-other label { display:grid; gap:6px; margin:0; font-size:15px; font-weight:600; color:var(--ink) }
+.bs-review fieldset.bs-item { display:grid; gap:10px; border-radius:14px; border:1px solid var(--rule,#e4e2d8); background:white; padding:14px clamp(14px,3vw,22px) }
+.bs-item legend { float:left; width:100%; padding:0; font:650 17px/1.35 var(--face); color:var(--ink) }
+.bs-item legend + * { clear:both }
+.bs-editor .bs-pick { display:flex; gap:12px; align-items:flex-start; margin:0; padding:8px 0; min-height:44px; cursor:pointer; font-size:15px; color:var(--ink) }
+.bs-editor .bs-pick input { width:20px; height:20px; min-height:0; margin:2px 0 0; padding:0; flex:none; accent-color:var(--accent) }
+.bs-value { display:block; font-weight:400; white-space:pre-line }
+.bs-note { padding:12px 14px; border-radius:12px; background:#eef1fc }
+.bs-others button { font-weight:500; text-align:left; white-space:pre-line }
+.bs-editor .bs-location { display:grid; justify-content:start; justify-items:start; text-align:left; width:100%; padding:14px 18px }
+.bs-editor .bs-warning { color:#894607 }
+.bs-editor .bs-error { color:#a22626 }
+.bs-editor .bs-ok { color:#146042 }
+.bs-editor form.bs-form { display:block; padding:0; background:none; box-shadow:none; border:0 }
+.bs-editor fieldset { border:0; padding:0; margin:0 }
+.bs-grid,.bs-save { border-radius:16px; border:1px solid var(--rule,#e4e2d8); background:white; padding:clamp(16px,3vw,26px) }
+.bs-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px 22px }
+.bs-grid :is(h2,p,.bs-wide,small) { grid-column:1/-1; margin:0 }
+.bs-grid label { display:grid; align-content:start; gap:6px; color:var(--ink); font-size:15px; font-weight:600 }
+.bs-editor :is(.bs-grid,.bs-import) :is(input,select,textarea),.bs-item > :is(input,textarea) {
+  width:100%; min-height:46px; margin:0; color:var(--ink); font:400 16px/1.5 var(--face); padding:10px 12px;
+}
+.bs-editor textarea { min-height:108px; resize:vertical }
+.bs-grid textarea[name=hours] { min-height:164px }
+.bs-editor :focus-visible { outline:3px solid #7589e8; outline-offset:2px }
+.bs-actions { display:flex; flex-wrap:wrap; gap:12px; align-items:center }
+.bs-save { position:sticky; bottom:10px; padding:12px 16px; justify-content:flex-end; box-shadow:0 5px 25px #20243515 }
+/* In the workspace, keep Save above the Ask DoughForge button. */
+.df-shell .bs-save { bottom:calc(76px + env(safe-area-inset-bottom)) }
+.bs-save p { flex:1; min-width:min(180px,100%) }
+.bs-editor button { min-height:44px; border-radius:11px }
+.bs-editor button:not(:disabled):hover { filter:brightness(.92) }
+.bs-editor :is(input,select,textarea) { scroll-margin-bottom:220px }
+@media(max-width:680px) {
+  .bs-grid,.bs-sources { grid-template-columns:minmax(0,1fr) }
+  .bs-save button { width:100% }
+  .bs-save { gap:6px; bottom:4px }
+}

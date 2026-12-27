@@ -26,11 +26,11 @@ export default async function WorkspaceSitePage() {
   return (
     <main id="main-content">
       <h1>Bakery site</h1>
-      <p>Create a DoughForge-hosted page for hours, locations, and specials, or import cues from a public website. Import does not change the other host. No payment is taken here.</p>
+      <p>Make a page for your hours, locations and specials. You can copy details from your current website.</p>
       <div className="card">
         <WorkspaceSiteForm
           settings={snapshot.bakery.storefront}
-          sitePath={sitePath}
+
           canWrite={roleAllows(role, 'update-storefront')}
         />
       </div>

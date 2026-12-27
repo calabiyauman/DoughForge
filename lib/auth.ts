@@ -1,6 +1,8 @@
 import { betterAuth } from 'better-auth'
 import { mongodbAdapter } from '@better-auth/mongo-adapter'
 import { nextCookies } from 'better-auth/next-js'
+import { authGuards } from '@/lib/admin/authGuards'
+import { passwordReset } from '@/lib/passwordReset/plugin'
 import { getWorkspaceConfig } from '@/lib/workspace/config'
 import { getMongoClient, getMongoDb } from '@/lib/workspace/mongo'
 
@@ -13,10 +15,10 @@ function createAuth() {
       baseURL: config.authUrl,
       database: mongodbAdapter(db, { client }),
       emailAndPassword: { enabled: true },
-      session: {
-        cookieCache: { enabled: true, maxAge: 5 * 60 },
-      },
-      plugins: [nextCookies()],
+      // No session cookie cache: a copy in the browser would keep working for minutes after
+      // DoughForge suspends an account or signs it out everywhere.
+      ...authGuards(db),
+      plugins: [passwordReset({ db }), nextCookies()],
     })
   })
 }

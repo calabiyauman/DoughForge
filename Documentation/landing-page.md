@@ -1,0 +1,48 @@
+# DoughForge landing page
+
+## December 26, 2026 — Public home page
+
+`app/page.tsx` renders `/` with the existing navigation, footer, skip-link target and first-party page-view beacon. `app/landing.module.css` scopes the layout and navigation refinements to this page. The home page does not load bakery records or call posting, order or planner APIs.
+
+- **Try the demo** opens the sample workspace at `/demo`, and **Request early access** goes to the form lower on the page. See [Public demo and early access](public-demo-and-early-access.md). A smaller link opens the marketing Studio (`/studio.html`), whose changes stay in the browser. The home page’s three sample drafts are static examples; native radio controls switch between Instagram, Facebook and email without publishing or saving anything.
+- **Plan for holidays and events** links directly to Studio → Trends → Planner (`/studio.html#planner`). The Valentine’s cake is an example idea, not an upcoming deadline or live product. See [Bakery trends](bakery-trends.md#holiday-and-event-planner) for the week/month views, campaign dates and vendor guide.
+- Links to `/studio.html#trends`, `/studio.html#photos` and `/shop` let visitors try each part of the workflow. Sign-in and `/cutter` remain available. The early access section replaced the **Set up your bakery** button on December 27, 2026. `/sign-up` itself is unchanged.
+
+The two local WebP assets in `public/landing/` are optimized copies of the existing Kay & Rose Bakery demo photos: [buttercream cupcakes](https://www.kayandrose.com/Cakes/cupcakeBox.jpg) and [strawberry bow cakes](https://www.kayandrose.com/featured/strawberry-bow-cakes.jpg). Keep the footer credit when reusing them.
+
+## December 27, 2026: Privacy and terms
+
+The shared footer links to `/privacy` and `/terms` on every page that uses it, including the home page. The static Studio page has its own layout and no footer links.
+
+- Both pages are **drafts**. They show a draft notice and tell search engines not to index them until `LEGAL` in `lib/legal.ts` has a business name, contact email and effective date. Have a lawyer review the text before filling those in.
+- The privacy page describes what the code does. Change it together with any new stored data, outside service or retention period. Assistant and analytics periods are read from the code.
+- Google's section lists only plans and limits, because nothing connects to Google yet. Check it against Google's current rules before asking Google for access.
+- Data deletion is at `/privacy#delete`. There is no self-serve way to delete a sign-in account, so the page asks people to email. Someone has to handle those requests.
+
+## December 27, 2026: Wording rule for customer-facing text
+
+**Say what the bakery gets.** Leave out things people already expect and details of how the software works.
+
+- Don't reassure people about the basics, such as records being separate from other bakeries.
+- Don't mention tenants, storage, servers, setting names, kill switches or deploys on a page a customer can see.
+- Do say what someone couldn't guess and may need: who can see something, what is made up, what is lost on reload, what is sent to another company, and whether a button sends or charges anything.
+- If a line adds nothing, delete it. An error should say what to do next.
+
+This doesn't change the privacy and terms pages, consent wording, warnings before deleting or sharing, or the site owner's `/admin` pages.
+
+What changed:
+
+- **Early access** (home page and demo) now says "Keep your products, orders, stock and sales in one place."
+- **Sign-in and sign-up:** removed the note about browser records and the mentions of workspace configuration. Sign-up says that anything made in the demo won't carry over.
+- **Public shops and sites:** closed and unavailable pages no longer show setting names, storage or deploy notes. Bakery sites no longer tell visitors that details were imported.
+- **Studio, cookie cutter, sample shop and videos:** shorter text about where changes are saved, and no mention of API keys or SMS connections.
+- **Paused features** (`lib/workspace/killSwitch.ts`) say what is paused, not which switch did it. The `/admin` inbox message is unchanged.
+- **Reports, invoices, drafts and website import:** notes no longer describe how records are stored or generated. Invoices and drafts saved earlier keep their old notes.
+- **Workspace:** a missing setting now shows "Your workspace isn't available right now. Please try again later." and its name goes only to the server log. Form errors use the names on the form ("Enter a price."), not field names. The site, setup, Square, ads tracking, bakery notes and campaign pages lost notes that only reassured. An empty public shop says there's nothing to order yet.
+
+## Regression checklist
+
+- Check the full page at 1440px and 360px, then check for overflow at 320px. The hero and planner stack on smaller screens. Both photos should load without remote image requests.
+- Tab into the sample draft and use the arrow keys to change channels. Check the visible text, focus outline and accessible name for each selection. Switching channels should not move the page.
+- Verify the planner links include `#planner`, the main landmark remains `#main-content`, and the public demo, shop and cutter links are still present.
+- Run `npm run typecheck` and the public demo, accessibility, analytics and public-page isolation regressions in `tests/`.

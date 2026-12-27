@@ -1,4 +1,6 @@
 import { NextResponse } from 'next/server'
+import { settingsStore } from '@/lib/business-settings/store'
+import { getMongoDb } from '@/lib/workspace/mongo'
 import { requireWorkspaceActor } from '@/lib/workspace/session'
 import { getMongoWorkspaceStore } from '@/lib/workspace/mongoStore'
 import { exportBakeryBackup } from '@/lib/workspace/service'
@@ -13,9 +15,11 @@ export async function GET(request: Request) {
     const bakeryId = parseBakeryId(new URL(request.url).searchParams.get('bakeryId'))
     const store = await getMongoWorkspaceStore()
     const backup = await exportBakeryBackup(store, actor, bakeryId)
-    return new NextResponse(JSON.stringify(backup, null, 2), {
+    const businessSettings = await settingsStore(await getMongoDb()).read(backup.bakery.id)
+    return new NextResponse(JSON.stringify({ ...backup, businessSettings }, null, 2), {
       status: 200,
       headers: {
+        'Cache-Control': 'private, no-store',
         'Content-Type': 'application/json; charset=utf-8',
         'Content-Disposition': 'attachment; filename="bakery-backup.json"',
       },

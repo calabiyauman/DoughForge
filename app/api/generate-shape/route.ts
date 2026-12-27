@@ -9,6 +9,7 @@ import {
   signedArea
 } from '@/lib/geometry/outline'
 import { tracePngSilhouette } from '@/lib/geometry/pngSilhouette'
+import { IMAGE_MODEL, NO_REASONING, TEXT_MODEL } from '@/lib/openaiModels'
 
 export const runtime = 'nodejs'
 export const maxDuration = 120
@@ -208,8 +209,8 @@ export async function POST(request: Request) {
     return Response.json({ error: 'Shape generation is temporarily unavailable' }, { status: 503 })
   }
 
-  const model = process.env.OPENAI_MODEL || 'gpt-4.1-mini'
-  const imageModel = process.env.OPENAI_IMAGE_MODEL || 'gpt-image-2'
+  const model = process.env.OPENAI_MODEL || TEXT_MODEL
+  const imageModel = process.env.OPENAI_IMAGE_MODEL || IMAGE_MODEL
   const subjectHint = getSubjectHint(description)
 
   try {
@@ -270,6 +271,8 @@ export async function POST(request: Request) {
       try {
         const response = await openai.responses.create({
           model,
+          // Models chosen with OPENAI_MODEL may not accept this setting.
+          ...(model === TEXT_MODEL && { reasoning: NO_REASONING }),
           store: false,
           safety_identifier: createHash('sha256').update(clientIp).digest('hex').slice(0, 64),
           instructions: [

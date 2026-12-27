@@ -5,12 +5,13 @@ Experimental milestone 2 work for the signed-in bakery workspace. Public demo pa
 ## What this adds
 
 - Three-step onboarding for bakery details, locations and hours, then goals, lead time, and a voice sample
+- December 26, 2026: step 2 now supports private, opt-in US ZIP planning, usual one-way miles and an optional longer-trip cap at each location. Editing a saved location retains its ID. New profiles start with the browser timezone and no state preset. See [Trends & events](bakery-trends.md#business-locations-and-monthly-scans) for sources, consent, coverage and monthly queue setup.
 - Optional sample catalog items after onboarding. These are fixture values, not live Kay & Rose products
 - Product catalog items with price, optional cost, https photo URL or private upload, daily capacity, per-location daily capacity, and lead time
-- Catalog item edits. Omitting cost on an update keeps the previously recorded cost
+- Catalog item edits. Omitting cost on an update keeps the previously recorded cost. If the product changed after the form was opened, the save is refused so newer changes aren't overwritten. API callers opt in by sending `expectedUpdatedAt`
 - Workspace local recommendations from catalog, imported sales, optional cost, hours, and lead time. See `Documentation/bakery-local-recommendations.md`
 - Tenant-private JPEG, PNG, and WebP uploads stored with the bakery, max 1.5 MB
-- CSV sales import for `item,quantity,revenue,date`
+- CSV sales import with column matching, a preview and duplicate protection. See [Sales import](bakery-sales-import.md)
 - Tenant-scoped bakery privacy export JSON at `/api/workspace/export`. See `Documentation/bakery-privacy-export-deletion.md`.
 - Usage estimates for catalog items, campaign drafts, sales rows, photo count, and stored bytes
 - Workspace health at `/api/workspace/health`, including secret-free operational checks for kill switch, analytics intake, retention, on-demand export, and local restore

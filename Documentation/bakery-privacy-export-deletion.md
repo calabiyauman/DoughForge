@@ -17,7 +17,7 @@ Owners and managers can download a tenant-scoped bakery backup at `GET /api/work
 - First-party analytics summary and retained events
 - Computed local bakery report for profit, repeat sales, lost orders, local ad spend, and hours-saved estimates
 
-The export stays inside one bakery. It does not include Better Auth session tokens, passwords, environment secrets, photo bytes, or another bakery’s records. Employees cannot export.
+The export stays inside one bakery. It does not include Better Auth session tokens, passwords, environment secrets, photo bytes, or another bakery’s records. Employees cannot export. Connected accounts and their access keys are not in the export either. Synced sales are, marked as coming from Square.
 
 Owners can preview and restore that export into the same bakery at `POST /api/workspace/restore`. Managers can preview. Restore keeps the bakery ID, fails closed for another bakery, requires the shop slug, and never imports secrets. Photo bytes are kept only when they are still stored locally. See `Documentation/bakery-mobile-accessibility-and-recovery.md`.
 
@@ -26,6 +26,8 @@ Owners can preview and restore that export into the same bakery at `POST /api/wo
 Only an owner can delete a bakery. The local path is `POST /api/workspace/delete` with `{ confirm: "<shop slug>" }`. The workspace form also requires typing that slug before the delete button is enabled.
 
 Deletion removes that bakery’s local tenant records and memberships. It does not delete Better Auth platform accounts. After deletion, those accounts can still sign in and can onboard a new bakery if they have no remaining membership. Managers, employees, logged-out visitors, and other bakeries cannot delete. A missing or mismatched confirmation fails closed. Deleting one bakery never removes another bakery’s records.
+
+Before deleting or restoring, DoughForge asks each connected service to end its access. If one doesn't confirm, the work still goes ahead and the owner is told to remove access there. A restore disconnects the bakery's accounts, so they must be connected again. See `Documentation/bakery-connections.md`.
 
 ## Analytics retention
 

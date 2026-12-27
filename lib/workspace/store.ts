@@ -56,17 +56,18 @@ export interface WorkspaceStore {
   listCatalog(bakeryId: string): Promise<CatalogItem[]>
   getCatalogItem(itemId: string): Promise<CatalogItem | null>
   createCatalogItem(bakeryId: string, input: CatalogItemInput, now: string): Promise<CatalogItem>
-  updateCatalogItem(itemId: string, input: CatalogItemInput, now: string): Promise<CatalogItem>
+  updateCatalogItem(itemId: string, input: CatalogItemInput, now: string, expected?: CatalogItem): Promise<CatalogItem>
   listPhotos(bakeryId: string): Promise<CatalogPhoto[]>
   getPhoto(photoId: string): Promise<CatalogPhoto | null>
   getPhotoBytes(photoId: string): Promise<{ photo: CatalogPhoto; bytes: Uint8Array } | null>
   createPhoto(bakeryId: string, upload: CatalogPhotoUpload, now: string): Promise<CatalogPhoto>
   listSales(bakeryId: string): Promise<SalesRow[]>
-  importSales(bakeryId: string, rows: Array<Omit<SalesRow, 'id' | 'bakeryId' | 'importedAt'>>, now: string): Promise<SalesRow[]>
+  // An ID that already exists is skipped, even when two imports race. Returns only the rows this call saved.
+  importSales(bakeryId: string, rows: Array<Omit<SalesRow, 'id' | 'bakeryId' | 'importedAt'> & { id?: string }>, now: string): Promise<SalesRow[]>
   listRequests(bakeryId: string): Promise<ShopRequest[]>
   getRequest(requestId: string): Promise<ShopRequest | null>
   createRequest(request: ShopRequest): Promise<ShopRequest>
-  updateRequestStatus(requestId: string, status: RequestStatus, now: string): Promise<ShopRequest>
+  updateRequestStatus(requestId: string, status: RequestStatus, now: string, expected?: ShopRequest): Promise<ShopRequest>
   listInvoices(bakeryId: string): Promise<Invoice[]>
   getInvoice(invoiceId: string): Promise<Invoice | null>
   getInvoiceByRequest(requestId: string): Promise<Invoice | null>
@@ -75,13 +76,17 @@ export interface WorkspaceStore {
   listIngredients(bakeryId: string): Promise<Ingredient[]>
   getIngredient(ingredientId: string): Promise<Ingredient | null>
   createIngredient(bakeryId: string, input: IngredientInput, now: string): Promise<Ingredient>
-  updateIngredient(ingredient: Ingredient): Promise<Ingredient>
+  // A changed amount needs its count event, saved with it or not at all.
+  updateIngredient(ingredient: Ingredient, expected?: Ingredient, event?: InventoryEvent): Promise<Ingredient>
   listRecipes(bakeryId: string): Promise<Recipe[]>
   getRecipe(recipeId: string): Promise<Recipe | null>
   getRecipeByCatalogItem(bakeryId: string, catalogItemId: string): Promise<Recipe | null>
-  saveRecipe(recipe: Recipe): Promise<Recipe>
+  // createOnly refuses to replace a recipe; expected refuses unless the saved one is unchanged.
+  saveRecipe(recipe: Recipe, guard?: { createOnly?: boolean; expected?: Recipe }): Promise<Recipe>
   listInventoryEvents(bakeryId: string): Promise<InventoryEvent[]>
-  createInventoryEvent(event: InventoryEvent): Promise<InventoryEvent>
+  // The only way to change stock by an amount: saves the event and moves stock together.
+  // Refuses, saving neither, when waste exceeds stock or the ingredient differs from expected.
+  recordInventoryEvent(event: InventoryEvent, expected?: Ingredient): Promise<Ingredient>
   createAnalyticsEvent(event: AnalyticsEvent): Promise<AnalyticsEvent>
   listBakeryAnalyticsEvents(bakeryId: string): Promise<AnalyticsEvent[]>
   listPlatformAnalyticsEvents(): Promise<AnalyticsEvent[]>

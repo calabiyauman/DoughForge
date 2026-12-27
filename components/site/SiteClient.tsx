@@ -38,7 +38,7 @@ export function SiteClient({
         <h1>{site.bakery.storefront.headline}</h1>
         <p>{site.bakery.storefront.about || site.bakery.storefront.intro}</p>
         <p>{site.bakery.storefront.pickupNote} {site.bakery.storefront.deliveryNote}</p>
-        {site.shopOpen ? <p><a className="btn" href={shopHref}>Request an order</a></p> : <p className="muted">The request shop is closed. No payment is taken on this site.</p>}
+        {site.shopOpen ? <p><a className="btn" href={shopHref}>Request an order</a></p> : <p className="muted">Online order requests are closed right now.</p>}
         <div className="card">
           <h2>Hours and locations</h2>
           <p className="muted">{site.bakery.timezone}</p>
@@ -67,7 +67,6 @@ export function SiteClient({
             ))}
           </div>
         )}
-        {site.bakery.storefront.importedFromUrl ? <p className="muted">Imported from a public page. This DoughForge site does not change that other website.</p> : null}
       </main>
     </AppChrome>
   )

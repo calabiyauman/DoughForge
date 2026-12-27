@@ -12,11 +12,12 @@ export async function PATCH(request: Request, { params }: { params: { id: string
     const actor = await requireWorkspaceActor()
     const body = await readJsonBody(request)
     const input = parseCatalogItemInput(body)
-    const bakeryId = parseBakeryId(
-      body && typeof body === 'object' && !Array.isArray(body) ? (body as Record<string, unknown>).bakeryId : undefined
-    )
+    // parseCatalogItemInput has already refused anything that isn't an object.
+    const { bakeryId: requestedBakery, expectedUpdatedAt } = body as Record<string, unknown>
+    const bakeryId = parseBakeryId(requestedBakery)
+    const expected = typeof expectedUpdatedAt === 'string' ? { updatedAt: expectedUpdatedAt } : undefined
     const store = await getMongoWorkspaceStore()
-    const item = await updateCatalogItem(store, actor, params.id, input, bakeryId)
+    const item = await updateCatalogItem(store, actor, params.id, input, bakeryId, expected)
     return NextResponse.json({ item })
   } catch (error) {
     return workspaceErrorResponse(error)

@@ -10,7 +10,7 @@ export const runtime = 'nodejs'
 
 function unconfigured() {
   return NextResponse.json(
-    { error: 'Bakery workspace authentication is not configured.', code: 'workspace_unconfigured' },
+    { error: 'Sign-in isn’t available right now. Please try again later.', code: 'workspace_unconfigured' },
     { status: 503 }
   )
 }

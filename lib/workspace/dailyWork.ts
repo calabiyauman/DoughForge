@@ -1,44 +1,71 @@
+import type { Area } from './areas'
 import { roleAllows } from './authorization'
-import type { CampaignStatus, MembershipRole, RequestStatus } from './types'
+import { addCalendarDays } from '@/lib/trends/dates'
+import { buildIngredientNeeds } from './inventory'
+import type { CampaignStatus, Ingredient, MembershipRole, Recipe, RequestStatus } from './types'
+
+const STOCK_DAYS = 7
 
 interface DailyWork {
   role: MembershipRole
-  products: number
+  requests: readonly {
+    status: RequestStatus
+    preferredDate: string
+    items: readonly { catalogItemId: string; name: string; quantity: number }[]
+  }[]
   campaigns: readonly { status: CampaignStatus }[]
-  requests: readonly { status: RequestStatus; preferredDate: string }[]
+  recipes: Recipe[]
+  ingredients: Ingredient[]
+  // In the bakery's time zone.
   today: string
 }
 
-export function nextBakeryTask({role, products, campaigns, requests, today}: DailyWork) {
-  const due = requests.filter(r => (r.status === 'confirmed' || r.status === 'ready') && r.preferredDate <= today).length
-  const waiting = requests.filter(r => r.status === 'requested').length
-  const drafts = campaigns.filter(c => c.status === 'draft').length
-  if (due) return {
-    title: due === 1 ? 'One order is due today or overdue' : `${due} orders are due today or overdue`,
-    note: 'Check the location and fulfillment date before handing off each order.',
-    label: 'View orders', href: '/workspace/shop#requests',
+export type TodayItem = { id: string; area: Area; text: string; href: string }
+
+// In the bakery's time zone, so an owner checking in from elsewhere still sees her bakery's day.
+export function greeting(now: Date, timezone: string): string {
+  const hour = Number(new Intl.DateTimeFormat('en-US', { timeZone: timezone, hour: 'numeric', hourCycle: 'h23' }).format(now))
+  if (hour < 12) return 'Good morning'
+  return hour < 17 ? 'Good afternoon' : 'Good evening'
+}
+
+const count = (total: number, one: string, many: string) => (total === 1 ? `1 ${one}` : `${total} ${many}`)
+
+// What needs someone today, most urgent first. Empty when nothing does.
+export function todayItems({ role, requests, campaigns, recipes, ingredients, today }: DailyWork): TodayItem[] {
+  const items: TodayItem[] = []
+  const orders = '/workspace/shop#requests'
+  const active = requests.filter(({ status }) => status === 'confirmed' || status === 'ready')
+
+  const overdue = active.filter(({ preferredDate }) => preferredDate < today).length
+  if (overdue) items.push({ id: 'overdue', area: 'orders', href: orders, text: `${count(overdue, 'order is', 'orders are')} past the pickup or delivery date` })
+
+  const due = active.filter(({ preferredDate }) => preferredDate === today).length
+  if (due) items.push({ id: 'due', area: 'orders', href: orders, text: `${count(due, 'order', 'orders')} due today` })
+
+  const waiting = requests.filter(({ status }) => status === 'requested').length
+  if (waiting) items.push({ id: 'requests', area: 'orders', href: orders, text: `${count(waiting, 'new request', 'new requests')} to answer` })
+
+  // Only stock that orders already need. There is no reorder level to compare with.
+  const through = addCalendarDays(today, STOCK_DAYS)
+  const soon = active.filter(({ status, preferredDate }) => status === 'confirmed' && preferredDate >= today && preferredDate <= through)
+  const toMake = new Map<string, { catalogItemId: string; name: string; quantity: number }>()
+  for (const item of soon.flatMap((request) => request.items)) {
+    const quantity = (toMake.get(item.catalogItemId)?.quantity ?? 0) + item.quantity
+    toMake.set(item.catalogItemId, { catalogItemId: item.catalogItemId, name: item.name, quantity })
   }
-  if (waiting) return {
-    title: waiting === 1 ? 'One request needs review' : `${waiting} requests need review`,
-    note: 'Check capacity and pickup details before promising a spot.',
-    label: roleAllows(role, 'write-requests') ? 'Review requests' : 'View requests', href: '/workspace/shop#requests',
+  const short = buildIngredientNeeds([...toMake.values()], recipes, ingredients).ingredients.filter(({ shortfall }) => shortfall > 0)
+  if (short.length) {
+    const names = short.slice(0, 2).map(({ name }) => name).join(' and ')
+    items.push({
+      id: 'stock', area: 'kitchen', href: '/workspace/kitchen/ingredients',
+      text: `Not enough ${names}${short.length > 2 ? ` and ${short.length - 2} more` : ''} for this week’s orders`,
+    })
   }
-  if (drafts && roleAllows(role, 'approve-campaigns')) return {
-    title: drafts === 1 ? 'One draft is ready for review' : `${drafts} drafts are ready for review`,
-    note: 'Check the price, photo and pickup details. Approval keeps the draft here without publishing it.',
-    label: 'Review drafts', href: '#saved-drafts',
+
+  const drafts = campaigns.filter(({ status }) => status === 'draft').length
+  if (drafts && roleAllows(role, 'approve-campaigns')) {
+    items.push({ id: 'drafts', area: 'marketing', href: '/workspace/campaigns#saved-drafts', text: `${count(drafts, 'campaign draft', 'campaign drafts')} to approve` })
   }
-  if (!products) return roleAllows(role, 'write-catalog') ? {
-    title: 'Start with one special',
-    note: 'Add its price, a photo and how many you can make at each location.',
-    label: 'Add a product', href: '#catalog',
-  } : {
-    title: 'Plan your first special', note: 'Write a draft while your manager sets up the catalog.',
-    label: 'Write a draft', href: '#manual-draft',
-  }
-  return {
-    title: 'What’s coming out of the oven?',
-    note: 'Choose a product and add a detail from the kitchen for your social posts and email.',
-    label: 'Plan a campaign', href: '#campaigns',
-  }
+  return items
 }

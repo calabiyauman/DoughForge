@@ -77,7 +77,11 @@ export function WorkspaceBakeryRestoreForm({
         setError(payload.error || 'Could not restore this bakery.')
         return
       }
-      setSuccess('Bakery records were restored from the local export. Photo bytes stay only when they were still stored.')
+      if (payload.accessNotEnded?.length) {
+        setSuccess(`Bakery records were restored. ${payload.accessNotEnded.join(' and ')} didn’t confirm that DoughForge’s access has ended, so remove DoughForge in that account too. Refresh this page to see the restored records.`)
+        return
+      }
+      setSuccess('Your bakery’s records were restored.')
       window.location.reload()
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'Could not restore this bakery.')
@@ -92,14 +96,13 @@ export function WorkspaceBakeryRestoreForm({
 
   return (
     <div className="card">
-      <h2>Restore from bakery export</h2>
       <p>
-        Preview a local privacy export, then restore it into this same bakery. Restore never writes into another bakery
-        and never imports secrets. Type the shop slug <strong>{bakerySlug}</strong> to confirm a restore.
+        This replaces your bakery’s records with the ones in a backup you downloaded here. Check it first: nothing changes until you confirm.
+        Connected accounts are disconnected, and everyone’s assistant chats for this bakery are deleted.
       </p>
       <form onSubmit={onPreview}>
         <label htmlFor="bakery-restore-file">
-          Bakery export JSON
+          Backup file
           <input
             id="bakery-restore-file"
             type="file"
@@ -112,28 +115,28 @@ export function WorkspaceBakeryRestoreForm({
         {error ? <p className="error" role="alert">{error}</p> : null}
         {success ? <p className="ok" role="status">{success}</p> : null}
         <button type="submit" disabled={pending || !exportJson}>
-          {pending ? 'Checking…' : 'Preview restore'}
+          {pending ? 'Checking…' : 'Check this backup'}
         </button>
       </form>
       {preview ? (
         <div>
           <p>
-            Would restore {preview.bakeryName} ({preview.slug}): {preview.counts.catalog} catalog items,
+            This would restore {preview.bakeryName}: {preview.counts.catalog} products,
             {' '}
             {preview.counts.requests} requests, {preview.counts.invoices} invoices,
             {' '}
-            {preview.counts.recipes} recipes, {preview.counts.analyticsEvents} retained analytics events.
+            {preview.counts.recipes} recipes and {preview.counts.analyticsEvents} activity records.
           </p>
           <p className="muted">
-            Photo bytes kept: {preview.photosKept}. Photos skipped because bytes are not in the export: {preview.photosSkippedWithoutBytes}.
-            {preview.secretsIgnored.length > 0 ? ` Ignored secret-like keys: ${preview.secretsIgnored.join(', ')}.` : ' No secret-like keys were imported.'}
+            Photos kept: {preview.photosKept}. Photos that would be lost because they aren’t in the backup: {preview.photosSkippedWithoutBytes}.
+            {preview.secretsIgnored.length > 0 ? ` Left out for safety: ${preview.secretsIgnored.join(', ')}.` : ''}
           </p>
         </div>
       ) : null}
-      {canRestore ? (
+      {canRestore ? (preview &&
         <form onSubmit={onRestore}>
           <label htmlFor="bakery-restore-confirm">
-            Shop slug confirmation
+            Type {bakerySlug} to confirm
             <input
               id="bakery-restore-confirm"
               value={confirm}
@@ -142,12 +145,12 @@ export function WorkspaceBakeryRestoreForm({
               required
             />
           </label>
-          <button type="submit" disabled={pending || !exportJson || confirm.trim() !== bakerySlug || !preview}>
+          <button type="submit" className="danger" disabled={pending || !exportJson || confirm.trim() !== bakerySlug || !preview}>
             {pending ? 'Restoring…' : 'Restore this bakery'}
           </button>
         </form>
       ) : (
-        <p className="muted">Only the bakery owner can apply a restore after previewing it.</p>
+        <p className="muted">You can check a backup. Only the bakery owner can restore it.</p>
       )}
     </div>
   )

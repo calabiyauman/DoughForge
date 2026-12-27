@@ -24,15 +24,15 @@ export default async function WorkspaceAiContextPage() {
 
   return (
     <main id="main-content">
-      <h1>AI account context</h1>
-      <p>Import bakery operations context from a ChatGPT, Claude, or Gemini export. Official AI sign-in cannot read those chats, so the bakery uploads its own export or pastes notes. Preview comes first.</p>
+      <h1>Bakery notes</h1>
+      <p>Bring in notes about your bakery, or conversations you’ve had with ChatGPT, Claude or Gemini. You see what we found before anything is saved.</p>
       {roleAllows(role, 'read-ai-context') ? (
         <WorkspaceAiContextForm
           pack={snapshot.aiContext}
           canWrite={roleAllows(role, 'write-ai-context')}
         />
       ) : (
-        <p>Your bakery role cannot read imported AI context.</p>
+        <p>Your role can’t see bakery notes.</p>
       )}
     </main>
   )

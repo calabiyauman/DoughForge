@@ -37,7 +37,7 @@ export function easterSunday(year: number): string {
   return new Date(Date.UTC(year, month - 1, day)).toISOString().slice(0, 10)
 }
 
-const OCCASIONS: OccasionDef[] = [
+export const OCCASIONS: OccasionDef[] = [
   {
     id: 'new-year',
     name: "New Year's Day",
@@ -96,8 +96,6 @@ const OCCASIONS: OccasionDef[] = [
   },
 ]
 
-const ACTIVE_OCCASIONS = OCCASIONS
-
 function topicsForOccasion(occasionId: string): string[] {
   return TREND_TOPICS.filter((topic) => topic.occasionIds.includes(occasionId)).map((topic) => topic.name)
 }
@@ -106,7 +104,7 @@ export function occasionsAround(now: Date, horizonDays = 45): OccasionEvent[] {
   const today = localIsoDate(now, BAKERY_TIMEZONE)
   const year = Number(today.slice(0, 4))
   const events: OccasionEvent[] = []
-  for (const occasion of ACTIVE_OCCASIONS) {
+  for (const occasion of OCCASIONS) {
     for (const candidateYear of [year - 1, year, year + 1]) {
       const date = occasion.dateForYear(candidateYear)
       if (!date) continue
@@ -170,5 +168,5 @@ export function occasionArticle(occasionId: string): string | null {
 }
 
 export function calendarNote(): string {
-  return 'Occasion dates are a planning calendar, not measured customer searches. Regional event listings were not added because no approved no-auth events feed is in use.'
+  return 'Occasion dates are a planning calendar, not measured customer searches. See Planner for seasonal comparisons and curated vendor opportunities.'
 }

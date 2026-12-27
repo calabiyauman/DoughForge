@@ -21,7 +21,8 @@ export function AppChrome({
 }) {
   return (
     <div className={className ? `df-shell ${className}` : 'df-shell'}>
-      {styles ? <style>{styles}</style> : null}
+      {/* As plain children, React would escape ">" in selectors and break them. Only our own stylesheets are passed here. */}
+      {styles ? <style dangerouslySetInnerHTML={{ __html: styles }} /> : null}
       <SiteNav trailing={trailing} workspaceHref={workspaceHref} />
       {subnav}
       {children}

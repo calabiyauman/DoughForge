@@ -1,0 +1,72 @@
+'use client'
+
+import { useEffect, useRef, useState } from 'react'
+import type { bakerySpecialties } from '@/lib/bakery-specialties/service'
+import { mountEditor } from '@/public/bakery-specialties/editor.js'
+import { recommend, unrestricted } from '@/public/bakery-specialties/preferences.js'
+import '@/public/bakery-specialties/specialties.css'
+
+type Settings = Awaited<ReturnType<typeof bakerySpecialties>>
+const url = '/api/workspace/settings/specialties'
+
+function useSettings() {
+  const [settings, setSettings] = useState<Settings>()
+  const [error, setError] = useState('')
+  useEffect(() => {
+    const controller = new AbortController()
+    fetch(url, { cache: 'no-store', signal: controller.signal })
+      .then(async response => {
+        const data = await response.json()
+        if (controller.signal.aborted) return
+        if (!response.ok) setError(data.error || 'Unable to load specialties.')
+        else setSettings(data)
+      })
+      .catch(() => { if (!controller.signal.aborted) setError('Unable to load specialties. Check your connection.') })
+    return () => controller.abort()
+  }, [])
+  return { settings, error }
+}
+
+export default function BakerySpecialties({ bakeryId }: { bakeryId: string }) {
+  const { settings: saved, error } = useSettings()
+  const settings = saved?.bakeryId === bakeryId ? saved : undefined
+  const host = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!settings?.editable || !host.current) return
+    let revision = settings.revision
+    mountEditor(host.current, settings.preferences, async preferences => {
+      const response = await fetch(url, {
+        method: 'PUT', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ bakeryId, revision, preferences }),
+      })
+      const data = await response.json()
+      if (!response.ok) throw Error(data.error || 'Could not save specialties.')
+      revision = data.revision
+    }, false)
+  }, [settings, bakeryId])
+  return <section id="bakery-specialties">
+    {error || (saved && !settings) ? <p role="alert">{error || 'Workspace changed.'} Reload to try again.</p> :
+      !settings ? <p role="status">Loading specialties…</p> :
+        settings.editable ? <div ref={host} /> :
+          <p>Ask an owner or manager to update bakery specialties.</p>}
+  </section>
+}
+
+export function useSpecialtyTopics<T extends { name: string }>(topics?: T[]) {
+  const { settings, error } = useSettings()
+  const [all, showAll] = useState(false)
+  const result = recommend(topics ?? [], settings?.preferences ?? unrestricted(), all)
+  const pending = !settings && !error
+  const controls = !topics ? null : pending ? <p role="status">Checking specialties…</p> :
+    error ? <p role="status">Specialties unavailable. Showing all topics.</p> :
+      <div className="bk-summary">
+        {result.summary && <>
+          <div><strong>{result.summary}</strong><small>{result.note}</small></div>
+          <button type="button" className="secondary" onClick={() => showAll(!all)}>
+            {all ? 'Use specialties' : 'Show all'}
+          </button>
+        </>}
+        {settings?.editable && <a href="/workspace/settings#bakery-specialties">Edit specialties</a>}
+      </div>
+  return { controls, rows: pending ? [] : result.rows }
+}

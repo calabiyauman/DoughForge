@@ -1,4 +1,5 @@
 import { redirect } from 'next/navigation'
+import { roleAllows } from '@/lib/workspace/authorization'
 import { isWorkspaceConfigured } from '@/lib/workspace/config'
 import { getWorkspaceActor } from '@/lib/workspace/session'
 import { getMongoWorkspaceStore } from '@/lib/workspace/mongoStore'
@@ -21,10 +22,12 @@ export default async function OnboardingPage() {
     <main id="main-content">
       <h1>{snapshot ? 'Bakery profile' : 'Set up your bakery'}</h1>
       {newOnboardingDisabled ? (
-        <p>{killSwitchMessage('new-onboarding')} Existing bakery owners can still open the workspace and export data.</p>
+        <p>{killSwitchMessage('new-onboarding')} If you already have a bakery, you can still open your workspace.</p>
+      ) : snapshot && !roleAllows(snapshot.membership.role, 'update-bakery') ? (
+        <p>Only bakery owners and managers can change the bakery’s name, locations, hours and goals.</p>
       ) : (
         <>
-          <p>Set your locations, hours and weekly goals. These details guide your product listings and drafts.</p>
+          <p>{snapshot ? 'Your name, locations, hours and weekly goals.' : 'Three short steps. You can change any of it later.'}</p>
           <WorkspaceOnboardingForm initial={snapshot} />
         </>
       )}

@@ -14,7 +14,7 @@ export const MARKETING_CHANNEL_CAPS = {
 } as const
 
 export const MARKETING_COST_NOTE =
-  'This draft was generated locally from recorded bakery facts. No paid copy API was used, and nothing is sent.'
+  'Written from your product’s details.'
 
 function money(cents: number): string {
   return `$${(cents / 100).toFixed(2)}`
@@ -68,12 +68,12 @@ function photoNoteFor(item: CatalogItem): { photoReady: boolean; photoNote: stri
   if (item.photoId || item.photoUrl) {
     return {
       photoReady: true,
-      photoNote: 'A catalog photo is already stored for this item. Use that original bakery photo with the draft.',
+      photoNote: 'This product already has a photo you can use with the draft.',
     }
   }
   return {
     photoReady: false,
-    photoNote: 'No catalog photo is stored for this item. Add an original bakery photo before posting.',
+    photoNote: 'This product has no photo yet. Add an original bakery photo before posting.',
   }
 }
 
@@ -89,7 +89,7 @@ export function formatCampaignDetail(input: {
     return `${heading}\n${channel.body}`
   })
   return [
-    'Workspace draft. Approval records bakery review. Nothing is sent.',
+    'Draft. Nothing is posted or sent from here.',
     input.photoNote,
     input.planningNote,
     input.ownerNote ? `Owner note: ${input.ownerNote}` : '',

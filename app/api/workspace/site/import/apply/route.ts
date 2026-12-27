@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { readSitePage } from '@/lib/business-settings/server'
 import { requireWorkspaceActor } from '@/lib/workspace/session'
 import { getMongoWorkspaceStore } from '@/lib/workspace/mongoStore'
 import { applyWebsiteImport } from '@/lib/workspace/service'
@@ -16,7 +17,7 @@ export async function POST(request: Request) {
       body && typeof body === 'object' && !Array.isArray(body) ? (body as Record<string, unknown>).bakeryId : undefined
     )
     const store = await getMongoWorkspaceStore()
-    const result = await applyWebsiteImport(store, actor, input, bakeryId)
+    const result = await applyWebsiteImport(store, actor, input, bakeryId, process.env, readSitePage)
     return NextResponse.json(result)
   } catch (error) {
     return workspaceErrorResponse(error)

@@ -1,0 +1,203 @@
+/* Used on the landing page and inside the demo, so it doesn't rely on either page's styles. */
+.section {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+  gap: clamp(24px, 4vw, 64px);
+  align-items: center;
+  margin-top: 32px;
+  padding: clamp(24px, 4.5vw, 66px);
+  border-radius: 24px;
+  background: #233586;
+  scroll-margin-top: 90px;
+}
+
+.section > div:first-child h2 {
+  margin: 0;
+  color: white;
+  font: 400 clamp(32px, 3.2vw, 46px)/1.08 var(--display);
+  letter-spacing: -.045em;
+  text-wrap: balance;
+}
+
+.section > div:first-child p {
+  margin: 16px 0 0;
+  color: #e7ebff;
+}
+
+.section .panel {
+  display: grid;
+  gap: 16px;
+  padding: clamp(18px, 2.4vw, 30px);
+  border: 0;
+  border-radius: 16px;
+  background: white;
+  color: var(--ink);
+  line-height: 1.5;
+}
+
+.section .panel > *,
+.pair > * {
+  min-width: 0;
+}
+
+.section .panel h3 {
+  margin: 0;
+  font: 500 24px/1.2 var(--display);
+}
+
+.section .panel p {
+  margin: 0;
+  color: var(--quiet);
+  font-size: 15px;
+}
+
+.section .panel a {
+  display: inline;
+  color: var(--accent);
+  font-size: inherit;
+  text-decoration: underline;
+}
+
+.section label {
+  display: grid;
+  gap: 6px;
+  align-content: start;
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.section :is(input, select, textarea) {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid #8d93a5;
+  border-radius: 10px;
+  background: white;
+  color: var(--ink);
+  font: inherit;
+  font-size: 16px;
+  font-weight: 400;
+}
+
+.section textarea {
+  resize: vertical;
+}
+
+.pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  align-items: end;
+}
+
+.section .check {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  font-weight: 400;
+}
+
+.section .panel .check span {
+  font-weight: 400;
+}
+
+.section .check input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  min-height: 0;
+  margin: 2px 0 0;
+}
+
+.notice {
+  padding-top: 16px;
+  border-top: 1px solid var(--rule);
+  color: var(--quiet);
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+
+.section .panel .notice h3 {
+  margin: 0;
+  color: var(--ink);
+  font: 650 16px/1.4 var(--face);
+}
+
+.section .panel .notice ul {
+  display: grid;
+  gap: 6px;
+  margin: 8px 0 12px;
+  padding: 0;
+  list-style: none;
+}
+
+.notice strong {
+  color: var(--ink);
+}
+
+.trap {
+  position: absolute;
+  left: -9999px;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+
+.section .panel button {
+  justify-self: start;
+  min-height: 48px;
+  padding: 12px 22px;
+  border: 0;
+  border-radius: 11px;
+  background: var(--accent);
+  color: white;
+  font: 650 15px/1.4 var(--face);
+  cursor: pointer;
+}
+
+.section .panel button:hover {
+  background: #233692;
+}
+
+.section .panel button:disabled {
+  opacity: .6;
+  cursor: wait;
+}
+
+.section .panel .error p {
+  color: #a32626;
+  font-weight: 600;
+}
+
+.section :is(input, select, textarea, button, a, .panel, .error):focus-visible {
+  outline: 3px solid #f0b429;
+  outline-offset: 2px;
+}
+
+@media (max-width: 860px) {
+  .section {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 480px) {
+  .section {
+    padding: 24px 16px;
+  }
+
+  .pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .section .panel button {
+    width: 100%;
+  }
+}
+
+@media print {
+  .section {
+    display: none;
+  }
+}

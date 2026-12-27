@@ -6,7 +6,7 @@ export default function Header() {
       <SiteNav workspaceHref="/sign-in" />
       <div className="cutter-intro">
         <h1>Cookie cutter</h1>
-        <p>Design custom cookie cutters for 3D printing with real-time preview. STL export stays in this browser.</p>
+        <p>Design a custom cookie cutter, see it in 3D as you work, then download the file for your 3D printer.</p>
       </div>
     </header>
   )

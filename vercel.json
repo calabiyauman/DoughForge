@@ -1,5 +1,21 @@
 {
+  "crons": [
+    { "path": "/api/cron/event-scans", "schedule": "0 12 * * *" },
+    { "path": "/api/cron/connection-renewals", "schedule": "0 9 * * *" }
+  ],
   "functions": {
+    "app/api/workspace/assistant/route.ts": {
+      "maxDuration": 60
+    },
+    "app/api/workspace/connections/**": {
+      "maxDuration": 60
+    },
+    "app/api/workspace/settings/import/route.ts": {
+      "maxDuration": 60
+    },
+    "app/api/cron/connection-renewals/route.ts": {
+      "maxDuration": 60
+    },
     "app/**": {
       "maxDuration": 10
     }
