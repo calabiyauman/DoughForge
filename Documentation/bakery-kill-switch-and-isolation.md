@@ -21,11 +21,12 @@ Recognized values:
 - `analytics-intake` closes `POST /api/analytics/events`
 - `new-onboarding` blocks first-time bakery creation. Existing owners can still update their profile
 - `assistant` closes the bakery assistant page, chat and confirmations. Proposals waiting for confirmation can't be confirmed while it is closed
-- `email` stops customer order emails. Orders can still be confirmed and marked ready, and the screen says no email will be sent
+- `email` stops customer order emails and demo booking emails. Demos are still booked, and the page says the email wasn’t confirmed. Orders can still be confirmed and marked ready, and the screen says no email will be sent
 - `connections` stops connecting, syncing and renewing outside accounts such as Square. Disconnecting still works. See `Documentation/bakery-connections.md`
 - `admin-inbox` turns off the site owner's email page. Email still arrives in Resend. See `Documentation/admin-inbox.md`
-- `early-access` closes the early access form and refuses new requests. The owner can still view, export and delete earlier ones. See `Documentation/public-demo-and-early-access.md`
+- `early-access` closes the early access form and refuses new requests. It stops new demo bookings too. The owner can still view, export and delete earlier ones, and unsubscribe links always work. See `Documentation/public-demo-and-early-access.md`
 - `password-reset` stops reset emails and new-password links. Signing in still works. See `Documentation/account-password-reset.md`
+- `demo-booking` stops booking, moving and cancelling demos online. The early access form still works, without the demo step. The owner can still manage demos. See `Documentation/demo-booking.md`
 - `all`, `1`, `true`, `yes`, or `on` closes every listed surface
 - Comma-separated combinations are allowed, for example `public-shop,analytics-intake`
 

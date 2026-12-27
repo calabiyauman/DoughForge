@@ -8,6 +8,8 @@ export type EmailMessage = {
   text: string
   html: string
   idempotencyKey: string
+  // The content is base64.
+  attachments?: { filename: string; content: string; contentType: string }[]
 }
 export type SendResult =
   | { state: 'sent'; messageId: string }
@@ -21,16 +23,19 @@ export interface EmailProvider {
 
 const SEND_TIMEOUT = 10_000
 
-export function resendProvider(apiKey: string, request: typeof fetch = fetch): EmailProvider {
+export function resendProvider(apiKey: string, request: typeof fetch = fetch, timeout = SEND_TIMEOUT): EmailProvider {
   return {
-    async send({ from, to, replyTo, subject, text, html, idempotencyKey }) {
+    async send({ from, to, replyTo, subject, text, html, idempotencyKey, attachments }) {
       try {
         const response = await request('https://api.resend.com/emails', {
           method: 'POST',
           headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json', 'Idempotency-Key': idempotencyKey },
-          body: JSON.stringify({ from, to: [to], subject, text, html, ...(replyTo && { reply_to: replyTo }) }),
+          body: JSON.stringify({
+            from, to: [to], subject, text, html, ...(replyTo && { reply_to: replyTo }),
+            ...(attachments && { attachments: attachments.map(({ filename, content, contentType }) => ({ filename, content, content_type: contentType })) }),
+          }),
           redirect: 'error',
-          signal: AbortSignal.timeout(SEND_TIMEOUT),
+          signal: AbortSignal.timeout(timeout),
         })
         if (response.ok) {
           const result = await response.json()

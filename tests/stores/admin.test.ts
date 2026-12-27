@@ -20,6 +20,9 @@ import { PASSWORD_TRIES, type Auth } from '@/lib/admin/password'
 import { tidyRollout, rolloutRequests } from '@/lib/admin/rollout'
 import { allowedSession, setAccountSuspended, setBakerySuspended } from '@/lib/admin/suspension'
 import { assistantAccess } from '@/lib/assistant/access'
+import { demoBooking } from '@/lib/demoBooking/handlers'
+import { demoStore } from '@/lib/demoBooking/store'
+import { CONSENT_VERSION } from '@/lib/earlyAccess/consent'
 import { EARLY_ACCESS_CONTACT } from '@/lib/earlyAccess/contact'
 import { requestEarlyAccess } from '@/lib/earlyAccess/handlers'
 import { createEarlyAccessStore } from '@/lib/earlyAccess/store'
@@ -91,7 +94,7 @@ async function withOwner(flags: Record<string, string> = {}, ownerFirst = false)
 }
 
 const request = (name: string) => ({
-  name, email: `${name}@example.test`, bakeryName: `${name} bakery`, locations: 1, pointOfSale: 'None' as const, help: 'PRIVATE help text', marketingOptIn: false,
+  name, email: `${name}@example.test`, bakeryName: `${name} bakery`, agreedTo: null,
 })
 
 test('only a listed site owner gets in, and everyone else gets the same plain 404', async () => {
@@ -152,6 +155,33 @@ test('the owner is refused from another site, with the wrong type, or with too m
   assert.equal((await send(owner.cookie, { ...body, reason: 'x'.repeat(20_000) })).status, 413)
   for (const bad of ['not json', { action: 'delete-account', target: baker.id }, { action: 'suspend-account' }]) assert.equal((await send(owner.cookie, bad)).status, 400)
   assert.ok(await session(baker.cookie))
+})
+
+test('the owner can unsubscribe and delete people on the list, and both are logged without their email', async () => {
+  const { send, signUp, owner, earlyAccess, db, mongo } = await withOwner()
+  const baker = await signUp('baker')
+  await earlyAccess.save({ ...request('rosa'), agreedTo: CONSENT_VERSION })
+  const demos = demoStore(db)
+  await demos.request('demo-1', { email: 'rosa@example.test', name: 'rosa', bakeryName: '' }, { phone: '', timeZone: 'UTC' })
+  const target = requestKey('rosa@example.test')
+  for (const body of [{ action: 'stop-marketing', target }, { action: 'delete-request', target }, { action: 'cancel-demo', target: 'demo-1' }, { action: 'save-demo-settings', target: 'settings' }]) {
+    for (const cookie of ['', baker.cookie]) assert.deepEqual([(await send(cookie, body)).status, (await send(cookie, body)).text], [404, 'Not found'])
+  }
+  assert.equal((await send(owner.cookie, { action: 'stop-marketing', target })).status, 200)
+  assert.ok((await earlyAccess.list())[0].unsubscribedAt)
+
+  const nextMonth = new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10)
+  assert.equal((await send(owner.cookie, { action: 'set-demo-time', target: 'demo-1', date: nextMonth, time: '10:00' })).status, 200)
+  // They'd turn up to a demo nobody told them was off.
+  assert.match((await send(owner.cookie, { action: 'delete-request', target })).body.error, /demo coming up/)
+  assert.equal((await earlyAccess.list()).length, 1)
+  assert.equal((await send(owner.cookie, { action: 'cancel-demo', target: 'demo-1' })).status, 200)
+  assert.equal((await send(owner.cookie, { action: 'delete-request', target })).status, 200)
+  assert.deepEqual([await earlyAccess.list(), await demos.list()], [[], []])
+  assert.doesNotMatch(JSON.stringify(mongo.collection('adminAudit').docs), /rosa/)
+  assert.deepEqual((await auditLog(db, 1)).rows.map(({ action, outcome }) => [action, outcome]).sort(), [
+    ['cancel-demo', 'done'], ['delete-request', 'done'], ['delete-request', 'failed'], ['set-demo-time', 'done'], ['stop-marketing', 'done'],
+  ])
 })
 
 test('suspending an account ends every session at once, and only a reactivation lets it back', async () => {
@@ -421,7 +451,12 @@ test('with invite-only and early access both on, joining the list lets nobody in
   assert.ok(asked.ok)
   // Asking twice gets the same answer, so it doesn't say who is on the list.
   const again = await ask('rosa')
-  assert.deepEqual([again.status, await again.text()], [asked.status, await asked.text()])
+  const { message, demoToken } = await asked.json()
+  assert.deepEqual([again.status, (await again.json()).message], [asked.status, message])
+  const demo = await demoBooking({ env, db: async () => db })(new Request(`${site}/api/demo`, {
+    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'ask', token: demoToken }),
+  }))
+  assert.deepEqual(await demo.json(), { asked: true })
   assert.equal((await accountCounts(auth)).total, 1)
   assert.equal(mongo.collection('signupInvites').docs.length, 0)
   const refused = await signUp('rosa')

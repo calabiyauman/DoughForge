@@ -1,4 +1,7 @@
 import type { Db } from 'mongodb'
+import { demoAdminAction } from '@/lib/demoBooking/admin'
+import type { DemoSender } from '@/lib/demoBooking/email'
+import { demoStore } from '@/lib/demoBooking/store'
 import type { EarlyAccessStore } from '@/lib/earlyAccess/types'
 import { normalizeEmail } from '@/lib/earlyAccess/validation'
 import { isEmailAddress } from '@/lib/orderEmail/config'
@@ -47,7 +50,10 @@ function targetTypeOf(action: AdminActionName): TargetType {
   switch (action) {
     case 'suspend-account': case 'reactivate-account': case 'sign-out-account': return 'account'
     case 'suspend-bakery': case 'reactivate-bakery': case 'set-bakery-budget': case 'add-bakery-note': case 'delete-bakery-note': return 'bakery'
-    case 'invite-person': case 'remove-invite': case 'create-invite': case 'decline-request': case 'reopen-request': return 'request'
+    case 'invite-person': case 'remove-invite': case 'create-invite': case 'decline-request': case 'reopen-request':
+    case 'delete-request': case 'stop-marketing': return 'request'
+    case 'export-marketing-list': return 'list'
+    case 'save-demo-settings': case 'set-demo-time': case 'cancel-demo': case 'finish-demo': case 'note-demo': return 'demo'
     default: {
       const exhaustive: never = action
       return exhaustive
@@ -55,12 +61,13 @@ function targetTypeOf(action: AdminActionName): TargetType {
   }
 }
 
-export function adminActions({ actor, auth, db, earlyAccess, env = process.env }: {
+export function adminActions({ actor, auth, db, earlyAccess, env = process.env, demoEmails }: {
   actor: () => Promise<WorkspaceActor | null>
   auth: () => Promise<Auth>
   db: () => Promise<Db>
   earlyAccess: () => Promise<EarlyAccessStore>
   env?: Env
+  demoEmails?: DemoSender
 }) {
   async function run(request: Request, owner: WorkspaceActor): Promise<AdminResult> {
     const input = await readSmallJson(request, 16_384)
@@ -128,9 +135,10 @@ export function adminActions({ actor, auth, db, earlyAccess, env = process.env }
         await record(() => deleteNote(store, targetId, noteId))
         return { message: 'Note deleted.' }
       }
-      case 'invite-person': case 'remove-invite': case 'create-invite': case 'decline-request': case 'reopen-request': {
+      case 'invite-person': case 'remove-invite': case 'create-invite': case 'decline-request': case 'reopen-request': case 'delete-request': case 'stop-marketing': {
         const invites = inviteStore(store)
-        const found = (await rolloutPeople(await earlyAccess(), invites)).find(({ key }) => key === targetId)
+        const list = await earlyAccess()
+        const found = (await rolloutPeople(list, invites)).find(({ key }) => key === targetId)
         const showLink = ({ token }: { token: string }): AdminResult => {
           const origin = new URL(env.BETTER_AUTH_URL?.trim() || request.headers.get('origin') || request.url).origin
           return { message: 'Copy this link now. It won’t be shown again.', link: inviteLink(origin, token) }
@@ -161,12 +169,26 @@ export function adminActions({ actor, auth, db, earlyAccess, env = process.env }
           case 'reopen-request':
             await record(() => invites.reopen(targetId))
             return { message: 'Set back to new. Any unused invite link has stopped working.' }
+          case 'delete-request':
+            if (found.direct) throw new WorkspaceValidationError(['This person was invited by you. Remove the invite under Rollout & invites.'])
+            await record(async () => {
+              await demoStore(store).forget(found.email)
+              await invites.forget([targetId])
+              await list.remove(found.email)
+            })
+            return { message: `Deleted ${found.email}.` }
+          case 'stop-marketing':
+            await record(() => list.unsubscribe(targetId))
+            return { message: `${found.email} won’t be in the marketing download.` }
           default: {
             const exhaustive: never = action
             return exhaustive
           }
         }
       }
+      case 'export-marketing-list': throw new WorkspaceValidationError(['Download the list from the early-access page.'])
+      case 'save-demo-settings': case 'set-demo-time': case 'cancel-demo': case 'finish-demo': case 'note-demo':
+        return demoAdminAction(action, targetId, body, { db: store, env, record, sender: demoEmails })
       default: {
         const exhaustive: never = action
         return exhaustive

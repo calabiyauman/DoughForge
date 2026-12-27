@@ -60,6 +60,7 @@ test('kill switch defaults to a safe open state', () => {
     'early-access',
     'admin-inbox',
     'password-reset',
+    'demo-booking',
   ])
 })
 

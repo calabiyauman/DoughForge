@@ -20,6 +20,11 @@ export async function getMongoClient(): Promise<MongoClient> {
       maxPoolSize: 5,
       minPoolSize: 0,
       maxIdleTimeMS: 20_000,
+      // The driver waits 30 seconds by default, longer than Vercel lets most requests run, so
+      // people saw a hung page and nothing was logged. This leaves time to answer them. A database
+      // failover can take longer than this. Requests made during one fail, and work when retried.
+      serverSelectionTimeoutMS: 5_000,
+      connectTimeoutMS: 5_000,
     })
   }
   return global.doughforgeMongoClient

@@ -48,13 +48,13 @@ export default async function RolloutPage() {
         <ul className={styles.list}>
           {requests.map(({ key, name, email, bakeryName, createdAt, direct, ...state }) => (
             <li key={key} className="card">
-              <h2>{bakeryName} <Tag stopped={state.status === 'declined'}>{statusLabel(state)}</Tag></h2>
+              <h2>{bakeryName || name || email} <Tag stopped={state.status === 'declined'}>{statusLabel(state)}</Tag></h2>
               <p>
-                {name} · {email} · {direct ? 'Invited by you' : 'Asked'} {showDate(createdAt)}
+                {name ? `${name} · ` : ''}{email} · {direct ? 'Invited by you' : 'Asked'} {showDate(createdAt)}
                 {state.status === 'invited' && state.linkExpiresAt ? ` · Link ${state.linkExpiresAt > new Date() ? 'works until' : 'expired'} ${showDate(state.linkExpiresAt)}` : ''}
                 {state.status === 'joined' && state.updatedAt ? ` · Joined ${showDate(state.updatedAt)}` : ''}
               </p>
-              <RolloutActions requestKey={key} bakeryName={bakeryName} status={state.status} direct={direct} />
+              <RolloutActions requestKey={key} bakeryName={bakeryName || name || email} status={state.status} direct={direct} />
             </li>
           ))}
         </ul>

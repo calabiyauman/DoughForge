@@ -5,13 +5,12 @@ export interface EarlyAccessContact {
   contactEmail: string
 }
 
-// The early access form needs both of these. Visitors see them next to the form.
-// operatorName: the person or business collecting the requests.
-// contactEmail: an inbox someone reads. People write to it to be removed from the list.
-// Before setting EARLY_ACCESS_ENABLED=true: the state has approved the LLC under this exact
-// name, and the inbox receives mail. This is separate from lib/legal.ts.
+// The one place to change who runs the early access form and demo bookings.
+// operatorName: visitors see it next to the form. Use the trading name, not a company name,
+// until the company legally exists. This is separate from lib/legal.ts.
+// contactEmail: an inbox someone reads. Removal requests, replies and booking notices go here.
 export const EARLY_ACCESS_CONTACT: EarlyAccessContact = {
-  operatorName: 'DoughForge LLC',
+  operatorName: 'DoughForge',
   contactEmail: 'hello@doughforge.com',
 }
 

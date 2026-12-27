@@ -4,7 +4,7 @@ import { isKillSwitchSurfaceDisabled } from '@/lib/workspace/killSwitch'
 type Env = Record<string, string | undefined>
 
 // Links are built from this and never from the request, whose Host header anyone can set.
-function siteOrigin(value: string | undefined): string | null {
+export function siteOrigin(value: string | undefined): string | null {
   try {
     const url = new URL(value?.trim() ?? '')
     return url.protocol === 'https:' || (url.protocol === 'http:' && url.hostname === 'localhost') ? url.origin : null

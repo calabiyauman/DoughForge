@@ -1,39 +1,32 @@
-import { createHmac } from 'node:crypto'
+import type { Db } from 'mongodb'
 import { siteOwner } from '@/lib/admin/access'
+import { audited } from '@/lib/admin/audit'
 import { plainNotFound } from '@/lib/admin/request'
-import { WorkspaceError, WorkspaceValidationError } from '@/lib/workspace/errors'
+import { openDemos } from '@/lib/demoBooking/handlers'
+import { bookingToken } from '@/lib/demoBooking/tokens'
+import { siteOrigin } from '@/lib/passwordReset/config'
+import { isWorkspaceConfigured } from '@/lib/workspace/config'
+import { orUnavailable, withDeadline } from '@/lib/workspace/deadline'
+import { WorkspaceError, WorkspaceNotFoundError } from '@/lib/workspace/errors'
 import { workspaceErrorResponse } from '@/lib/workspace/http'
 import type { WorkspaceActor } from '@/lib/workspace/types'
 import type { EarlyAccessContact } from './contact'
-import { earlyAccessCsv } from './csv'
+import { marketingCsv } from './csv'
 import { openEarlyAccess } from './gate'
+import { HOUR, turnCounter } from './limits'
+import { PRIVATE_HEADERS, readOwnJson, visitorKey } from './request'
+import { createEarlyAccessStore } from './store'
 import type { EarlyAccessStore } from './types'
-import { normalizeEmail, parseEarlyAccess } from './validation'
+import { unsubscribeKey, unsubscribeLink } from './unsubscribe'
+import { parseEarlyAccess } from './validation'
 
 type Env = Record<string, string | undefined>
-const PRIVATE = { 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' }
 
 // The same words for a new email and one already on the list, so nobody can check who signed up.
 const SAVED = 'You’re on the early access list. If you asked before, we kept your first answers.'
 
-async function readOwnJson(request: Request): Promise<unknown> {
-  if (request.headers.get('content-type')?.split(';')[0].trim() !== 'application/json' || request.headers.get('sec-fetch-site') === 'cross-site') {
-    throw new WorkspaceError(403, 'forbidden', 'Use the form on the DoughForge website.')
-  }
-  const text = await request.text()
-  if (text.length > 8_192) throw new WorkspaceError(413, 'request_too_large', 'That’s too much text. Shorten your answers and try again.')
-  try {
-    return JSON.parse(text)
-  } catch {
-    return null
-  }
-}
-
-// Vercel sets this header itself, so a visitor can't choose it. The address is never stored.
-function visitorKey(request: Request, secret: string): string {
-  const address = request.headers.get('x-forwarded-for')?.split(',')[0].trim() || 'unknown'
-  return createHmac('sha256', secret).update(`early-access:${address}`).digest('hex')
-}
+const COUNT_DEADLINE_MS = 1_500
+const UNSUBSCRIBES_HOURLY = 30
 
 export function requestEarlyAccess({ env, contact, store, count }: {
   env: Env
@@ -45,9 +38,10 @@ export function requestEarlyAccess({ env, contact, store, count }: {
     try {
       if (!openEarlyAccess(env, contact)) throw new WorkspaceError(503, 'early_access_closed', 'Early access isn’t open yet. Nothing was saved.')
       const input = parseEarlyAccess(await readOwnJson(request))
-      try {
+      const secret = env.BETTER_AUTH_SECRET ?? ''
+      await orUnavailable('We couldn’t confirm that your request was saved. Please try again. Sending it twice is fine.', async () => {
         const list = await store()
-        const turn = await list.takeTurn(visitorKey(request, env.BETTER_AUTH_SECRET ?? ''))
+        const turn = await list.takeTurn(visitorKey(request, secret))
         switch (turn) {
           case 'ok': break
           case 'visitor-limit': throw new WorkspaceError(429, 'too_many_requests', 'Too many requests from your connection. Nothing was saved. Try again in an hour.')
@@ -58,47 +52,63 @@ export function requestEarlyAccess({ env, contact, store, count }: {
           }
         }
         await list.save(input)
-      } catch (error) {
-        if (error instanceof WorkspaceError) throw error
-        // The name only: a database error can quote the record it was given.
-        console.error('Early access storage failed:', error instanceof Error ? error.name : 'unknown error')
-        throw new WorkspaceError(503, 'storage_unavailable', 'We couldn’t confirm that your request was saved. Please try again later.')
-      }
+      })
       // Counted for repeats too. Only the total is kept, and a failure here doesn't undo the request.
-      await count().catch(() => undefined)
-      return Response.json({ message: SAVED }, { headers: PRIVATE })
+      await withDeadline(count(), COUNT_DEADLINE_MS).catch(() => undefined)
+      const demoToken = openDemos(env, contact) ? bookingToken(secret, input) : null
+      return Response.json({ message: SAVED, demoToken }, { headers: PRIVATE_HEADERS })
     } catch (error) {
       return workspaceErrorResponse(error)
     }
   }
 }
 
-export function manageEarlyAccess({ env, actor, store }: {
+// Works while the form is closed and whatever is switched off: people must always be able to stop
+// marketing. The answer never says whether the address is on the list.
+export function unsubscribe({ env, db }: { env: Env; db: () => Promise<Db> }) {
+  return async (request: Request): Promise<Response> => {
+    try {
+      const body = await readOwnJson(request)
+      const secret = env.BETTER_AUTH_SECRET ?? ''
+      const key = unsubscribeKey(secret, body && typeof body === 'object' && 'token' in body ? body.token : null)
+      if (!key) throw new WorkspaceNotFoundError('This link doesn’t work. Check that you opened all of it, or email us and we’ll take you off.')
+      const failed = 'We couldn’t confirm that you’re unsubscribed. Please try again.'
+      if (!isWorkspaceConfigured(env)) throw new WorkspaceError(503, 'storage_unavailable', failed)
+      await orUnavailable(failed, async () => {
+        const database = await db()
+        if (await turnCounter(database)(`unsubscribe:${visitorKey(request, secret)}`, HOUR) > UNSUBSCRIBES_HOURLY) {
+          throw new WorkspaceError(429, 'too_many_requests', 'Too many tries from your connection. Please wait an hour and try again.')
+        }
+        await createEarlyAccessStore(database).unsubscribe(key)
+      })
+      return Response.json({ unsubscribed: true }, { headers: PRIVATE_HEADERS })
+    } catch (error) {
+      return workspaceErrorResponse(error)
+    }
+  }
+}
+
+export function exportMarketingList({ env, actor, store, db }: {
   env: Env
   actor: () => Promise<WorkspaceActor | null>
   store: () => Promise<EarlyAccessStore>
+  db: () => Promise<Db>
 }) {
-  return {
-    async exportCsv(): Promise<Response> {
-      try {
-        if (!await siteOwner(actor, env)) return plainNotFound()
-        return new Response(earlyAccessCsv(await (await store()).list()), {
-          headers: { ...PRIVATE, 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': 'attachment; filename="early-access.csv"' },
-        })
-      } catch (error) {
-        return workspaceErrorResponse(error)
-      }
-    },
-    async remove(request: Request): Promise<Response> {
-      try {
-        if (!await siteOwner(actor, env)) return plainNotFound()
-        const body = await readOwnJson(request)
-        const email = normalizeEmail(body && typeof body === 'object' && 'email' in body ? body.email : '')
-        if (!email) throw new WorkspaceValidationError(['Choose a request to delete.'])
-        return Response.json({ deleted: await (await store()).remove(email) }, { headers: PRIVATE })
-      } catch (error) {
-        return workspaceErrorResponse(error)
-      }
-    },
+  return async (): Promise<Response> => {
+    try {
+      const owner = await siteOwner(actor, env)
+      if (!owner) return plainNotFound()
+      const origin = siteOrigin(env.BETTER_AUTH_URL)
+      const secret = env.BETTER_AUTH_SECRET ?? ''
+      const target = { actorId: owner.userId, action: 'export-marketing-list', targetType: 'list', targetId: 'marketing', reason: '', detail: '' } as const
+      const file = await audited(await db(), target, async () => (
+        marketingCsv(await (await store()).list(), email => origin ? unsubscribeLink(origin, secret, email) : '')
+      ))
+      return new Response(file, {
+        headers: { ...PRIVATE_HEADERS, 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': 'attachment; filename="doughforge-marketing-list.csv"' },
+      })
+    } catch (error) {
+      return workspaceErrorResponse(error)
+    }
   }
 }

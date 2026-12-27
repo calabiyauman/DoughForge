@@ -1,4 +1,5 @@
 import type { Db } from 'mongodb'
+import { ensureDemoIndexes } from '@/lib/demoBooking/store'
 import { getMongoDb } from '@/lib/workspace/mongo'
 import { getMongoWorkspaceStore } from '@/lib/workspace/mongoStore'
 
@@ -36,5 +37,6 @@ export async function ensureAdminIndexes(db: Db) {
     db.collection('assistantUsage').createIndex({ day: 1 }),
     db.collection('user').createIndex({ createdAt: -1 }),
     db.collection('session').createIndex({ updatedAt: -1 }),
+    ensureDemoIndexes(db),
   ])
 }

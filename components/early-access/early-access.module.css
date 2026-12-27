@@ -119,10 +119,11 @@
   overflow-wrap: anywhere;
 }
 
-.section .panel .notice h3 {
-  margin: 0;
+.notice summary {
+  padding: 10px 0;
   color: var(--ink);
-  font: 650 16px/1.4 var(--face);
+  font: 650 15px/1.6 var(--face);
+  cursor: pointer;
 }
 
 .section .panel .notice ul {

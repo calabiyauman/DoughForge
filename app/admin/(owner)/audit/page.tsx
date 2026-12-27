@@ -7,6 +7,7 @@ import { adminDb } from '@/lib/admin/database'
 import { inviteStore } from '@/lib/admin/invites'
 import { rolloutPeople } from '@/lib/admin/rollout'
 import { getAuth } from '@/lib/auth'
+import { demoStore } from '@/lib/demoBooking/store'
 import { earlyAccessStore } from '@/lib/earlyAccess/store'
 
 export const dynamic = 'force-dynamic'
@@ -30,18 +31,22 @@ export default async function AuditPage({ searchParams }: { searchParams: { page
   const [db, auth] = await Promise.all([adminDb(), getAuth()])
   const { rows, total } = await auditLog(db, page)
   const ids = (type: AuditRow['targetType']) => rows.filter(({ targetType }) => targetType === type).map(({ targetId }) => targetId)
-  const [accounts, bakeries, requests] = await Promise.all([
+  const [accounts, bakeries, requests, demos] = await Promise.all([
     people(auth, [...rows.map(({ actorId }) => actorId), ...ids('account')]),
     bakeryNames(db, ids('bakery')),
     ids('request').length ? earlyAccessStore().then(store => rolloutPeople(store, inviteStore(db))) : [],
+    ids('demo').length ? demoStore(db).list() : [],
   ])
-  const requestNames = new Map(requests.map(({ key, bakeryName }) => [key, bakeryName]))
+  const requestNames = new Map(requests.map(({ key, name, bakeryName, email }) => [key, bakeryName || name || email]))
+  const demoNames = new Map(demos.map(({ _id, name, bakeryName, email }) => [_id, bakeryName || name || email]))
 
   function targetName({ targetType, targetId }: AuditRow): string {
     switch (targetType) {
       case 'account': return accounts.get(targetId)?.email ?? `Deleted account ${targetId}`
       case 'bakery': return bakeries.get(targetId) ?? `Deleted bakery ${targetId}`
       case 'request': return requestNames.get(targetId) ?? 'Deleted request or invite'
+      case 'list': return 'Early-access list'
+      case 'demo': return targetId === 'settings' ? 'Demo hours and settings' : demoNames.get(targetId) ?? 'Deleted demo'
       default: {
         const exhaustive: never = targetType
         return exhaustive

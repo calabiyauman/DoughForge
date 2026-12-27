@@ -168,7 +168,12 @@ class FakeCollection {
   async findOneAndUpdate(filter: Doc, update: Doc, { upsert = false } = {}) {
     await yieldToOthers()
     let doc = this.docs.find(entry => this.matches(entry, filter))
-    if (doc) this.change(doc, update)
+    if (doc) {
+      const next = this.copy(doc)
+      this.change(next, update)
+      if (this.taken(next, doc)) throw new MongoServerError({ message: 'E11000 duplicate key error', code: 11000 })
+      this.docs[this.docs.indexOf(doc)] = doc = next
+    }
     else if (upsert) {
       doc = this.copy(Object.fromEntries(Object.entries(filter).filter(([key]) => !key.includes('.'))))
       this.change(doc, update, true)
@@ -187,7 +192,7 @@ class FakeCollection {
     await yieldToOthers()
     const index = this.docs.findIndex(entry => this.matches(entry, filter))
     if (index < 0) {
-      if (upsert) this.add(next)
+      if (upsert) this.add('_id' in filter ? { _id: filter._id, ...next } : next)
       return { acknowledged: true, matchedCount: 0, modifiedCount: 0 }
     }
     this.docs[index] = this.copy({ _id: this.docs[index]._id, ...next })

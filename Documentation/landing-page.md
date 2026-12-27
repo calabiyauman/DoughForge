@@ -32,6 +32,7 @@ This doesn't change the privacy and terms pages, consent wording, warnings befor
 
 What changed:
 
+- **Early access form** asks for an email, with name and bakery name optional. After someone joins, a window offers a demo. See [Demo booking](demo-booking.md).
 - **Early access** (home page and demo) now says "Keep your products, orders, stock and sales in one place."
 - **Sign-in and sign-up:** removed the note about browser records and the mentions of workspace configuration. Sign-up says that anything made in the demo won't carry over.
 - **Public shops and sites:** closed and unavailable pages no longer show setting names, storage or deploy notes. Bakery sites no longer tell visitors that details were imported.

@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import type { Db } from 'mongodb'
+import { DEMO_ADMIN_ACTIONS } from '@/lib/demoBooking/adminActions'
 import { QUERY_MS } from './database'
 
 export const AUDIT_MONTHS = 24
@@ -9,9 +10,11 @@ export const ADMIN_ACTIONS = [
   'suspend-account', 'reactivate-account', 'sign-out-account',
   'suspend-bakery', 'reactivate-bakery', 'set-bakery-budget', 'add-bakery-note', 'delete-bakery-note',
   'invite-person', 'remove-invite', 'create-invite', 'decline-request', 'reopen-request',
+  'delete-request', 'stop-marketing', 'export-marketing-list',
+  ...DEMO_ADMIN_ACTIONS,
 ] as const
 export type AdminActionName = (typeof ADMIN_ACTIONS)[number]
-export type TargetType = 'account' | 'bakery' | 'request'
+export type TargetType = 'account' | 'bakery' | 'request' | 'list' | 'demo'
 
 // IDs only. Names and emails are looked up when the log is shown, so deleting them
 // elsewhere removes them here too.
@@ -89,6 +92,14 @@ export function actionLabel(action: AdminActionName): string {
     case 'create-invite': return 'Created an invite link'
     case 'decline-request': return 'Declined a request'
     case 'reopen-request': return 'Set a request back to new'
+    case 'delete-request': return 'Deleted a request'
+    case 'stop-marketing': return 'Unsubscribed someone'
+    case 'export-marketing-list': return 'Downloaded the marketing list'
+    case 'save-demo-settings': return 'Changed demo settings'
+    case 'set-demo-time': return 'Set a demo time'
+    case 'cancel-demo': return 'Cancelled or closed a demo'
+    case 'finish-demo': return 'Marked a demo done or no-show'
+    case 'note-demo': return 'Changed a demo note'
     default: {
       const exhaustive: never = action
       return exhaustive

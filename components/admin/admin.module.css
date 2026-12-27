@@ -130,6 +130,86 @@
   box-shadow: none !important;
 }
 
+.plain {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.plain legend {
+  margin-bottom: 8px;
+  padding: 0;
+  font: 700 18px/1.4 Arial, sans-serif;
+}
+
+.plain p {
+  margin: 0;
+}
+
+.plain > button {
+  justify-self: start;
+}
+
+.day {
+  display: grid;
+  grid-template-columns: 120px minmax(0, 1fr);
+  gap: 8px 16px;
+  align-items: start;
+  padding: 12px 0;
+  border-top: 1px solid #e4e2d8;
+}
+
+.day > div {
+  display: grid;
+  gap: 10px;
+  justify-items: start;
+}
+
+.range {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px;
+}
+
+.range label {
+  flex: 0 1 180px;
+}
+
+.numbers {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 14px;
+}
+
+.choice {
+  display: flex !important;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+}
+
+.choice input {
+  flex: none;
+  width: 20px !important;
+  height: 20px;
+  min-height: 0 !important;
+  margin: 0 !important;
+}
+
+@media (max-width: 560px) {
+  .day {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .range label {
+    flex: 1 1 120px;
+  }
+}
+
 .link {
   font-family: Consolas, monospace !important;
   font-size: 14px !important;

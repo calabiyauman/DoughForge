@@ -154,7 +154,7 @@ test('demo code cannot reach the database, sessions, email, Square or OpenAI', (
   // backend it replaces, the signed-in chat session and public trend feeds.
   const network = files.filter((file) => /\.tsx?$/.test(file) && /\bfetch\(|XMLHttpRequest|sendBeacon|WebSocket/.test(read(file)))
   assert.deepEqual(network.sort(), [
-    'components/early-access/EarlyAccess.tsx', 'components/workspace/assistant/session.ts', 'components/workspace/backend.tsx',
+    'components/demo-booking/demoRequest.ts', 'components/early-access/EarlyAccess.tsx', 'components/workspace/assistant/session.ts', 'components/workspace/backend.tsx',
     'lib/trends/http.ts',
   ])
   assert.doesNotMatch(files.filter((file) => file.startsWith('lib/demo/') || file.startsWith('components/demo/')).map(read).join('\n'),

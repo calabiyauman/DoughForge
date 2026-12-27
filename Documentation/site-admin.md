@@ -20,7 +20,8 @@ An account ID belongs to the database it was created in. If the local and live s
 | `/admin/accounts` | Search people. Suspend, reactivate, or sign out everywhere |
 | `/admin/bakeries` | Search bakeries. Each one shows people, services, counts, AI use, budget and private notes. Suspend or reactivate |
 | `/admin/rollout` | Invite someone, early-access status and invite links |
-| `/admin/early-access` | The request list and CSV export. See `public-demo-and-early-access.md` |
+| `/admin/early-access` | The request list with search, marketing choice, demo and invite status. Unsubscribe or delete someone, and download the marketing list. See `public-demo-and-early-access.md` |
+| `/admin/demos` | Demos waiting for a time, coming up and past. Hours and settings are at `/admin/demos/hours`. See `demo-booking.md` |
 | `/admin/inbox` | Email. Built separately |
 | `/admin/analytics` | Page views |
 | `/admin/audit` | Every change made here |
@@ -29,7 +30,7 @@ Not included: signing in as someone else, deleting accounts, and anything showin
 
 ## How access is checked
 
-- Every page and the one admin API (`POST /api/admin/actions`) check for the owner on the server themselves. Everyone else gets a plain 404, with a page title that doesn't name the page.
+- Every page, `POST /api/admin/actions` and the marketing list download check for the owner on the server themselves. Everyone else gets a plain 404, with a page title that doesn't name the page.
 - Changes must come from DoughForge's own pages, as JSON under 16 KB.
 - Suspending, reactivating and signing out everywhere need a reason and the owner's password again. Better Auth checks the password. Five wrong ones block these actions for up to 15 minutes.
 - Pages and answers are never cached, indexed or shown inside another site.
@@ -69,7 +70,7 @@ AI cost is our estimate for the bakery assistant only. It leaves out Recipe Lab 
 - Each request is new, invited, joined or declined. This is stored apart from the request, under a hash of the email.
 - An invite link makes one account and lasts 14 days. Only a hash of it is stored, so it's shown once. A new link replaces the last unused one. Declining, or setting back to new, stops it.
 - Links aren't tied to an email address: anyone with the link can use it once. DoughForge doesn't send them.
-- Deleting a request removes its status and unused link the next time the rollout page opens.
+- Deleting a request removes its status, its unused link and the person’s demo history. If they have a demo coming up, cancel it first, so they’re told.
 - `SIGNUP_INVITE_ONLY=true` makes sign-up need a link, enforced on the server. The link is checked before the email is looked up, so without a working one the answer is the same whether or not the email has an account. Someone with a working link is still told if their email is taken, and can use the link with another. Existing accounts can still sign in. Any other value, or none, leaves sign-up open as it is today.
 
 ### Invite-only with early access
@@ -83,7 +84,7 @@ The two settings are separate. Joining the early-access list never creates an ac
 | unset | either | Form or "Opening soon" | The usual sign-up form | "Create one" |
 
 - A missing, cut-short, expired or used link gets the same page, with the reason. A working link shows the sign-up form in every case.
-- The second row suits a launch before the LLC is approved: you can invite people while the public form stays closed.
+- The second row lets you invite people while the public form stays closed.
 - These pages read the settings when the site is built, so redeploy after changing either one. The server checks both again on every request. If you add `early-access` to `DOUGHFORGE_KILL_SWITCH`, redeploy so the links to the form go too.
 
 ## Page views
@@ -102,9 +103,11 @@ The two settings are separate. Joining the early-access list never creates an ac
 | `accountAccess` | Suspended or not | Until changed |
 | `bakeryControls`, `bakeryNotes` | Suspension, budget, private notes | Until the bakery is deleted |
 | `earlyAccessRollout` | Request or invite status | As long as the request or invited person |
-| `invitedPeople` | Name, email and bakery of people invited without a request | 12 months, or until removed |
+| `invitedPeople` | Name, email and bakery of people invited without a request | 24 months, or until removed |
 | `signupInvites` | Hashed invite links | As long as the request, or until the link expires if that's later |
 | `adminAudit` | Who, what, target, reason, time and outcome | 24 months |
+| `marketingOptOuts` | A hash of each unsubscribed email, and when | No end date |
+| `demos`, `demoSettings` | Demo bookings and requests, and your hours | 12 months after the demo or request; settings until changed |
 | `adminLimits` | Password tries | 15 minutes |
 
 The admin log is only ever added to. An entry is saved before each change, so a change that can't be logged doesn't happen. It stores IDs, and names are looked up when it's shown. Reasons are kept as typed, so leave customer details out of them.

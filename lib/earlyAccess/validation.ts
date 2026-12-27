@@ -1,12 +1,13 @@
 import { isEmailAddress } from '@/lib/orderEmail/config'
 import { WorkspaceValidationError } from '@/lib/workspace/errors'
-import { MAX_HELP, MAX_LOCATIONS, POINTS_OF_SALE, TRAP_FIELD, type EarlyAccessInput } from './types'
+import { isConsentVersion } from './consent'
+import { TRAP_FIELD, type EarlyAccessInput } from './types'
 
 export function normalizeEmail(value: unknown): string {
   return typeof value === 'string' ? value.normalize('NFKC').trim().toLowerCase() : ''
 }
 
-function clean(value: unknown): string {
+export function cleanText(value: unknown): string {
   return typeof value === 'string' ? value.replace(/[\p{Cc}\p{Cf}\s]+/gu, ' ').trim() : ''
 }
 
@@ -18,24 +19,17 @@ export function parseEarlyAccess(value: unknown): EarlyAccessInput {
   }
 
   const issues: string[] = []
-  const text = (field: string, label: string, max: number, required = true) => {
-    const result = clean(record[field])
-    if (required && !result) issues.push(`Enter ${label}.`)
+  const text = (field: string, label: string, max: number) => {
+    const result = cleanText(record[field])
     if (result.length > max) issues.push(`Keep ${label} to ${max} characters or fewer.`)
     return result
   }
-  const name = text('name', 'your name', 80)
   const email = normalizeEmail(record.email)
   if (!isEmailAddress(email)) issues.push('Enter an email address, such as name@example.com.')
+  const name = text('name', 'your name', 80)
   const bakeryName = text('bakeryName', 'your bakery’s name', 120)
-  const locations = Number(record.locations)
-  if (!Number.isInteger(locations) || locations < 1 || locations > MAX_LOCATIONS) {
-    issues.push(`Enter a number of locations from 1 to ${MAX_LOCATIONS}.`)
-  }
-  const pointOfSale = POINTS_OF_SALE.find((entry) => entry === record.pointOfSale)
-  if (!pointOfSale) issues.push('Choose your point of sale.')
-  const help = text('help', 'what you want help with', MAX_HELP, false)
-  if (issues.length || !pointOfSale) throw new WorkspaceValidationError(issues)
-  // Only an explicit yes counts.
-  return { name, email, bakeryName, locations, pointOfSale, help, marketingOptIn: record.marketingOptIn === true }
+  if (issues.length) throw new WorkspaceValidationError(issues)
+  // Only an explicit yes to a wording we know counts.
+  const agreedTo = record.marketingOptIn === true && isConsentVersion(record.consentVersion) ? record.consentVersion : null
+  return { email, name, bakeryName, agreedTo }
 }

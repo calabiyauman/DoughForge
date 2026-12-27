@@ -1,21 +1,27 @@
 'use client'
 
 import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { DemoDialog } from '@/components/demo-booking/DemoDialog'
+import { CONSENT_TEXT, CONSENT_VERSION } from '@/lib/earlyAccess/consent'
 import type { EarlyAccessContact } from '@/lib/earlyAccess/contact'
-import { MAX_HELP, MAX_LOCATIONS, POINTS_OF_SALE, TRAP_FIELD } from '@/lib/earlyAccess/types'
+import { TRAP_FIELD } from '@/lib/earlyAccess/types'
 import { EarlyAccessNotice } from './EarlyAccessNotice'
 import styles from './early-access.module.css'
+
+type DemoOffer = 'none' | 'open' | 'closed' | 'finished'
 
 // Without a contact the form is closed.
 export function EarlyAccess({ contact }: { contact: EarlyAccessContact | null }) {
   const [saved, setSaved] = useState('')
+  const [demoToken, setDemoToken] = useState('')
+  const [demo, setDemo] = useState<DemoOffer>('none')
   const [errors, setErrors] = useState<string[]>([])
   const [sending, setSending] = useState(false)
   const result = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
-    if (saved || errors.length) result.current?.focus()
-  }, [saved, errors])
+    if (demo !== 'open' && (saved || errors.length)) result.current?.focus()
+  }, [saved, errors, demo])
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -27,15 +33,16 @@ export function EarlyAccess({ contact }: { contact: EarlyAccessContact | null })
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'omit',
-        body: JSON.stringify({
-          ...Object.fromEntries(form),
-          locations: Number(form.get('locations')),
-          marketingOptIn: form.get('marketingOptIn') === 'on',
-        }),
+        body: JSON.stringify({ ...Object.fromEntries(form), marketingOptIn: form.get('marketingOptIn') === 'on', consentVersion: CONSENT_VERSION }),
       })
       const payload = await response.json()
-      if (response.ok && typeof payload.message === 'string') setSaved(payload.message)
-      else setErrors(Array.isArray(payload.issues) && payload.issues.length ? payload.issues : [payload.error || 'Your request wasn’t saved. Please try again.'])
+      if (response.ok && typeof payload.message === 'string') {
+        setSaved(payload.message)
+        if (typeof payload.demoToken === 'string') {
+          setDemoToken(payload.demoToken)
+          setDemo('open')
+        }
+      } else setErrors(Array.isArray(payload.issues) && payload.issues.length ? payload.issues : [payload.error || 'Your request wasn’t saved. Please try again.'])
     } catch {
       setErrors(['We couldn’t confirm that your request was saved. Check your connection and send it again. Sending it twice is fine.'])
     } finally {
@@ -44,56 +51,50 @@ export function EarlyAccess({ contact }: { contact: EarlyAccessContact | null })
   }
 
   return (
-    <section id="early-access" className={styles.section} aria-labelledby="early-access-title">
-      <div>
-        <h2 id="early-access-title">Get early access for your bakery</h2>
-        <p>Keep your products, orders, stock and sales in one place.</p>
-      </div>
-      {saved && contact ? (
-        <div ref={result} tabIndex={-1} role="status" className={styles.panel}>
-          <h3>Request received</h3>
-          <p>{saved}</p>
-          <p>We don’t send a confirmation email. We’ll write to you when there’s a place for your bakery.</p>
-          <p>To be removed from the list, email <a href={`mailto:${contact.contactEmail}`}>{contact.contactEmail}</a>.</p>
+    <>
+      <section id="early-access" className={styles.section} aria-labelledby="early-access-title">
+        <div>
+          <h2 id="early-access-title">Get early access for your bakery</h2>
+          <p>Keep your products, orders, stock and sales in one place.</p>
         </div>
-      ) : contact ? (
-        <form className={styles.panel} onSubmit={submit}>
-          {errors.length ? (
-            <div ref={result} tabIndex={-1} role="alert" className={styles.error}>
-              {errors.map((message) => <p key={message}>{message}</p>)}
-            </div>
-          ) : null}
-          <div className={styles.pair}>
-            <label>Your name<input name="name" autoComplete="name" maxLength={80} required /></label>
+        {saved && contact ? (
+          <div ref={result} tabIndex={-1} role="status" className={styles.panel}>
+            <h3>You’re on the list</h3>
+            <p>{saved}</p>
+            <p>We’ll email you when there’s a place for your bakery.</p>
+            {demo === 'closed' ? <button type="button" onClick={() => setDemo('open')}>Book a quick demo</button> : null}
+            <p>To be removed from the list, email <a href={`mailto:${contact.contactEmail}`}>{contact.contactEmail}</a>.</p>
+          </div>
+        ) : contact ? (
+          <form className={styles.panel} onSubmit={submit}>
+            {errors.length ? (
+              <div ref={result} tabIndex={-1} role="alert" className={styles.error}>
+                {errors.map((message) => <p key={message}>{message}</p>)}
+              </div>
+            ) : null}
             <label>Email<input name="email" type="email" autoComplete="email" maxLength={254} required /></label>
-          </div>
-          <label>Bakery name<input name="bakeryName" autoComplete="organization" maxLength={120} required /></label>
-          <div className={styles.pair}>
-            <label>Number of locations<input name="locations" type="number" inputMode="numeric" min={1} max={MAX_LOCATIONS} defaultValue={1} required /></label>
-            <label>Point of sale you use now
-              <select name="pointOfSale" defaultValue="" required>
-                <option value="" disabled>Choose one</option>
-                {POINTS_OF_SALE.map((name) => <option key={name}>{name}</option>)}
-              </select>
+            <div className={styles.pair}>
+              <label>Your name (optional)<input name="name" autoComplete="name" maxLength={80} /></label>
+              <label>Bakery name (optional)<input name="bakeryName" autoComplete="organization" maxLength={120} /></label>
+            </div>
+            <div className={styles.trap} aria-hidden="true">
+              <label>Leave this empty<input name={TRAP_FIELD} tabIndex={-1} autoComplete="off" /></label>
+            </div>
+            <label className={styles.check}>
+              <input type="checkbox" name="marketingOptIn" />
+              <span>{CONSENT_TEXT} (Optional. You can join without this.)</span>
             </label>
+            <button type="submit" disabled={sending}>{sending ? 'Sending…' : 'Join the early access list'}</button>
+            <EarlyAccessNotice contact={contact} className={styles.notice} />
+          </form>
+        ) : (
+          <div className={styles.panel}>
+            <h3>Opening soon</h3>
+            <p>We aren’t taking requests yet, so there’s nothing to fill in. Please check back.</p>
           </div>
-          <label>What do you most want help with? (optional)<textarea name="help" rows={3} maxLength={MAX_HELP} /></label>
-          <div className={styles.trap} aria-hidden="true">
-            <label>Leave this empty<input name={TRAP_FIELD} tabIndex={-1} autoComplete="off" /></label>
-          </div>
-          <label className={styles.check}>
-            <input type="checkbox" name="marketingOptIn" />
-            <span>Also email me DoughForge news and offers. You don’t need this for early access.</span>
-          </label>
-          <EarlyAccessNotice contact={contact} className={styles.notice} />
-          <button type="submit" disabled={sending}>{sending ? 'Sending…' : 'Request early access'}</button>
-        </form>
-      ) : (
-        <div className={styles.panel}>
-          <h3>Opening soon</h3>
-          <p>We aren’t taking requests yet, so there’s nothing to fill in. Please check back.</p>
-        </div>
-      )}
-    </section>
+        )}
+      </section>
+      {demo === 'open' && contact ? <DemoDialog token={demoToken} contactEmail={contact.contactEmail} onClose={(finished) => setDemo(finished ? 'finished' : 'closed')} /> : null}
+    </>
   )
 }

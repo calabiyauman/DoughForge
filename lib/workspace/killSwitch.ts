@@ -15,6 +15,7 @@ export const KILL_SWITCH_SURFACES = [
   'early-access',
   'admin-inbox',
   'password-reset',
+  'demo-booking',
 ] as const
 
 export type KillSwitchSurface = (typeof KILL_SWITCH_SURFACES)[number]
@@ -108,6 +109,8 @@ export function killSwitchMessage(surface: KillSwitchSurface): string {
       return 'The site owner’s email inbox is temporarily disabled by the local launch kill switch.'
     case 'password-reset':
       return 'Password reset is paused for now. Please try again later.'
+    case 'demo-booking':
+      return 'Demo booking is paused for now. Please try again later.'
     default: {
       const exhaustive: never = surface
       return exhaustive

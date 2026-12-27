@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 import type { AdminResult } from '@/lib/admin/actions'
 import type { AdminActionName } from '@/lib/admin/audit'
+import type { DemoSettings } from '@/lib/demoBooking/types'
 
 export interface AdminRequest {
   action: AdminActionName
@@ -17,6 +18,10 @@ export interface AdminRequest {
   note?: string
   noteId?: string
   budgetUsd?: number | null
+  settings?: DemoSettings
+  date?: string
+  time?: string
+  outcome?: 'done' | 'no-show'
 }
 
 export function useAdminAction() {

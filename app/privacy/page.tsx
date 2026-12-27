@@ -3,6 +3,7 @@ import { LegalContact, LegalPage } from '@/components/legal/LegalPage'
 import { AUDIT_MONTHS } from '@/lib/admin/audit'
 import { CHAT_RETENTION_MONTHS } from '@/lib/assistant/chats'
 import { ASSISTANT_RETENTION_MONTHS } from '@/lib/assistant/state'
+import { DEMO_RETENTION_MONTHS } from '@/lib/demoBooking/types'
 import { RETENTION_MONTHS } from '@/lib/earlyAccess/types'
 import { legalMetadata } from '@/lib/legal'
 import { ANALYTICS_RETENTION_DAYS } from '@/lib/workspace/analytics'
@@ -37,9 +38,11 @@ export default function PrivacyPage() {
       <p>When you send an order request, we store your name, email, phone number, items, pickup or delivery choice, date and notes for that bakery. Its team can see them. DoughForge doesn’t take card payments, so we don’t receive card details from your order.</p>
       <p>The bakery decides how it uses your order. Ask the bakery first if you want to see, correct or delete it.</p>
 
-      <h2>If you ask for early access</h2>
-      <p>We store your name, email, bakery name, number of locations, point of sale and anything you tell us you want help with. We use them to plan early access and to contact you about it. We send marketing only if you ticked that box, and you can change your mind by emailing us.</p>
-      <p>To limit spam, we count requests from each connection for up to an hour. We store a scrambled code made from your IP address, not the address itself.</p>
+      <h2>If you ask for early access or a demo</h2>
+      <p>We store your email, and your name and bakery name if you add them. We use them to contact you about early access.</p>
+      <p>We send early access news, product updates and other marketing only if you ticked that box. We save which wording you agreed to and when. You can stop at any time with the unsubscribe link in any marketing email, or by emailing us. We then keep a scrambled code made from your email address, so we don’t send you marketing again.</p>
+      <p>If you book or ask for a demo, we also store the time, your time zone, your phone number if the demo is a phone call, and our own notes about it. We email you about that demo.</p>
+      <p>To limit spam, we count requests from each connection and email address for up to a day. We store scrambled codes made from the addresses, not the addresses themselves.</p>
       <p>If we invite you without a request, we store the name, email and bakery name we enter for you.</p>
 
       <h2>If you only visit</h2>
@@ -59,9 +62,9 @@ export default function PrivacyPage() {
         <thead><tr><th scope="col">Service</th><th scope="col">What it handles</th></tr></thead>
         <tbody>
           <tr><th scope="row">Vercel</th><td>Hosts the website and handles the requests your browser sends.</td></tr>
-          <tr><th scope="row">MongoDB</th><td>Stores accounts, bakery records, early access requests, invites, page views and our admin records.</td></tr>
+          <tr><th scope="row">MongoDB</th><td>Stores accounts, bakery records, early access requests, demo bookings, invites, page views and our admin records.</td></tr>
           <tr><th scope="row">OpenAI</th><td>Answers assistant messages and creates recipe and shape drafts. It receives what you type, the last few messages of that chat, any image you attach to a recipe draft, and the bakery records needed to answer, which can include customer names on orders. We don’t send it customer emails, phone numbers, addresses or order notes from your records. We ask OpenAI not to store these requests for later retrieval.</td></tr>
-          <tr><th scope="row">Resend</th><td>Delivers order emails, only when they are turned on and a staff member chooses to send one. It receives the customer’s email address and the message. It also delivers password reset emails, and receives your account’s email address and the reset link.</td></tr>
+          <tr><th scope="row">Resend</th><td>Delivers order emails, only when they are turned on and a staff member chooses to send one. It receives the customer’s email address and the message. It also delivers password reset emails, and receives your account’s email address and the reset link. For demos, it delivers our emails to you and to us, which hold the time and the details you gave.</td></tr>
           <tr><th scope="row">Square</th><td>Only if Square connections are available and a bakery owner connects an account. See below.</td></tr>
         </tbody>
       </table>
@@ -96,6 +99,8 @@ export default function PrivacyPage() {
           <tr><th scope="row">Record that an order email was sent</th><td>Until the bakery is deleted. It has no address or message.</td></tr>
           <tr><th scope="row">Access keys for a connected account</th><td>Until it is disconnected or the bakery is deleted</td></tr>
           <tr><th scope="row">Early access requests</th><td>{RETENTION_MONTHS} months, or until you ask us to delete them</td></tr>
+          <tr><th scope="row">Demo bookings and requests</th><td>{DEMO_RETENTION_MONTHS} months after the demo or request, or until you ask us to delete them</td></tr>
+          <tr><th scope="row">Record that you unsubscribed</th><td>With no end date, so we don’t email you again. It’s a scrambled code with no name or address.</td></tr>
           <tr><th scope="row">Invite records</th><td>About {RETENTION_MONTHS} months, or until you ask us to delete them</td></tr>
           <tr><th scope="row">Internal notes about a bakery</th><td>Until we remove them or the bakery is deleted</td></tr>
           <tr><th scope="row">Log of admin actions</th><td>{AUDIT_MONTHS} months</td></tr>
@@ -109,7 +114,7 @@ export default function PrivacyPage() {
         <li><strong>A bakery:</strong> its owner can download a copy and delete the bakery from <a href="/workspace/settings/backup">Backup and deletion</a> in its settings. This removes its records, team roles and everyone’s assistant chats, and asks any connected service to cancel our access.</li>
         <li><strong>Your assistant chats:</strong> delete one, or all of them, from Your chats in the workspace. If you leave a bakery, you can no longer open the chats you had there. Email us to have them deleted sooner.</li>
         <li><strong>Your sign-in account:</strong> deleting a bakery doesn’t delete it. Email us to have it removed.</li>
-        <li><strong>An early access request or invite:</strong> email us from the address we have for you and we will delete it.</li>
+        <li><strong>An early access request, demo or invite:</strong> email us from the address we have for you and we will delete it.</li>
         <li><strong>An order you placed:</strong> ask the bakery. If you can’t reach them, email us.</li>
         <li><strong>Studio demo changes:</strong> clear this site’s data in your browser.</li>
       </ul>
