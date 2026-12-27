@@ -10,7 +10,7 @@ export const ADMIN_ACTIONS = [
   'suspend-account', 'reactivate-account', 'sign-out-account',
   'suspend-bakery', 'reactivate-bakery', 'set-bakery-budget', 'add-bakery-note', 'delete-bakery-note',
   'invite-person', 'remove-invite', 'create-invite', 'decline-request', 'reopen-request',
-  'delete-request', 'stop-marketing', 'export-marketing-list',
+  'delete-request', 'stop-marketing', 'send-welcome', 'export-marketing-list',
   ...DEMO_ADMIN_ACTIONS,
 ] as const
 export type AdminActionName = (typeof ADMIN_ACTIONS)[number]
@@ -94,6 +94,7 @@ export function actionLabel(action: AdminActionName): string {
     case 'reopen-request': return 'Set a request back to new'
     case 'delete-request': return 'Deleted a request'
     case 'stop-marketing': return 'Unsubscribed someone'
+    case 'send-welcome': return 'Sent an early access confirmation'
     case 'export-marketing-list': return 'Downloaded the marketing list'
     case 'save-demo-settings': return 'Changed demo settings'
     case 'set-demo-time': return 'Set a demo time'

@@ -1,10 +1,13 @@
+import { setTimeout as wait } from 'node:timers/promises'
 import type { Db } from 'mongodb'
 import { siteOwner } from '@/lib/admin/access'
 import { audited } from '@/lib/admin/audit'
 import { plainNotFound } from '@/lib/admin/request'
 import { openDemos } from '@/lib/demoBooking/handlers'
 import { bookingToken } from '@/lib/demoBooking/tokens'
+import { resendProvider } from '@/lib/orderEmail/resend'
 import { siteOrigin } from '@/lib/passwordReset/config'
+import type { SiteSender } from '@/lib/siteEmail'
 import { isWorkspaceConfigured } from '@/lib/workspace/config'
 import { orUnavailable, withDeadline } from '@/lib/workspace/deadline'
 import { WorkspaceError, WorkspaceNotFoundError } from '@/lib/workspace/errors'
@@ -19,6 +22,7 @@ import { createEarlyAccessStore } from './store'
 import type { EarlyAccessStore } from './types'
 import { unsubscribeKey, unsubscribeLink } from './unsubscribe'
 import { parseEarlyAccess } from './validation'
+import { sendWelcome } from './welcome'
 
 type Env = Record<string, string | undefined>
 
@@ -28,20 +32,30 @@ const SAVED = 'You’re on the early access list. If you asked before, we kept y
 const COUNT_DEADLINE_MS = 1_500
 const UNSUBSCRIBES_HOURLY = 30
 
-export function requestEarlyAccess({ env, contact, store, count }: {
+// Only some people are sent an email, and sending takes time. Every answer waits this long after
+// saving, and sending gives up sooner, so the time doesn't show who was already on the list.
+const AFTER_SAVING_MS = 2_500
+const WELCOME_SEND_MS = 2_000
+const WELCOME_DEADLINE_MS = 5_000
+const quickSender: SiteSender = apiKey => resendProvider(apiKey, fetch, WELCOME_SEND_MS)
+
+export function requestEarlyAccess({ env, contact, store, count, sender = quickSender, afterSavingMs = AFTER_SAVING_MS }: {
   env: Env
   contact: EarlyAccessContact
   store: () => Promise<EarlyAccessStore>
   count: () => Promise<void>
+  sender?: SiteSender
+  afterSavingMs?: number
 }) {
   return async (request: Request): Promise<Response> => {
     try {
       if (!openEarlyAccess(env, contact)) throw new WorkspaceError(503, 'early_access_closed', 'Early access isn’t open yet. Nothing was saved.')
       const input = parseEarlyAccess(await readOwnJson(request))
       const secret = env.BETTER_AUTH_SECRET ?? ''
-      await orUnavailable('We couldn’t confirm that your request was saved. Please try again. Sending it twice is fine.', async () => {
+      const visitor = visitorKey(request, secret)
+      const list = await orUnavailable('We couldn’t confirm that your request was saved. Please try again. Sending it twice is fine.', async () => {
         const list = await store()
-        const turn = await list.takeTurn(visitorKey(request, secret))
+        const turn = await list.takeTurn(visitor)
         switch (turn) {
           case 'ok': break
           case 'visitor-limit': throw new WorkspaceError(429, 'too_many_requests', 'Too many requests from your connection. Nothing was saved. Try again in an hour.')
@@ -52,9 +66,16 @@ export function requestEarlyAccess({ env, contact, store, count }: {
           }
         }
         await list.save(input)
+        return list
       })
-      // Counted for repeats too. Only the total is kept, and a failure here doesn't undo the request.
-      await withDeadline(count(), COUNT_DEADLINE_MS).catch(() => undefined)
+      // The request is saved, and nothing here undoes it or changes the answer.
+      await Promise.all([
+        // Counted for repeats too. Only the total is kept.
+        withDeadline(count(), COUNT_DEADLINE_MS).catch(() => undefined),
+        withDeadline(sendWelcome(input.email, { env, contact, store: list, visitor, sender }), WELCOME_DEADLINE_MS)
+          .catch(() => console.error('An early access request was saved, but its confirmation email had a problem.')),
+        wait(afterSavingMs),
+      ])
       const demoToken = openDemos(env, contact) ? bookingToken(secret, input) : null
       return Response.json({ message: SAVED, demoToken }, { headers: PRIVATE_HEADERS })
     } catch (error) {

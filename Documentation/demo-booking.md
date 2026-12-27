@@ -2,7 +2,7 @@
 
 ## December 27, 2026
 
-After someone joins the early access list, a window offers them a demo: "You're on the list. Want a quick demo?" They pick a day and time or choose **No thanks**. They are already on the list by then, so closing the window loses nothing, and a button lets them open it again. Scheduling is built in and uses no outside booking service.
+After someone joins the early access list, a window offers them a demo: "You're on the list. Want a quick demo?" They pick a day and time or choose **No thanks**. They are already on the list by then, so closing the window loses nothing, and a button lets them open it again. Their confirmation email also has a **Book a demo** link, which opens the same choices at `/book-a-demo` for 30 days. Scheduling is built in and uses no outside booking service.
 
 ## Setting your hours
 
@@ -46,12 +46,13 @@ Each demo shows whether the latest email was sent. If it wasn't, contact the per
 
 | When | To the visitor | To hello@doughforge.com |
 | --- | --- | --- |
+| Joined early access | Yes, with a link to book. See [Public demo and early access](public-demo-and-early-access.md) | No |
 | Asked for a demo | None. The page says we'll email them | Yes |
 | Booked or moved by the visitor | Yes, with a calendar file and their link | Yes |
 | Cancelled by the visitor | Yes | Yes |
 | Booked, moved or cancelled by you | Yes | No |
 
-They use the same Resend sending as password reset: `RESEND_API_KEY`, `AUTH_EMAIL_FROM` and `BETTER_AUTH_URL`. No new settings were added. Replies go to the address in `lib/earlyAccess/contact.ts`. Each email has its own idempotency key, so a repeat isn't sent twice. `email` in `DOUGHFORGE_KILL_SWITCH` turns them off.
+They use the same Resend sending as password reset: `RESEND_API_KEY`, `AUTH_EMAIL_FROM` and `BETTER_AUTH_URL`. No new settings were added. Replies go to the address in `lib/earlyAccess/contact.ts`. Demo emails count towards the day's total that early access confirmations stop at, but are never held back by it. Each email has its own idempotency key, so a repeat isn't sent twice. `email` in `DOUGHFORGE_KILL_SWITCH` turns them off.
 
 The visitor's email leaves out the name and bakery, because anyone could have typed them. These emails are about the demo only. Don't add marketing to them.
 
@@ -61,7 +62,7 @@ The visitor's email leaves out the name and bakery, because anyone could have ty
 
 **Clock changes.** Hours are saved as local times with a time zone and turned into exact times for each date. Demos stay at your local time when clocks change, and a time that doesn't exist that day isn't offered.
 
-**Links.** All are signed with `BETTER_AUTH_SECRET` and made for one purpose. The booking window's token lasts 60 minutes and makes one demo. It holds only what that visitor typed. Tokens in links come after a `#`, so they don't reach server logs.
+**Links.** All are signed with `BETTER_AUTH_SECRET` and made for one purpose. The booking window's token lasts 60 minutes and makes one demo. It holds only what that visitor typed. The link in the confirmation email lasts 30 days and also makes one demo. It holds a scrambled form of the email, not the email, name or bakery. The person is looked up when it's used, so it stops working if they're removed from the list. An expired, changed or removed link gives one message, which points back to the form. Tokens in links come after a `#`, so they don't reach server logs.
 
 **Privacy.** Using someone else's email never shows their bookings or details. Limits:
 
@@ -91,4 +92,4 @@ Reminder emails, calendar sync, several hosts, and bulk marketing email.
 
 ## Tests
 
-`tests/stores/demo-booking.test.ts`: hours, notice, days off and clock changes; several people choosing one time at once; overlaps; tokens that are expired, changed or made for something else; moving and cancelling; asking without hours; phone numbers; limits; email failures; what replies reveal; owner actions; and the health check without a database. `tests/stores/admin.test.ts` checks that only the owner can use the admin pages and actions.
+`tests/stores/demo-booking.test.ts`: hours, notice, days off and clock changes; several people choosing one time at once; overlaps; tokens that are expired, changed or made for something else; moving and cancelling; asking without hours; phone numbers; limits; email failures; what replies reveal; owner actions; and the health check without a database. `tests/stores/early-access-confirmation.test.ts` covers the emailed link: booking, asking without hours, expiry, changes and removal. `tests/stores/admin.test.ts` checks that only the owner can use the admin pages and actions.

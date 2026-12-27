@@ -21,7 +21,7 @@ When you add an action to a shared workspace component, add it to `lib/demo/back
 
 ### Early access requests
 
-The form is on the home page and in the demo. It asks for an email, with name and bakery name optional. The marketing box is separate and starts unticked. After someone joins, a window offers a demo; see [Demo booking](demo-booking.md).
+The form is on the home page and in the demo. It asks for an email, with name and bakery name optional. The marketing box is separate and starts unticked. After someone joins, a window offers a demo and they're sent a confirmation email; see below and [Demo booking](demo-booking.md).
 
 Until it opens, visitors see "Opening soon" and no form. It opens only when all of these are true:
 
@@ -33,6 +33,27 @@ Until it opens, visitors see "Opening soon" and no form. It opens only when all 
 Pages read these when the site is built, so redeploy after a change. The server checks again on every request. Both use `openEarlyAccess()` in `lib/earlyAccess/gate.ts`.
 
 The form doesn't wait for the company or the legal review. It has its own notice (`components/early-access/EarlyAccessNotice.tsx`), folded under "How we use your details" below the button: who collects the details, what and why, the marketing choice, how long they are kept, and the address to email for removal. While `LEGAL` in `lib/legal.ts` has no effective date, the notice calls the privacy page a draft. Update the notice if the form or its storage changes.
+
+**Confirmation email.** Joining sends one short email from `AUTH_EMAIL_FROM`, with replies to hello@doughforge.com. It's built in `lib/earlyAccess/welcome.ts`:
+
+> **You’re on the DoughForge early access list**
+>
+> Hello,
+>
+> You’re on the DoughForge early access list. We’ll email you when there’s a place for you.
+>
+> If you’d like to see DoughForge before then, you can book a demo. This link works for 30 days.
+>
+> Book a demo *(link)*
+>
+> Didn’t ask for this? Reply to this email and we’ll remove you.
+
+- Everyone gets it, whether or not they ticked the marketing box, so don't add news or offers. It leaves out the name and bakery, because whoever typed them may not own the address.
+- **Once per person.** Filling in the form again sends another only if none was ever sent, the last one was refused, the last one has been unconfirmed for a day, or the last one is over 30 days old, when its demo link has expired. People who joined before this existed have never been sent one, so trying again sends it.
+- **Limits.** 10 a day from one connection and 3 a day to one address. Confirmations also stop for the day (UTC) once 50 emails of any kind have gone out. Order, password reset and demo emails count towards the 50 but are never held back by it. Resend's free plan allows 100 a day, so at least 50 are left for them. At 50 a day, confirmations can't use more than about 1,550 of the 3,000 a month. When a limit is reached the person still joins, and the next try can send.
+- **If it fails.** The person is saved first, and an email problem never undoes that. `email` in `DOUGHFORGE_KILL_SWITCH`, or missing email settings, means none is sent. Demos switched off means the email has no demo link.
+- **Nothing shows who is on the list.** The reply is the same either way. Every reply waits 2.5 seconds after saving, and sending gives up after 2, so the time doesn't show it either. An email that takes longer is recorded as not confirmed, though it may still arrive.
+- **For you.** `/admin/early-access` shows **Confirmation email** for each person: sent, not sent, or not confirmed. **Send again** skips the limits and the waiting time, still counts towards the day's emails, and is in the admin log.
 
 **With invite-only sign-up.** The plan for the live site is `SIGNUP_INVITE_ONLY=true` with this form on. Anyone can ask, and only people with an invite link can create an account. Asking creates no account and gives no access. Invite someone from `/admin/rollout`. While both are on, the sign-up and sign-in pages link to `/#early-access`; while the form is closed they don't. [Site admin](site-admin.md) has a table of each combination.
 
@@ -57,9 +78,9 @@ The form doesn't wait for the company or the legal review. It has its own notice
 | Kept for | 24 months (`RETENTION_MONTHS`), then MongoDB deletes it. This was 12, which could have ended soon after launch. The form and privacy page read the same number. |
 | Limits | 5 an hour per connection and 500 a day in total, counted in the database so all servers share them. IP addresses are stored only as a keyed code. |
 | Failure | The visitor is told it couldn't be confirmed. We never say a request was saved unless the database returned it. If the database doesn’t answer, the reply comes within about 8 seconds, before Vercel’s limit. |
-| Emails | Joining sends none. Booking a demo does. |
+| Emails | One confirmation, described above. The record keeps when it was last tried and how it went. Booking a demo sends its own. |
 
-**Viewing requests.** `/admin/early-access` lists and searches requests with their marketing, demo and invite status, and shows counts of home page views, demo opens and completed forms. It's one of the site-owner pages and shares their menu. Only the account IDs in `DOUGHFORGE_OWNER_USER_IDS` can use it; unset means nobody, and everyone else gets a plain 404 from the page and its API. It uses IDs because sign-up doesn't verify emails, so anyone could register yours. To find your ID, sign in and open `/account`. See [Site admin](site-admin.md). The CSV download has only people who agreed to marketing and haven’t unsubscribed. It stops spreadsheets from running cells as formulas, and each download is in the admin log.
+**Viewing requests.** `/admin/early-access` lists and searches requests with their confirmation email, marketing, demo and invite status, and shows counts of home page views, demo opens and completed forms. It's one of the site-owner pages and shares their menu. Only the account IDs in `DOUGHFORGE_OWNER_USER_IDS` can use it; unset means nobody, and everyone else gets a plain 404 from the page and its API. It uses IDs because sign-up doesn't verify emails, so anyone could register yours. To find your ID, sign in and open `/account`. See [Site admin](site-admin.md). The CSV download has only people who agreed to marketing and haven’t unsubscribed. It stops spreadsheets from running cells as formulas, and each download is in the admin log.
 
 **Counting.** Demo opens are ordinary `/demo` page views. A completed form adds one `early_access_requested` event with no personal details. This analytics has no consent prompt: it stores the page, type, time, referring website, campaign tags and kind of device, with no name, IP address or visitor ID. The consent banner covers only the Meta and Google tags on bakery pages.
 
@@ -70,7 +91,7 @@ Checked December 27, 2026, from the code, documentation and local tests. "Unknow
 | Item | Status | Evidence or next step |
 | --- | --- | --- |
 | Company formed and legal details added | **Not done** | Name and email are in `lib/legal.ts`; the effective date is blank until the LLC is approved and the text is reviewed. |
-| Early access contact and flag | **Not done** | The name and email are filled in. Once the inbox receives mail, set `EARLY_ACCESS_ENABLED=true` in Vercel and redeploy. Until then the home page says "Opening soon" and invited people can still sign up. Check that Vercel has the database settings and that `/api/workspace/health` says the database is `ok`. |
+| Early access contact and flag | **Done** | The owner reported on December 27 that the form is open on the live site and the database is healthy. The confirmation email is newer and goes live with the next deploy. |
 | Demo hours | **Not done** | None are set, so people can only ask for a demo. See [Demo booking](demo-booking.md). |
 | Lawyer's review of privacy and terms | **Not done** | Both pages are marked as drafts. The privacy page now covers early access too. |
 | Decide who can create accounts | **Decided, not set in Vercel** | Invite-only. Set `SIGNUP_INVITE_ONLY=true` in Vercel and redeploy. Until then `/sign-up` is open to anyone, and emails aren't verified. See [Site admin](site-admin.md) and below. |
@@ -78,7 +99,7 @@ Checked December 27, 2026, from the code, documentation and local tests. "Unknow
 | ChatKit domain key for the live site | **Unknown** | A key is set locally. Check that it was made for the live domain. |
 | Model update before January 14, 2027 | **Done in code, unknown in Vercel** | The default is `gpt-6-luna`. Remove any `OPENAI_MODEL` or `OPENAI_RECIPE_MODEL` setting that names `gpt-4.1-mini` or `gpt-4o-mini`. |
 | Test with a real database and a signed-in account | **Partly done** | Sign-up by invite, sign-in and the workspace worked on a throwaway MongoDB server on December 27. The live database hasn’t been tested. |
-| Email provider | **Not done** | The code is ready. Demo and password emails need `RESEND_API_KEY` and `AUTH_EMAIL_FROM`. No Resend account or verified sender has been confirmed. |
+| Email provider | **Check in Vercel** | Confirmation, demo and password emails need `RESEND_API_KEY`, `AUTH_EMAIL_FROM` with a sender verified in Resend, and `BETTER_AUTH_URL`. If one is missing, people still join and the admin list says "Not sent". After deploying, fill in the form with your own address to check. |
 | Square sandbox run | **Not done** | Tested only with made-up replies. See [Bakery connections](bakery-connections.md). |
 | Backups | **Unknown** | The app has only a manual export for each bakery. Check backups in MongoDB Atlas. |
 | Monitoring and alerts | **Not done** | There is a support page to look at, but nothing sends an alert. |
@@ -95,6 +116,7 @@ Better Auth has a similar option, `callbackURL`. Our pages don't send it, and Be
 
 - `tests/public-demo.test.ts`: demo actions with the network blocked, what the demo code can import, the browser stand-ins, and that workspace routes still check who is signed in.
 - `tests/stores/early-access.test.ts`: the opening rules, the notice, consent versions, unsubscribing, validation, limits across servers, repeat requests, storage failures, owner access and what the export includes.
+- `tests/stores/early-access-confirmation.test.ts`: the exact email, sending once, trying again, failures and the switches, each limit, the same reply and timing for everyone, and the emailed demo link. `tests/stores/admin.test.ts` covers **Send again**.
 - `tests/stores/demo-booking.test.ts`: see [Demo booking](demo-booking.md).
 - `tests/sign-up-by-invitation.test.ts`: what the sign-up and sign-in pages say with invite-only and early access on or off.
 - `tests/sign-in-redirect.test.ts`: allowed and refused `next` addresses, that every page reading `next` uses the check, and Better Auth's `callbackURL`.

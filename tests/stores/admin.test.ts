@@ -26,6 +26,7 @@ import { CONSENT_VERSION } from '@/lib/earlyAccess/consent'
 import { EARLY_ACCESS_CONTACT } from '@/lib/earlyAccess/contact'
 import { requestEarlyAccess } from '@/lib/earlyAccess/handlers'
 import { createEarlyAccessStore } from '@/lib/earlyAccess/store'
+import type { EmailMessage, SendResult } from '@/lib/orderEmail/resend'
 import { WorkspaceSuspendedError } from '@/lib/workspace/errors'
 import { MongoWorkspaceStore } from '@/lib/workspace/mongoStore'
 import { completeOnboarding, createPublicShopRequest, getPublicBakerySite, getPublicStorefront, getWorkspaceSnapshot } from '@/lib/workspace/service'
@@ -64,8 +65,10 @@ async function setup(flags: Record<string, string> = {}) {
   const session = async (cookie: string) => allowedSession(mongo.db, await auth.api.getSession({ headers: new Headers({ cookie }) }))
 
   const earlyAccess = createEarlyAccessStore(mongo.db)
+  const mail: { sent: EmailMessage[]; result: SendResult } = { sent: [], result: { state: 'sent', messageId: 'made-up' } }
   const act = adminActions({
     env, db: async () => mongo.db, auth: async () => auth, earlyAccess: async () => earlyAccess,
+    emails: () => ({ send: async message => { mail.sent.push(message); return mail.result } }),
     actor: async () => {
       const found = await session(current.cookie)
       return found && { userId: found.user.id, email: found.user.email, name: found.user.name }
@@ -81,7 +84,7 @@ async function setup(flags: Record<string, string> = {}) {
     const text = await response.text()
     return { status: response.status, headers: response.headers, text, body: text.startsWith('{') ? JSON.parse(text) : null }
   }
-  return { mongo, db: mongo.db, env, auth, earlyAccess, signUp, signIn, session, send, store: new MongoWorkspaceStore(mongo.db) }
+  return { mongo, db: mongo.db, env, auth, earlyAccess, mail, signUp, signIn, session, send, store: new MongoWorkspaceStore(mongo.db) }
 }
 
 // With ownerFirst, the owner's account is older than the flags, as on the live site.
@@ -182,6 +185,37 @@ test('the owner can unsubscribe and delete people on the list, and both are logg
   assert.deepEqual((await auditLog(db, 1)).rows.map(({ action, outcome }) => [action, outcome]).sort(), [
     ['cancel-demo', 'done'], ['delete-request', 'done'], ['delete-request', 'failed'], ['set-demo-time', 'done'], ['stop-marketing', 'done'],
   ])
+})
+
+test('only the owner can send a confirmation again, and the log says how it went without the email', async () => {
+  const { send, signUp, owner, env, earlyAccess, mail, db, mongo } = await withOwner({ EARLY_ACCESS_ENABLED: 'true' })
+  const baker = await signUp('baker')
+  await earlyAccess.save(request('rosa'))
+  const body = { action: 'send-welcome', target: requestKey('rosa@example.test') }
+  const state = async () => (await earlyAccess.list())[0].welcome?.state
+
+  assert.match((await send(owner.cookie, body)).body.error, /Email isn’t set up or is switched off/)
+  assert.equal(await state(), undefined)
+  Object.assign(env, { RESEND_API_KEY: 'made-up-key', AUTH_EMAIL_FROM: 'DoughForge <accounts@example.test>' })
+  for (const cookie of ['', baker.cookie]) assert.deepEqual([(await send(cookie, body)).status, (await send(cookie, body)).text], [404, 'Not found'])
+  assert.equal(mail.sent.length, 0)
+
+  mail.result = { state: 'failed', failure: 'rejected' }
+  assert.match((await send(owner.cookie, body)).body.error, /Not sent/)
+  assert.equal(await state(), 'failed')
+  mail.result = { state: 'unknown' }
+  assert.match((await send(owner.cookie, body)).body.message, /couldn’t confirm/)
+  assert.equal(await state(), 'unknown')
+  mail.result = { state: 'sent', messageId: 'made-up' }
+  // No waiting time and no daily limit for the owner.
+  for (let time = 0; time < 5; time++) assert.match((await send(owner.cookie, body)).body.message, /^Sent to rosa@example\.test/)
+  assert.equal(await state(), 'sent')
+  assert.ok(mail.sent.every(({ to }) => to === 'rosa@example.test'))
+  assert.equal(new Set(mail.sent.map(({ idempotencyKey }) => idempotencyKey)).size, 7)
+
+  assert.equal((await send(owner.cookie, { ...body, target: requestKey('nobody@example.test') })).status, 404)
+  assert.deepEqual((await auditLog(db, 1)).rows.map(({ action, outcome }) => `${action} ${outcome}`).sort(), [...Array(6).fill('send-welcome done'), ...Array(2).fill('send-welcome failed')])
+  assert.doesNotMatch(JSON.stringify(mongo.collection('adminAudit').docs), /rosa/)
 })
 
 test('suspending an account ends every session at once, and only a reactivation lets it back', async () => {
@@ -437,7 +471,7 @@ test('an invite for someone who already asked goes with their request, and remov
 test('with invite-only and early access both on, joining the list lets nobody in until the owner invites them', async () => {
   const both = { SIGNUP_INVITE_ONLY: 'true', EARLY_ACCESS_ENABLED: 'true' }
   const { auth, db, env, mongo, earlyAccess, send, signUp, signIn, owner } = await withOwner(both, true)
-  const ask = (name: string) => requestEarlyAccess({ env, contact: EARLY_ACCESS_CONTACT, store: async () => earlyAccess, count: async () => {} })(new Request(`${site}/api/early-access`, {
+  const ask = (name: string) => requestEarlyAccess({ env, contact: EARLY_ACCESS_CONTACT, store: async () => earlyAccess, count: async () => {}, afterSavingMs: 0 })(new Request(`${site}/api/early-access`, {
     method: 'POST', headers: { 'content-type': 'application/json', origin: site, 'x-forwarded-for': '203.0.113.7' }, body: JSON.stringify(request(name)),
   }))
   const invites = inviteStore(db)

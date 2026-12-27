@@ -62,6 +62,8 @@ export function EarlyAccess({ contact }: { contact: EarlyAccessContact | null })
             <h3>You’re on the list</h3>
             <p>{saved}</p>
             <p>We’ll email you when there’s a place for your bakery.</p>
+            {/* True for everyone: new, already on the list, or when no email could be sent. */}
+            <p>Check your inbox and spam folder for a confirmation email. If there isn’t one, you’re still on the list.</p>
             {demo === 'closed' ? <button type="button" onClick={() => setDemo('open')}>Book a quick demo</button> : null}
             <p>To be removed from the list, email <a href={`mailto:${contact.contactEmail}`}>{contact.contactEmail}</a>.</p>
           </div>

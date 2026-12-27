@@ -1,9 +1,7 @@
+import type { Db } from 'mongodb'
 import { EARLY_ACCESS_CONTACT } from '@/lib/earlyAccess/contact'
-import { isEmailSender } from '@/lib/orderEmail/config'
-import { resendProvider, type EmailMessage, type EmailProvider, type SendResult } from '@/lib/orderEmail/resend'
-import { escapeHtml } from '@/lib/orderEmail/template'
-import { siteOrigin } from '@/lib/passwordReset/config'
-import { isKillSwitchSurfaceDisabled } from '@/lib/workspace/killSwitch'
+import type { EmailMessage, SendResult } from '@/lib/orderEmail/resend'
+import { composeSiteEmail as compose, counted, siteEmailConfig, type SiteSender } from '@/lib/siteEmail'
 import { demoCalendar } from './calendarFile'
 import type { BookedTime, Demo, DemoStore, EmailState } from './store'
 import { manageLink, manageToken } from './tokens'
@@ -13,29 +11,7 @@ import { showWhen } from './when'
 type Env = Record<string, string | undefined>
 export type DemoEvent = 'asked' | 'booked' | 'moved' | 'cancelled'
 
-// The visitor is waiting for the page while these are sent.
-const SEND_TIMEOUT = 6_000
-
-// Off unless every part is set and valid.
-export function demoEmailConfig(env: Env = process.env) {
-  const apiKey = env.RESEND_API_KEY?.trim()
-  const from = env.AUTH_EMAIL_FROM?.trim()
-  const origin = siteOrigin(env.BETTER_AUTH_URL)
-  if (isKillSwitchSurfaceDisabled('email', env) || !apiKey || /\s/.test(apiKey) || !from || !isEmailSender(from) || !origin) return null
-  return { apiKey, from, origin }
-}
-
 const hasTime = (demo: Demo): demo is BookedTime => demo.start !== null && demo.end !== null
-
-function compose(from: string, to: string, subject: string, paragraphs: string[], idempotencyKey: string): EmailMessage {
-  const html = paragraphs.map(text => /^https:\/\/\S+$|^http:\/\/localhost\S+$/.test(text)
-    ? `<p><a href="${escapeHtml(text)}">${escapeHtml(text)}</a></p>`
-    : `<p>${escapeHtml(text).replace(/\n/g, '<br>')}</p>`).join('')
-  return {
-    from, to, replyTo: EARLY_ACCESS_CONTACT.contactEmail, subject, text: paragraphs.join('\n\n'), idempotencyKey,
-    html: `<div style="font-family:Arial,sans-serif;font-size:16px;line-height:1.5;color:#202435">${html}</div>`,
-  }
-}
 
 // About the demo only, with no marketing. Leaves out the name and bakery: whoever filled in
 // the form typed them, and it may not be the person who owns this address.
@@ -94,19 +70,16 @@ export function ownerEmail(event: DemoEvent, demo: Demo, { from, origin, timeZon
   ], `demo/${demo._id}/${demo.revision}/owner`)
 }
 
-export type DemoSender = (apiKey: string) => EmailProvider
-export const demoSender: DemoSender = apiKey => resendProvider(apiKey, fetch, SEND_TIMEOUT)
-
 // Sends what's needed and saves how it went. Never throws: the demo is already saved, and
 // an email problem doesn't undo it.
-export async function sendDemoEmails(event: DemoEvent, demo: Demo, { env, store, timeZone, tellOwner, sender }: {
-  env: Env; store: DemoStore; timeZone: string; tellOwner: boolean; sender: DemoSender
+export async function sendDemoEmails(event: DemoEvent, demo: Demo, { env, db, store, timeZone, tellOwner, sender }: {
+  env: Env; db: Db; store: DemoStore; timeZone: string; tellOwner: boolean; sender: SiteSender
 }): Promise<EmailState | null> {
-  const config = demoEmailConfig(env)
+  const config = siteEmailConfig(env)
   const send = async (message: EmailMessage | null): Promise<EmailState | null> => {
     if (!message) return null
     if (!config) return 'off'
-    const result: SendResult = await sender(config.apiKey).send(message).catch(() => ({ state: 'unknown' }))
+    const result: SendResult = await counted(db, sender(config.apiKey)).send(message).catch(() => ({ state: 'unknown' }))
     return result.state
   }
   const { from, origin } = config ?? { from: '', origin: '' }

@@ -20,7 +20,7 @@ An account ID belongs to the database it was created in. If the local and live s
 | `/admin/accounts` | Search people. Suspend, reactivate, or sign out everywhere |
 | `/admin/bakeries` | Search bakeries. Each one shows people, services, counts, AI use, budget and private notes. Suspend or reactivate |
 | `/admin/rollout` | Invite someone, early-access status and invite links |
-| `/admin/early-access` | The request list with search, marketing choice, demo and invite status. Unsubscribe or delete someone, and download the marketing list. See `public-demo-and-early-access.md` |
+| `/admin/early-access` | The request list with search, confirmation email, marketing choice, demo and invite status. Send the confirmation again, unsubscribe or delete someone, and download the marketing list. See `public-demo-and-early-access.md` |
 | `/admin/demos` | Demos waiting for a time, coming up and past. Hours and settings are at `/admin/demos/hours`. See `demo-booking.md` |
 | `/admin/inbox` | Email. Built separately |
 | `/admin/analytics` | Page views |

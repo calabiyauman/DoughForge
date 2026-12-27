@@ -141,7 +141,7 @@ export function demoStore(db: Db, now = () => new Date()) {
         const earlier = await demos.findOne({ _id: id })
         if (earlier?.status === 'booked' && earlier.start?.getTime() === start.getTime()) return earlier as BookedTime
         if (earlier && earlier.status !== 'requested') {
-          throw new WorkspaceError(409, 'already_used', 'You’ve already booked a demo with this form. Use your own demo link to change it.')
+          throw new WorkspaceError(409, 'already_used', 'You’ve already booked a demo from here. To change it, use the link you got when you booked.')
         }
         const demo = newDemo(id, visitor, settings, details)
         if (busy.filter(({ person }) => person === demo.person).length >= MAX_UPCOMING_EACH) throw notNow()

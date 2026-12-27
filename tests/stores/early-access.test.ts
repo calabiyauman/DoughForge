@@ -39,6 +39,7 @@ function setup(options: { store?: () => Promise<EarlyAccessStore>; env?: Record<
   let counted = 0
   const send = requestEarlyAccess({
     env: options.env ?? env, contact: options.contact ?? contact, store: options.store ?? (async () => store), count: async () => { counted++ },
+    sender: () => assert.fail('email isn’t set up here'), afterSavingMs: 0,
   })
   return { mongo, store, send, saved: () => mongo.collection('earlyAccessRequests').docs, counted: () => counted }
 }
@@ -89,7 +90,7 @@ test('the notice says who, what, why, how long and how to be removed', () => {
   const text = html.replace(/<[^>]+>/g, '')
   assert.match(text, /Who collects them: Pat Example/)
   assert.match(text, /your email, and your name and bakery name if you add them/)
-  assert.match(text, /to contact you about early access and any demo you ask for/)
+  assert.match(text, /to confirm you’re on the list, and to contact you about early access and any demo you ask for/)
   assert.match(text, /only if you tick the box/)
   assert.match(text, /unsubscribe link/)
   assert.match(text, /details after 24 months and your demo details 12 months after the demo/)
@@ -302,7 +303,7 @@ test('only listed user IDs can export, and each export is logged', async () => {
 })
 
 test('the export never leaves a cell a spreadsheet would run', () => {
-  const base = { email: 'alex@example.com', name: '', bakeryName: '', consent: { version: CONSENT_VERSION, at: new Date(0) }, unsubscribedAt: null, createdAt: new Date(0), expiresAt: new Date(0) }
+  const base = { email: 'alex@example.com', name: '', bakeryName: '', consent: { version: CONSENT_VERSION, at: new Date(0) }, welcome: null, unsubscribedAt: null, createdAt: new Date(0), expiresAt: new Date(0) }
   for (const attack of ['=1+1', '+1', '-1', '@SUM(A1)', ' =1+1', '\t=1', '＝1+1', '＋1', '－1', '＠x', '"=1+1']) {
     const line = marketingCsv([{ ...base, name: attack, bakeryName: attack }], () => '').split('\r\n')[1]
     assert.ok(line.includes(attack.startsWith('"') ? '"""=1+1"' : `"'${attack}"`), JSON.stringify(attack))

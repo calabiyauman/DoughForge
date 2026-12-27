@@ -3,6 +3,7 @@ import type { BetterAuthPlugin } from 'better-auth'
 import { APIError, createAuthMiddleware } from 'better-auth/api'
 import type { Db } from 'mongodb'
 import { resendProvider, type EmailProvider } from '@/lib/orderEmail/resend'
+import { counted } from '@/lib/siteEmail'
 import { passwordResetConfig } from './config'
 import { composeResetEmail } from './email'
 import { resetLimits } from './limits'
@@ -53,7 +54,7 @@ export function passwordReset({ db, env = process.env, provider = resendProvider
           async sendResetPassword({ user, token }) {
             const config = passwordResetConfig(env)
             if (!config) return
-            const result = await provider(config.apiKey).send(composeResetEmail({ from: config.from, to: user.email, link: resetLink(config.origin, token) }))
+            const result = await counted(db, provider(config.apiKey)).send(composeResetEmail({ from: config.from, to: user.email, link: resetLink(config.origin, token) }))
             // The visitor gets the usual answer, because a different one would show that the
             // account exists. The log has no address or link.
             switch (result.state) {

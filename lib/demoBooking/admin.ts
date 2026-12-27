@@ -1,8 +1,9 @@
 import type { Db } from 'mongodb'
 import { isCalendarDate } from '@/lib/workspace/calendarDate'
 import { WorkspaceValidationError } from '@/lib/workspace/errors'
+import { siteSender, type SiteSender } from '@/lib/siteEmail'
 import type { DemoAdminAction } from './adminActions'
-import { demoSender, sendDemoEmails, type DemoEvent, type DemoSender } from './email'
+import { sendDemoEmails, type DemoEvent } from './email'
 import { demoSettings, parseDemoSettings, saveDemoSettings } from './settings'
 import { demoStore, type Demo } from './store'
 import { zonedTime } from './when'
@@ -20,14 +21,14 @@ function ownerTime(date: unknown, time: unknown, timeZone: string): Date {
 }
 
 // `record` saves the change to the admin log.
-export async function demoAdminAction(action: DemoAdminAction, demoId: string, body: Body, { db, env, record, sender = demoSender }: {
-  db: Db; env: Env; record: <T>(change: () => Promise<T>) => Promise<T>; sender?: DemoSender
+export async function demoAdminAction(action: DemoAdminAction, demoId: string, body: Body, { db, env, record, sender = siteSender }: {
+  db: Db; env: Env; record: <T>(change: () => Promise<T>) => Promise<T>; sender?: SiteSender
 }): Promise<{ message: string }> {
   const store = demoStore(db)
   // The owner did this, so only the visitor is told.
   const tell = async (event: DemoEvent, demo: Demo) => {
     const { timeZone } = await demoSettings(db)
-    const state = await sendDemoEmails(event, demo, { env, store, timeZone, tellOwner: false, sender })
+    const state = await sendDemoEmails(event, demo, { env, db, store, timeZone, tellOwner: false, sender })
     return state === 'sent' ? 'We emailed them.' : `We couldn’t confirm an email to them, so write to ${demo.email} yourself.`
   }
 

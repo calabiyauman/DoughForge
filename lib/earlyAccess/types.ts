@@ -20,8 +20,19 @@ export interface MarketingConsent {
   at: Date
 }
 
+// "failed" means it definitely wasn't sent. "unknown" also covers one that's being sent now.
+export type WelcomeState = 'sent' | 'failed' | 'unknown'
+export interface Welcome {
+  // Different for each email, so a repeat of one request to the provider can't send two.
+  id: string
+  state: WelcomeState
+  at: Date
+}
+
 export type EarlyAccessRequest = Omit<EarlyAccessInput, 'agreedTo'> & {
   consent: MarketingConsent | null
+  // The latest confirmation email, or null if none has been tried.
+  welcome: Welcome | null
   // Wins over consent, and stays after the request is deleted.
   unsubscribedAt: Date | null
   createdAt: Date
@@ -42,6 +53,13 @@ export interface EarlyAccessStore {
   // Resolves only once the request is stored. Someone already on the list keeps their first
   // answers, but can still agree to marketing.
   save(input: EarlyAccessInput): Promise<void>
+  // Someone on the list, by the scrambled form of their email. Only works for people who have
+  // been sent a confirmation email.
+  find(person: string): Promise<Pick<EarlyAccessRequest, 'email' | 'name' | 'bakeryName'> | null>
+  // Claims the next confirmation email for this person, so only one server sends it. Null if they
+  // have had one or a limit was reached. The owner passes null, which skips both checks.
+  startWelcome(email: string, from: { visitor: string; address: string } | null): Promise<Welcome | null>
+  finishWelcome(email: string, welcome: Welcome): Promise<void>
   list(): Promise<EarlyAccessRequest[]>
   remove(email: string): Promise<boolean>
   // Takes the scrambled form of an email, so it also works for people who aren't on the list.

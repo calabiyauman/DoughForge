@@ -11,7 +11,7 @@ export function EarlyAccessNotice({ contact: { operatorName, contactEmail }, cla
       <ul>
         <li><strong>Who collects them:</strong> {operatorName}.</li>
         <li><strong>What we collect:</strong> your email, and your name and bakery name if you add them. If you book a demo, also the time, your time zone and, for a phone call, your number. To limit spam, we keep scrambled codes made from your IP and email addresses for up to a day.</li>
-        <li><strong>Why:</strong> to contact you about early access and any demo you ask for.</li>
+        <li><strong>Why:</strong> to confirm you’re on the list, and to contact you about early access and any demo you ask for.</li>
         <li><strong>Marketing:</strong> only if you tick the box. To stop it, use the unsubscribe link in any marketing email or email us.</li>
         <li><strong>How long:</strong> we delete your early access details after {RETENTION_MONTHS} months and your demo details {DEMO_RETENTION_MONTHS} months after the demo. If you unsubscribe, we keep a scrambled code of your email so we don’t send you marketing again.</li>
         <li><strong>To be removed sooner:</strong> email <a href={`mailto:${contactEmail}`}>{contactEmail}</a> from the address you used.</li>

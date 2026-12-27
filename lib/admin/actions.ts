@@ -1,11 +1,13 @@
 import type { Db } from 'mongodb'
 import { demoAdminAction } from '@/lib/demoBooking/admin'
-import type { DemoSender } from '@/lib/demoBooking/email'
 import { demoStore } from '@/lib/demoBooking/store'
+import { EARLY_ACCESS_CONTACT } from '@/lib/earlyAccess/contact'
 import type { EarlyAccessStore } from '@/lib/earlyAccess/types'
 import { normalizeEmail } from '@/lib/earlyAccess/validation'
+import { sendWelcome } from '@/lib/earlyAccess/welcome'
 import { isEmailAddress } from '@/lib/orderEmail/config'
-import { WorkspaceForbiddenError, WorkspaceNotFoundError, WorkspaceValidationError } from '@/lib/workspace/errors'
+import type { SiteSender } from '@/lib/siteEmail'
+import { WorkspaceError, WorkspaceForbiddenError, WorkspaceNotFoundError, WorkspaceValidationError } from '@/lib/workspace/errors'
 import { workspaceErrorResponse } from '@/lib/workspace/http'
 import type { WorkspaceActor } from '@/lib/workspace/types'
 import { siteOwner } from './access'
@@ -51,7 +53,7 @@ function targetTypeOf(action: AdminActionName): TargetType {
     case 'suspend-account': case 'reactivate-account': case 'sign-out-account': return 'account'
     case 'suspend-bakery': case 'reactivate-bakery': case 'set-bakery-budget': case 'add-bakery-note': case 'delete-bakery-note': return 'bakery'
     case 'invite-person': case 'remove-invite': case 'create-invite': case 'decline-request': case 'reopen-request':
-    case 'delete-request': case 'stop-marketing': return 'request'
+    case 'delete-request': case 'stop-marketing': case 'send-welcome': return 'request'
     case 'export-marketing-list': return 'list'
     case 'save-demo-settings': case 'set-demo-time': case 'cancel-demo': case 'finish-demo': case 'note-demo': return 'demo'
     default: {
@@ -61,13 +63,13 @@ function targetTypeOf(action: AdminActionName): TargetType {
   }
 }
 
-export function adminActions({ actor, auth, db, earlyAccess, env = process.env, demoEmails }: {
+export function adminActions({ actor, auth, db, earlyAccess, env = process.env, emails }: {
   actor: () => Promise<WorkspaceActor | null>
   auth: () => Promise<Auth>
   db: () => Promise<Db>
   earlyAccess: () => Promise<EarlyAccessStore>
   env?: Env
-  demoEmails?: DemoSender
+  emails?: SiteSender
 }) {
   async function run(request: Request, owner: WorkspaceActor): Promise<AdminResult> {
     const input = await readSmallJson(request, 16_384)
@@ -135,7 +137,7 @@ export function adminActions({ actor, auth, db, earlyAccess, env = process.env, 
         await record(() => deleteNote(store, targetId, noteId))
         return { message: 'Note deleted.' }
       }
-      case 'invite-person': case 'remove-invite': case 'create-invite': case 'decline-request': case 'reopen-request': case 'delete-request': case 'stop-marketing': {
+      case 'invite-person': case 'remove-invite': case 'create-invite': case 'decline-request': case 'reopen-request': case 'delete-request': case 'stop-marketing': case 'send-welcome': {
         const invites = inviteStore(store)
         const list = await earlyAccess()
         const found = (await rolloutPeople(list, invites)).find(({ key }) => key === targetId)
@@ -180,6 +182,18 @@ export function adminActions({ actor, auth, db, earlyAccess, env = process.env, 
           case 'stop-marketing':
             await record(() => list.unsubscribe(targetId))
             return { message: `${found.email} won’t be in the marketing download.` }
+          case 'send-welcome': {
+            if (found.direct) throw new WorkspaceValidationError(['This person was invited by you and isn’t on the early access list.'])
+            const state = await record(async () => {
+              const result = await sendWelcome(found.email, { env, contact: EARLY_ACCESS_CONTACT, store: list, visitor: null, sender: emails })
+              // Thrown inside the record, so the log says it failed.
+              if (result === 'off') throw new WorkspaceError(503, 'email_off', 'Not sent. Email isn’t set up or is switched off.')
+              if (result === 'failed') throw new WorkspaceError(502, 'not_sent', 'Not sent. The email service refused it.')
+              if (result === null) throw new WorkspaceNotFoundError('That request no longer exists.')
+              return result
+            })
+            return { message: state === 'sent' ? `Sent to ${found.email}.` : 'We couldn’t confirm that it was sent. It may still arrive.' }
+          }
           default: {
             const exhaustive: never = action
             return exhaustive
@@ -188,7 +202,7 @@ export function adminActions({ actor, auth, db, earlyAccess, env = process.env, 
       }
       case 'export-marketing-list': throw new WorkspaceValidationError(['Download the list from the early-access page.'])
       case 'save-demo-settings': case 'set-demo-time': case 'cancel-demo': case 'finish-demo': case 'note-demo':
-        return demoAdminAction(action, targetId, body, { db: store, env, record, sender: demoEmails })
+        return demoAdminAction(action, targetId, body, { db: store, env, record, sender: emails })
       default: {
         const exhaustive: never = action
         return exhaustive

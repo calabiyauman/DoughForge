@@ -186,7 +186,7 @@ test('booking needs a fresh token from the form that nobody has changed', async 
   clock.now = new Date(NOW.getTime() + 60 * 60_000)
   const late = await call('book', token, { start: TEN })
   assert.equal(late.status, 410)
-  assert.match(late.body.error, /still on the list/)
+  assert.match(late.body.error, /you’ll keep your place/)
   assert.equal(booked().length, 0)
 })
 
@@ -272,9 +272,9 @@ test('phone demos need a number, and video demos never keep one', async () => {
 })
 
 test('nothing in a reply shows that an email is on the list or has a demo', async () => {
-  const { mongo, call, emails, clock } = await setup()
+  const { mongo, call, emails, clock, sender } = await setup()
   const list = createEarlyAccessStore(mongo.db)
-  const join = async (email: string, name: string, address: string) => (await requestEarlyAccess({ env, contact: { operatorName: 'DoughForge', contactEmail: 'hello@doughforge.com' }, store: async () => list, count: async () => {} })(
+  const join = async (email: string, name: string, address: string) => (await requestEarlyAccess({ env, contact: { operatorName: 'DoughForge', contactEmail: 'hello@doughforge.com' }, store: async () => list, count: async () => {}, sender, afterSavingMs: 0 })(
     new Request('https://doughforge.example/api/early-access', {
       method: 'POST', headers: { 'content-type': 'application/json', 'x-forwarded-for': address }, body: JSON.stringify({ email, name }),
     }))).json()

@@ -39,7 +39,7 @@ export default function PrivacyPage() {
       <p>The bakery decides how it uses your order. Ask the bakery first if you want to see, correct or delete it.</p>
 
       <h2>If you ask for early access or a demo</h2>
-      <p>We store your email, and your name and bakery name if you add them. We use them to contact you about early access.</p>
+      <p>We store your email, and your name and bakery name if you add them. We use them to confirm you’re on the list and contact you about early access. We keep a record of when we sent the confirmation and whether it went through.</p>
       <p>We send early access news, product updates and other marketing only if you ticked that box. We save which wording you agreed to and when. You can stop at any time with the unsubscribe link in any marketing email, or by emailing us. We then keep a scrambled code made from your email address, so we don’t send you marketing again.</p>
       <p>If you book or ask for a demo, we also store the time, your time zone, your phone number if the demo is a phone call, and our own notes about it. We email you about that demo.</p>
       <p>To limit spam, we count requests from each connection and email address for up to a day. We store scrambled codes made from the addresses, not the addresses themselves.</p>
@@ -64,7 +64,7 @@ export default function PrivacyPage() {
           <tr><th scope="row">Vercel</th><td>Hosts the website and handles the requests your browser sends.</td></tr>
           <tr><th scope="row">MongoDB</th><td>Stores accounts, bakery records, early access requests, demo bookings, invites, page views and our admin records.</td></tr>
           <tr><th scope="row">OpenAI</th><td>Answers assistant messages and creates recipe and shape drafts. It receives what you type, the last few messages of that chat, any image you attach to a recipe draft, and the bakery records needed to answer, which can include customer names on orders. We don’t send it customer emails, phone numbers, addresses or order notes from your records. We ask OpenAI not to store these requests for later retrieval.</td></tr>
-          <tr><th scope="row">Resend</th><td>Delivers order emails, only when they are turned on and a staff member chooses to send one. It receives the customer’s email address and the message. It also delivers password reset emails, and receives your account’s email address and the reset link. For demos, it delivers our emails to you and to us, which hold the time and the details you gave.</td></tr>
+          <tr><th scope="row">Resend</th><td>Delivers order emails, only when they are turned on and a staff member chooses to send one. It receives the customer’s email address and the message. It also delivers password reset emails, and receives your account’s email address and the reset link. For early access, it delivers our confirmation, which has a link for booking a demo. For demos, it delivers our emails to you and to us, which hold the time and the details you gave.</td></tr>
           <tr><th scope="row">Square</th><td>Only if Square connections are available and a bakery owner connects an account. See below.</td></tr>
         </tbody>
       </table>

@@ -50,12 +50,13 @@ export default async function EarlyAccessAdminPage({ searchParams }: { searchPar
               <p>{[row.name, row.email].filter(Boolean).join(' · ')}</p>
               <dl className={styles.facts}>
                 <div><dt>Joined</dt><dd>{showDate(row.createdAt)}</dd></div>
+                <div><dt>Confirmation email</dt><dd>{row.confirmation}</dd></div>
                 <div><dt>Marketing</dt><dd>{row.marketing}</dd></div>
                 <div><dt>Demo</dt><dd>{row.demo}</dd></div>
                 <div><dt>Invite</dt><dd>{row.invite}</dd></div>
                 <div><dt>Deleted after</dt><dd>{showDate(row.expiresAt)}</dd></div>
               </dl>
-              <EarlyAccessActions target={row.key} email={row.email} canStop={mayReceiveMarketing(row)} />
+              <EarlyAccessActions target={row.key} email={row.email} canStop={mayReceiveMarketing(row)} tried={row.welcome !== null} />
             </li>
           ))}
         </ul>

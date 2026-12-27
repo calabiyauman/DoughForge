@@ -1,4 +1,4 @@
-/* Used on the landing page, in the demo and on /your-demo, so it doesn't rely on their styles. */
+/* Used on the landing page, in the demo, on /book-a-demo and on /your-demo, so it doesn't rely on their styles. */
 .dialog {
   box-sizing: border-box;
   width: min(520px, calc(100vw - 24px));
@@ -12,6 +12,23 @@
   color: #202435;
   font: 400 16px/1.5 var(--face, Arial, sans-serif);
   text-align: left;
+}
+
+/* The same panel as part of a page. */
+.page {
+  width: 100%;
+  max-height: none;
+  margin: 16px 0 0;
+  border: 1px solid #e3dfd6;
+}
+
+/* Workspace pages give every form its own card. This one is already in a card. */
+main .dialog.page form {
+  display: block;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
 }
 
 .dialog::backdrop {

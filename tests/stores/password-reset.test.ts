@@ -86,6 +86,9 @@ test('a forgotten password can be changed with the emailed link', async () => {
   assert.ok(body.text.includes(`\n${site}/reset-password#token=${token}\n`))
   assert.ok(body.html.includes(`href="${site}/reset-password#token=${token}"`))
   assert.ok(!key!.includes(token))
+  // Early access confirmations stop early to leave room for these, so these have to be counted.
+  const counters = app.mongo.collection('earlyAccessLimits').docs
+  assert.deepEqual(counters.filter(({ _id }) => String(_id).startsWith('all-email:')).map(({ count }) => count), [1])
 
   assert.equal((await app.change(token)).status, 200)
   assert.equal((await app.signIn(password)).status, 401)

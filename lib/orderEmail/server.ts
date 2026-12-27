@@ -1,4 +1,5 @@
 import { settingsStore } from '@/lib/business-settings/store'
+import { counted } from '@/lib/siteEmail'
 import { getMongoDb } from '@/lib/workspace/mongo'
 import { orderEmailConfig } from './config'
 import { ensureEmailIndexes, mongoEmailLog } from './mongo'
@@ -18,7 +19,7 @@ export async function orderEmails(): Promise<OrderEmails> {
     await ready
   }
   return {
-    channel: config && { from: config.from, dailyLimit: config.dailyLimit, provider: resendProvider(config.apiKey) },
+    channel: config && { from: config.from, dailyLimit: config.dailyLimit, provider: counted(db, resendProvider(config.apiKey)) },
     log: mongoEmailLog(db),
     // Without a readable contact email the preview says replies may not reach the bakery.
     contactEmail: bakeryId => settingsStore(db).read(bakeryId).then(saved => saved?.profile.values.email ?? null, () => null),

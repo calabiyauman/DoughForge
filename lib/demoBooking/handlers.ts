@@ -4,17 +4,19 @@ import { EARLY_ACCESS_CONTACT, type EarlyAccessContact } from '@/lib/earlyAccess
 import { openEarlyAccess } from '@/lib/earlyAccess/gate'
 import { PRIVATE_HEADERS, readOwnJson, visitorKey } from '@/lib/earlyAccess/request'
 import { DAY, HOUR, turnCounter } from '@/lib/earlyAccess/limits'
+import { createEarlyAccessStore } from '@/lib/earlyAccess/store'
 import { cleanText } from '@/lib/earlyAccess/validation'
+import { siteSender, type SiteSender } from '@/lib/siteEmail'
 import { isWorkspaceConfigured } from '@/lib/workspace/config'
 import { orUnavailable } from '@/lib/workspace/deadline'
 import { WorkspaceError, WorkspaceNotFoundError, WorkspaceValidationError } from '@/lib/workspace/errors'
 import { workspaceErrorResponse } from '@/lib/workspace/http'
 import { assertKillSwitchOpen, isKillSwitchSurfaceDisabled } from '@/lib/workspace/killSwitch'
 import { demoCalendar } from './calendarFile'
-import { demoSender, sendDemoEmails, type DemoEvent, type DemoSender } from './email'
+import { sendDemoEmails, type DemoEvent } from './email'
 import { demoSettings } from './settings'
 import { demoStore, notNow, type BookedTime, type Demo } from './store'
-import { manageToken, readBookingToken, readManageToken } from './tokens'
+import { manageToken, readBookingToken, readDemoInvitation, readManageToken, type Visitor } from './tokens'
 import type { BookedDemo, DemoMethod, DemoView, OpenTimes } from './types'
 import { isTimeZone } from './when'
 
@@ -65,11 +67,11 @@ function view(demo: Demo, now: Date): DemoView {
   }
 }
 
-export function demoBooking({ env, contact = EARLY_ACCESS_CONTACT, db, sender = demoSender, now = () => new Date() }: {
+export function demoBooking({ env, contact = EARLY_ACCESS_CONTACT, db, sender = siteSender, now = () => new Date() }: {
   env: Env
   contact?: EarlyAccessContact
   db: () => Promise<Db>
-  sender?: DemoSender
+  sender?: SiteSender
   now?: () => Date
 }) {
   const secret = env.BETTER_AUTH_SECRET ?? ''
@@ -90,12 +92,27 @@ export function demoBooking({ env, contact = EARLY_ACCESS_CONTACT, db, sender = 
         throw new WorkspaceError(429, 'too_many_requests', 'Too many tries from your connection. Please wait an hour and try again.')
       }
     }
-    // The person who has just sent the form.
-    const applicant = () => {
+    // The same words for a link that has expired, was changed, or belongs to someone who was removed.
+    const ended = () => new WorkspaceError(410, 'expired', 'This booking link has expired or doesn’t work. To book a demo, fill in the early access form again. If you’re on the list, you’ll keep your place.')
+    // The person who has just sent the form, or who opened the link in their early access email.
+    const applicant = (): { demoId: string; person: (database: Db) => Promise<Visitor> } => {
       if (!openDemos(env, contact)) throw new WorkspaceError(503, 'demos_closed', 'We aren’t booking demos online right now.')
-      const person = readBookingToken(secret, body.token, now().getTime())
-      if (!person) throw new WorkspaceError(410, 'expired', `This booking window has timed out. You’re still on the list. To book a demo, send the form again or email ${contact.contactEmail}.`)
-      return person
+      const at = now().getTime()
+      const form = readBookingToken(secret, body.token, at)
+      if (form) {
+        const { demoId: id, ...visitor } = form
+        return { demoId: id, person: async () => visitor }
+      }
+      const link = readDemoInvitation(secret, body.token, at)
+      if (!link) throw ended()
+      return {
+        demoId: link.demoId,
+        async person(database) {
+          const found = await createEarlyAccessStore(database, now).find(link.person)
+          if (!found) throw ended()
+          return found
+        },
+      }
     }
     // The person with a demo's own link.
     const demoId = () => {
@@ -103,8 +120,9 @@ export function demoBooking({ env, contact = EARLY_ACCESS_CONTACT, db, sender = 
       if (!id) throw badLink()
       return id
     }
-    const loadTimes = (except?: string): Promise<OpenTimes> => storage('We couldn’t load the times. Please try again.', async database => {
+    const loadTimes = ({ except, person }: { except?: string; person?: (database: Db) => Promise<Visitor> }): Promise<OpenTimes> => storage('We couldn’t load the times. Please try again.', async database => {
       await allow(database, 'look')
+      await person?.(database)
       const settings = await demoSettings(database)
       const times = await demoStore(database, now).openTimes(settings, except)
       return { times: times.map(time => time.toISOString()), minutes: settings.lengthMinutes, method: settings.method }
@@ -112,7 +130,7 @@ export function demoBooking({ env, contact = EARLY_ACCESS_CONTACT, db, sender = 
     // Outside the time limit for storage: the demo is saved by now.
     const announce = async (event: DemoEvent, demo: Demo, database: Db) => {
       const { timeZone } = await demoSettings(database)
-      return sendDemoEmails(event, demo, { env, store: demoStore(database, now), timeZone, tellOwner: true, sender })
+      return sendDemoEmails(event, demo, { env, db: database, store: demoStore(database, now), timeZone, tellOwner: true, sender })
     }
     const booked = async (event: 'booked' | 'moved', demo: BookedTime, database: Db): Promise<BookedDemo> => {
       // Already sent when the same form is sent twice.
@@ -122,16 +140,14 @@ export function demoBooking({ env, contact = EARLY_ACCESS_CONTACT, db, sender = 
     const unsure = 'We couldn’t confirm that. Please try again.'
 
     switch (action) {
-      case 'times': {
-        applicant()
-        return loadTimes()
-      }
+      case 'times': return loadTimes({ person: applicant().person })
       case 'book': case 'ask': {
-        const { demoId: id, ...person } = applicant()
+        const { demoId: id, person: findPerson } = applicant()
         const timeZone = isTimeZone(body.timeZone) ? body.timeZone : null
         const start = action === 'book' ? parseStart(body.start) : null
         const saved = await storage(unsure, async database => {
           await allow(database, 'change')
+          const person = await findPerson(database)
           const { method, timeZone: ownerZone } = await demoSettings(database)
           const details = { phone: parsePhone(body.phone, method), timeZone: timeZone ?? ownerZone }
           const count = turnCounter(database, now)
@@ -156,7 +172,7 @@ export function demoBooking({ env, contact = EARLY_ACCESS_CONTACT, db, sender = 
         if (!demo?.email) throw badLink()
         return { demo: view(demo, now()) }
       }
-      case 'other-times': return loadTimes(demoId())
+      case 'other-times': return loadTimes({ except: demoId() })
       case 'move': {
         const id = demoId()
         const start = parseStart(body.start)

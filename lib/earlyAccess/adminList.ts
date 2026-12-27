@@ -1,13 +1,26 @@
 import { requestKey, type RolloutState } from '@/lib/admin/invites'
 import type { Demo } from '@/lib/demoBooking/store'
 import { showWhen } from '@/lib/demoBooking/when'
-import type { EarlyAccessRequest } from './types'
+import type { EarlyAccessRequest, Welcome } from './types'
 
 const day = (at: Date) => new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeZone: 'UTC' }).format(at)
 
 export function marketingLabel({ consent, unsubscribedAt }: EarlyAccessRequest): string {
   if (unsubscribedAt) return `Unsubscribed ${day(unsubscribedAt)}`
   return consent ? `Agreed ${day(consent.at)}` : 'Didn’t agree'
+}
+
+export function welcomeLabel(welcome: Welcome | null): string {
+  if (!welcome) return 'Not sent'
+  switch (welcome.state) {
+    case 'sent': return `Sent ${day(welcome.at)}`
+    case 'failed': return 'Not sent. It didn’t go through.'
+    case 'unknown': return 'Not confirmed. It may not have arrived.'
+    default: {
+      const exhaustive: never = welcome.state
+      return exhaustive
+    }
+  }
 }
 
 export function inviteLabel(state: RolloutState | undefined, now: Date): string {
@@ -61,7 +74,7 @@ export function adminList({ requests, states, demos, timeZone, search, now }: {
       const key = requestKey(request.email)
       const demo = mainDemo(demos.filter(({ person }) => person === key), now)
       return {
-        ...request, key, marketing: marketingLabel(request), invite: inviteLabel(states.get(key), now),
+        ...request, key, marketing: marketingLabel(request), confirmation: welcomeLabel(request.welcome), invite: inviteLabel(states.get(key), now),
         demo: demo ? demoLabel(demo, timeZone, now) : 'None',
       }
     })
