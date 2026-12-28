@@ -1,38 +1,64 @@
 import Image from 'next/image'
+import type { Metadata } from 'next'
 import {
-  ArrowRight, ArrowUpRight, CalendarDays, Camera, Cookie, Facebook,
-  Instagram, Mail, Store, TrendingUp, Wheat,
+  ArrowRight, ArrowUpRight, BarChart3, CalendarDays, Calculator, Cookie,
+  FlaskConical, Megaphone, TrendingUp, Wheat,
 } from 'lucide-react'
+import { LandingMetaPixel } from '@/components/analytics/LandingMetaPixel'
 import { FirstPartyAnalyticsBeacon } from '@/components/analytics/FirstPartyAnalyticsBeacon'
 import { AppChrome } from '@/components/brand/AppChrome'
 import { EarlyAccess } from '@/components/early-access/EarlyAccess'
 import { openEarlyAccess } from '@/lib/earlyAccess/gate'
 import styles from './landing.module.css'
 
-export const metadata = {
-  title: 'DoughForge | Marketing and orders for bakeries',
-  description: 'Plan bakery specials around holidays and events, turn photos into social and email drafts, and organize pickup requests.',
+const title = 'DoughForge | Intelligent growth for independent bakeries'
+const description = 'Discover bakery trends, develop product ideas, understand costs, plan launches and manage your business with an AI-powered bakery growth workspace.'
+
+export const metadata: Metadata = {
+  title,
+  description,
+  openGraph: { title, description, type: 'website', url: 'https://www.doughforge.com/' },
 }
 
-const drafts = [
+const pillars = [
   {
-    channel: 'Instagram',
-    icon: Instagram,
-    copy: 'A bouquet you can eat. Our buttercream cupcakes are back this Saturday! Which bloom would you pick?',
+    name: 'Discover opportunities',
+    icon: TrendingUp,
+    description: 'Explore bakery trends and seasonal demand signals to decide which product ideas are worth investigating.',
+    href: '/demo#popular',
+    link: 'Explore trends',
   },
   {
-    channel: 'Facebook',
-    icon: Facebook,
-    copy: 'We’re piping buttercream flowers for Saturday pickup. Would you go for a box of pink roses or a mix of colors?',
+    name: 'Develop products',
+    icon: FlaskConical,
+    description: 'Explore recipe concepts with AI, refine your ingredients and test new ideas in your own kitchen.',
+    href: '/demo#recipe-lab',
+    link: 'Explore Recipe Lab',
   },
   {
-    channel: 'Email',
-    icon: Mail,
-    copy: 'This Saturday: buttercream bouquets by the half dozen. Reply by Thursday to reserve a box for pickup.',
+    name: 'Understand costs',
+    icon: Calculator,
+    description: 'Record product costs, evaluate prices and use the numbers to make smarter decisions about your menu.',
+    href: '/demo#catalog',
+    link: 'Explore products',
+  },
+  {
+    name: 'Launch smarter',
+    icon: Megaphone,
+    description: 'Plan seasonal offers, create marketing drafts and turn product ideas into campaigns.',
+    href: '/demo#campaigns',
+    link: 'Explore campaigns',
+  },
+  {
+    name: 'Run and improve',
+    icon: BarChart3,
+    description: 'Track orders, stock and sales. Learn what performed well and use that information for the next decision.',
+    href: '/demo#sales',
+    link: 'Explore sales reports',
   },
 ]
 
-function DraftPreview() {
+function GrowthPreview() {
   return (
     <figure className={styles.preview}>
       <Image
@@ -43,26 +69,15 @@ function DraftPreview() {
         priority
         unoptimized
       />
-      <figcaption className={styles.draft}>
-        <fieldset>
-          <legend>Sample draft</legend>
-          <div className={styles.channels}>
-            {drafts.map(({ channel, icon: Icon, copy }, index) => (
-              <div key={channel}>
-                <input
-                  type="radio"
-                  id={`channel-${channel}`}
-                  name="draft-channel"
-                  value={channel}
-                  defaultChecked={index === 0}
-                  aria-describedby={`draft-${channel}`}
-                />
-                <label htmlFor={`channel-${channel}`}><Icon size={17} aria-hidden="true" />{channel}</label>
-                <span id={`draft-${channel}`} className={styles.copy}>{copy}</span>
-              </div>
-            ))}
-          </div>
-        </fieldset>
+      <figcaption className={styles.workflow}>
+        <span className={styles.exampleLabel}>Example product journey</span>
+        <strong>Buttercream cupcake bouquets</strong>
+        <ol className={styles.journey}>
+          <li><TrendingUp size={19} aria-hidden="true" /><span>Discover demand</span></li>
+          <li><FlaskConical size={19} aria-hidden="true" /><span>Develop a recipe</span></li>
+          <li><Calculator size={19} aria-hidden="true" /><span>Evaluate the cost</span></li>
+          <li><Megaphone size={19} aria-hidden="true" /><span>Launch and learn</span></li>
+        </ol>
       </figcaption>
     </figure>
   )
@@ -79,45 +94,35 @@ export default function Home() {
       <main id="main-content">
         <section className={styles.hero} aria-labelledby="headline">
           <div>
-            <span className={styles.kicker}><Wheat aria-hidden="true" size={21} />Marketing for independent bakeries</span>
-            <h1 id="headline">
-              Fresh bakes.<br />
-              <em>Ready to <span>
-                post.
-                <svg aria-hidden="true" viewBox="0 0 200 20" fill="none">
-                  <path d="M3 16 Q85 -2 196 9 Q129 7 62 17" stroke="currentColor" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" />
-                </svg>
-              </span></em>
-            </h1>
-            <p>Plan weekly specials, draft social posts and emails from your photos, and organize pickup requests.</p>
+            <span className={styles.kicker}><Wheat aria-hidden="true" size={21} />AI-powered business intelligence for bakeries</span>
+            <h1 id="headline">Better decisions.<br /><em>Stronger bakeries.</em></h1>
+            <p>Discover new product opportunities, know what they cost, and connect your marketing and operations. DoughForge is building an intelligent growth workspace for independent bakeries.</p>
             <div className={styles.actions}>
-              <a className="df-cta" href="/demo">Try the demo <ArrowRight aria-hidden="true" size={19} /></a>
-              <a className={styles.second} href="#early-access">Request early access</a>
+              <a className="df-cta" href="/demo">Explore DoughForge <ArrowRight aria-hidden="true" size={19} /></a>
+              <a className={styles.second} href="#early-access" data-df-signup-click="hero">Get early access</a>
             </div>
-            <small>No sign-in needed. The demo uses a made-up bakery.</small>
+            <small>Try the demo with sample bakery data. No sign-in needed.</small>
           </div>
-          <DraftPreview />
+          <GrowthPreview />
         </section>
-        <section className={styles.tools} aria-label="From idea to pickup">
-          <div>
-            <TrendingUp aria-hidden="true" />
-            <h2>Pick your next special</h2>
-            <p>See which bakes people are reading about on Wikipedia and posting about on Mastodon.</p>
-            <a href="/demo#popular">Explore bakery trends <ArrowUpRight aria-hidden="true" size={17} /></a>
+
+        <section className={styles.growth} aria-labelledby="growth-title">
+          <div className={styles.growthIntro}>
+            <h2 id="growth-title">From the next idea to the next decision.</h2>
+            <p>Five connected parts of a stronger bakery business. Explore the tools available in our demo as we build out the early-access platform.</p>
           </div>
-          <div>
-            <Camera aria-hidden="true" />
-            <h2>Get the word out</h2>
-            <p>Pair a photo with your pickup details and edit each draft. Facebook and Instagram aren’t connected, so you copy each post and share it yourself.</p>
-            <a href="/demo#photos">Start with a photo <ArrowUpRight aria-hidden="true" size={17} /></a>
-          </div>
-          <div>
-            <Store aria-hidden="true" />
-            <h2>Organize preorders</h2>
-            <p>See how customers can choose a product and request a pickup for you to confirm.</p>
-            <a href="/shop">Visit the sample shop <ArrowUpRight aria-hidden="true" size={17} /></a>
+          <div className={styles.tools}>
+            {pillars.map(({ name, icon: Icon, description, href, link }) => (
+              <div key={name}>
+                <Icon aria-hidden="true" />
+                <h3>{name}</h3>
+                <p>{description}</p>
+                <a href={href}>{link} <ArrowUpRight aria-hidden="true" size={16} /></a>
+              </div>
+            ))}
           </div>
         </section>
+
         <section className={styles.planner} aria-labelledby="planner-title">
           <figure>
             <Image
@@ -133,14 +138,30 @@ export default function Home() {
             </figcaption>
           </figure>
           <div>
-            <span className={styles.kicker}><CalendarDays aria-hidden="true" size={19} />Calendar · Trends · Events</span>
-            <h2 id="planner-title">Get ahead of the holiday rush.</h2>
-            <p>Switch between week and month views to see upcoming holidays, events and vendor deadlines. Pick an occasion to start a campaign draft on a suggested planning date.</p>
+            <span className={styles.kicker}><CalendarDays aria-hidden="true" size={19} />Seasonal planning · Campaigns</span>
+            <h2 id="planner-title">Spot the opportunity. Plan the launch.</h2>
+            <p>Use calendar and trend tools to explore seasonal products, plan a campaign around an upcoming occasion and get your bakery ready ahead of time.</p>
             <a href="/demo#planner">Plan for holidays and events <ArrowRight aria-hidden="true" size={18} /></a>
+          </div>
+        </section>
+
+        <section id="cottage-baker" className={styles.origin} aria-labelledby="origin-title">
+          <div className={styles.originMark} aria-label="From one location to two in two years">
+            <div>1 <ArrowRight size={34} aria-hidden="true" /> 2</div>
+            <span>Kay &amp; Rose Bakery · Locations in two years</span>
+          </div>
+          <div>
+            <span className={styles.kicker}>Small batches. Big ambitions.</span>
+            <h2 id="origin-title">Go from Cottage Baker to Bakery Owner.</h2>
+            <p><strong>You’ve mastered the baking. Now master the business.</strong></p>
+            <p>Discover new products, price with confidence, attract more customers and take the next step toward your own storefront with DoughForge.</p>
+            <p>Kay &amp; Rose Bakery grew from one location to two in two years. The lessons behind that growth inspired DoughForge.</p>
+            <a href="/about">Read our story <ArrowRight size={18} aria-hidden="true" /></a>
           </div>
         </section>
         <EarlyAccess contact={openEarlyAccess()} />
         <a href="/cutter" className={styles.cutter}><Cookie aria-hidden="true" size={18} />Design a cookie cutter <ArrowUpRight aria-hidden="true" size={16} /></a>
+        <LandingMetaPixel />
       </main>
     </AppChrome>
   )
