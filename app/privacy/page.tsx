@@ -52,6 +52,7 @@ export default function PrivacyPage() {
         <li>We don’t save your name, IP address or a visitor ID with page views or these actions.</li>
         <li>The demo keeps your changes, and any photos you add, in your browser only until you close or reload the page.</li>
         <li>Signing in uses cookies that keep you signed in.</li>
+        <li>On DoughForge’s own landing page, you can choose whether to allow Meta Pixel for advertising measurement. If you allow it, Meta receives page views, clicks on early access buttons, accepted early access requests, and browser information such as the page address, device, IP address and cookies. We do not send your form fields (email, name or bakery name) to Meta. Your choice is stored in your browser and is separate from permission to receive marketing emails. You can change it using Ad measurement preferences on the <a href="/#ad-measurement">home page</a>. Read <a href="https://www.facebook.com/privacy/policy/">Meta’s privacy policy</a> for how Meta handles this information.</li>
         <li>A bakery’s public pages can use Meta or Google ad measurement if that bakery set it up. It stays off unless you allow it, and you can change your choice on the page.</li>
         <li>The cookie-cutter designer uses your IP address to limit requests. It sends OpenAI your description and a scrambled identifier made from that address.</li>
         <li>Some pages load photos or video thumbnails from other websites, such as YouTube. Those sites can see that your browser asked for them.</li>
@@ -65,6 +66,7 @@ export default function PrivacyPage() {
           <tr><th scope="row">MongoDB</th><td>Stores accounts, bakery records, early access requests, demo bookings, invites, page views and our admin records.</td></tr>
           <tr><th scope="row">OpenAI</th><td>Answers assistant messages and creates recipe and shape drafts. It receives what you type, the last few messages of that chat, any image you attach to a recipe draft, and the bakery records needed to answer, which can include customer names on orders. We don’t send it customer emails, phone numbers, addresses or order notes from your records. We ask OpenAI not to store these requests for later retrieval.</td></tr>
           <tr><th scope="row">Resend</th><td>Delivers order emails, only when they are turned on and a staff member chooses to send one. It receives the customer’s email address and the message. It also delivers password reset emails, and receives your account’s email address and the reset link. For early access, it delivers our confirmation, which has a link for booking a demo. For demos, it delivers our emails to you and to us, which hold the time and the details you gave.</td></tr>
+          <tr><th scope="row">Meta</th><td>Optional advertising measurement on the DoughForge landing page, only after you allow it.</td></tr>
           <tr><th scope="row">Square</th><td>Only if Square connections are available and a bakery owner connects an account. See below.</td></tr>
         </tbody>
       </table>

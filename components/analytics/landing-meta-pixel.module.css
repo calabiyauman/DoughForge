@@ -1,0 +1,47 @@
+.root {
+  margin: 16px auto 24px;
+  color: var(--quiet, #514f64);
+  font-size: 14px;
+}
+.panel {
+  position: fixed;
+  z-index: 50;
+  inset: auto 16px 16px;
+  margin-inline: auto;
+  width: min(620px, calc(100% - 32px));
+  padding: 16px;
+  border: 1px solid #b7bede;
+  background: #fffdf8;
+  border-radius: 14px;
+  box-shadow: 0 8px 30px #30252226;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+.panel strong { color: #27243c; }
+.panel p { margin: 4px 0 0; font-size: 13px; line-height: 1.5; }
+.panel p a { display: inline; font-size: inherit; text-decoration: underline; color: #354edb; }
+.actions { display: flex; gap: 8px; flex-shrink: 0; }
+.actions button {
+  min-height: 44px;
+  padding: 0 15px;
+  border: 1px solid #354edb;
+  border-radius: 9px;
+  color: #354edb;
+  background: white;
+  font-weight: 650;
+  cursor: pointer;
+}
+.preference {
+  min-height: 44px;
+  color: #354edb;
+  border: 0;
+  background: none;
+  text-decoration: underline;
+  cursor: pointer;
+}
+@media (max-width: 520px) {
+  .panel { flex-direction: column; align-items: stretch; gap: 10px; }
+  .actions { justify-content: flex-end; }
+}

@@ -3,6 +3,7 @@ import {
   ArrowRight, ArrowUpRight, CalendarDays, Camera, Cookie, Facebook,
   Instagram, Mail, Store, TrendingUp, Wheat,
 } from 'lucide-react'
+import { LandingMetaPixel } from '@/components/analytics/LandingMetaPixel'
 import { FirstPartyAnalyticsBeacon } from '@/components/analytics/FirstPartyAnalyticsBeacon'
 import { AppChrome } from '@/components/brand/AppChrome'
 import { EarlyAccess } from '@/components/early-access/EarlyAccess'
@@ -92,7 +93,7 @@ export default function Home() {
             <p>Plan weekly specials, draft social posts and emails from your photos, and organize pickup requests.</p>
             <div className={styles.actions}>
               <a className="df-cta" href="/demo">Try the demo <ArrowRight aria-hidden="true" size={19} /></a>
-              <a className={styles.second} href="#early-access">Request early access</a>
+              <a className={styles.second} href="#early-access" data-df-signup-click="hero">Request early access</a>
             </div>
             <small>No sign-in needed. The demo uses a made-up bakery.</small>
           </div>
@@ -141,6 +142,7 @@ export default function Home() {
         </section>
         <EarlyAccess contact={openEarlyAccess()} />
         <a href="/cutter" className={styles.cutter}><Cookie aria-hidden="true" size={18} />Design a cookie cutter <ArrowUpRight aria-hidden="true" size={16} /></a>
+        <LandingMetaPixel />
       </main>
     </AppChrome>
   )

@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { trackEarlyAccessLead } from '@/components/analytics/LandingMetaPixel'
 import { DemoDialog } from '@/components/demo-booking/DemoDialog'
 import { CONSENT_TEXT, CONSENT_VERSION } from '@/lib/earlyAccess/consent'
 import type { EarlyAccessContact } from '@/lib/earlyAccess/contact'
@@ -37,6 +38,7 @@ export function EarlyAccess({ contact }: { contact: EarlyAccessContact | null })
       const payload = await response.json()
       if (response.ok && typeof payload.message === 'string') {
         setSaved(payload.message)
+        trackEarlyAccessLead()
         if (typeof payload.demoToken === 'string') {
           setDemoToken(payload.demoToken)
           setDemo('open')
@@ -85,7 +87,7 @@ export function EarlyAccess({ contact }: { contact: EarlyAccessContact | null })
               <input type="checkbox" name="marketingOptIn" />
               <span>{CONSENT_TEXT} (Optional. You can join without this.)</span>
             </label>
-            <button type="submit" disabled={sending}>{sending ? 'Sending…' : 'Join the early access list'}</button>
+            <button type="submit" disabled={sending} data-df-signup-click="early_access_form">{sending ? 'Sending…' : 'Join the early access list'}</button>
           </form>
         ) : (
           <div className={styles.panel}>
