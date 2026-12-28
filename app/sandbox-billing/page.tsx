@@ -1,3 +1,4 @@
+import { isWorkspaceConfigured } from '@/lib/workspace/config'
 import { headers } from 'next/headers'
 import { notFound, redirect } from 'next/navigation'
 import { randomUUID } from 'node:crypto'
@@ -139,6 +140,27 @@ async function submit(form: FormData) {
 }
 
 export default async function Billing() {
+  if (!isWorkspaceConfigured()) {
+    const key = process.env.STRIPE_SANDBOX_SECRET_KEY
+    if (process.env.VERCEL_ENV !== 'preview' || !key || !/^[sr]k_test_/.test(key)) notFound()
+    // Read-only preflight before preview authentication is provisioned.
+    const response = await fetch('https://api.stripe.com/v1/prices?active=true&limit=100', {
+      headers: { Authorization: 'Bearer ' + key },
+      next: { revalidate: 300 },
+    })
+    const prices = response.ok ? (await response.json()).data : []
+    const verified = plans.every(plan => prices.some((p: {
+      id: string, livemode: boolean, unit_amount: number, currency: string,
+      recurring?: { interval: string, interval_count: number }
+    }) => p.id === plan.id && p.livemode === false && p.currency === 'usd'
+      && p.unit_amount === plan.amount * 100 && p.recurring?.interval === plan.interval
+      && p.recurring.interval_count === 1))
+    return <main className="mx-auto max-w-xl space-y-4 p-8">
+      <h1 className="text-2xl font-bold">DoughForge billing sandbox</h1>
+      <p>{verified ? 'All six sandbox prices verified.' : 'Sandbox price verification failed.'}</p>
+      <p>Checkout is disabled until preview sign-in and database configuration are ready.</p>
+    </main>
+  }
   const { key, rows, user } = await context()
   const row = await rows.findOne({ _id: user.id })
   const sub = row?.customer
