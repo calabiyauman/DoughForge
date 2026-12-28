@@ -17,6 +17,7 @@ import {
   parseProductionDate, parseProductionLocationId, parseRecipeInput, parseRequestStatus, parseStockCorrection,
 } from '@/lib/workspace/validation'
 import { unrestricted } from '@/public/bakery-specialties/preferences.js'
+import { demoRecipeDraft } from './recipeDraft'
 import { createSampleBakery, DEMO_ACTOR, DEMO_REPLY_TO, DEMO_SENDER, type SampleBakery } from './sample'
 
 // The public demo's whole backend. It runs in the visitor's tab, on the same rules as the
@@ -89,6 +90,7 @@ async function answer({ store, emails, photos, membership }: DemoWorld, method: 
     case 'PATCH ingredients':
       return updateIngredient(store, actor, id, parseIngredientInput(body), undefined, undefined, parseStockCorrection(body))
     case 'POST recipes': return { recipe: await saveRecipe(store, actor, parseRecipeInput(body)) }
+    case 'POST recipe-lab': return demoRecipeDraft(body)
     case 'POST inventory':
       if (id === 'waste') return recordIngredientWaste(store, actor, parseInventoryEventInput(body, 'waste'))
       if (id === 'purchase') return recordIngredientPurchase(store, actor, parseInventoryEventInput(body, 'purchase'))

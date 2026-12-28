@@ -9,6 +9,8 @@ import { createDemoAssistant } from '@/lib/demo/assistant'
 import { createDemoWorld, demoRequest, readDemo, type DemoView } from '@/lib/demo/backend'
 import type { EarlyAccessContact } from '@/lib/earlyAccess/contact'
 import { currentGroup, workspaceNavigation } from '@/lib/workspace/navigation'
+import { DemoAskPanel } from './DemoAskPanel'
+import { useDemoChat } from './DemoAssistant'
 import { DemoSection, type Demo } from './DemoSection'
 import { demoLink, demoNavigation, sectionFromHash, TOUR, type Section } from './sections'
 import styles from './demo.module.css'
@@ -94,6 +96,7 @@ export function DemoWorkspace({ earlyAccess }: { earlyAccess: EarlyAccessContact
     tourHeading.current?.focus({ preventScroll: true })
   }, [step])
 
+  const chat = useDemoChat(demo?.assistant, demo?.world, demo?.id)
   const world = demo?.world
   const id = demo?.id
   const backend = useMemo<WorkspaceBackend>(() => ({
@@ -146,7 +149,6 @@ export function DemoWorkspace({ earlyAccess }: { earlyAccess: EarlyAccessContact
       foot={<><a href="/">About DoughForge</a><a href="#early-access">Get early access</a></>}
       top={
         <div className={styles.bar} role="region" aria-label="Demo controls">
-          <p><strong>Demo: sample data</strong> <span>Changes stay in this tab and disappear when you reload.</span></p>
           <div>
             <button ref={tourButton} type="button" disabled={!demo} onClick={() => setStep(0)}>Take the tour</button>
             <button type="button" className="secondary" disabled={!demo} onClick={() => void reset()}>Reset demo</button>
@@ -162,12 +164,15 @@ export function DemoWorkspace({ earlyAccess }: { earlyAccess: EarlyAccessContact
         <div ref={content} key={demo?.id} className={styles.content}>
           {demo ? (
             <WorkspaceBackendProvider value={backend}>
-              <DemoSection key={`${section} ${visit}`} section={section} query={query} demo={demo} revision={revision} />
+              <DemoSection key={`${section} ${visit}`} section={section} query={query} demo={demo} revision={revision} chat={chat} />
             </WorkspaceBackendProvider>
           ) : failed ? null : <><h1 tabIndex={-1}>Bakery workspace demo</h1><p>Setting up the sample bakery…</p></>}
         </div>
         <EarlyAccess contact={earlyAccess} />
       </main>
+      {demo && section !== 'overview' && section !== 'assistant'
+        ? <DemoAskPanel assistant={demo.assistant} chat={chat} hidden={step !== null} />
+        : null}
       {step === null ? null : (
         <section className={styles.tour} aria-labelledby="tour-title" onKeyDown={onTourKey}>
           <p className="overline">Tour · {step + 1} of {TOUR.length}</p>

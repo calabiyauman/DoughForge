@@ -116,11 +116,11 @@ test('demo requests keep the real rules and refuse everything else', () => witho
 }))
 
 test('every assistant example works, and a proposal changes nothing until it is confirmed once', () => withoutNetwork(async () => {
-  for (const { id } of EXAMPLES) {
+  for (const { id, question } of EXAMPLES) {
     const world = await createDemoWorld()
     let saved = 0
     const assistant = createDemoAssistant(world, async () => { saved++ })
-    const reply = await assistant.ask(id)
+    const reply = await assistant.ask(question)
     assert.doesNotMatch(reply, /couldn’t|already changed/i, id)
     const { actions } = await assistant.session.actions({ type: 'list', threadId: 'demo' })
     assert.equal(actions.length, id === 'bake' ? 0 : 1, id)
@@ -132,6 +132,40 @@ test('every assistant example works, and a proposal changes nothing until it is 
     assert.notEqual(JSON.stringify((await readDemo(world)).snapshot), unchanged)
     await assert.rejects(assistant.session.actions({ type: 'confirm', threadId: 'demo', id: actions[0].id }), /expired/)
   }
+}))
+
+test('typed demo questions stay on sample data and never call a live model', () => withoutNetwork(async () => {
+  const world = await createDemoWorld()
+  const assistant = createDemoAssistant(world, async () => {})
+  const waiting = await assistant.ask('Which order requests are waiting for a reply?')
+  assert.match(waiting, /Alex Sample/)
+  assert.match(waiting, /Jamie Sample/)
+  const sold = await assistant.ask('What sold best in the last two weeks?')
+  assert.match(sold, /sold the most/)
+  const flour = await assistant.ask('How much bread flour do we have?')
+  assert.match(flour, /Bread flour/)
+  const hours = await assistant.ask('What hours and locations does this bakery have?')
+  assert.match(hours, /Exampleville/)
+  const typed = await assistant.ask('Please raise the sourdough price')
+  assert.match(typed, /price change/)
+  const { actions } = await assistant.session.actions({ type: 'list', threadId: 'demo' })
+  assert.equal(actions.length, 1)
+  const unknown = await assistant.ask('Can you email my real customers a coupon?')
+  assert.match(unknown, /sample orders/)
+  assert.match(unknown, /own workspace/)
+  assert.doesNotMatch(unknown, /OpenAI|ChatGPT|live model/i)
+}))
+
+test('Recipe Lab can still fill a sample draft in the tab when live drafting is unavailable', () => withoutNetwork(async () => {
+  const world = await createDemoWorld()
+  const drafted = await send(world, 'POST', '/api/workspace/recipe-lab', { bakeryId: world.membership.bakeryId, notes: 'cinnamon rolls for Saturday', image: '' })
+  assert.equal(drafted.status, 200, JSON.stringify(drafted.body))
+  assert.equal(drafted.body.yieldQuantity, 24)
+  assert.equal(drafted.body.ingredients[0].name, 'Bread flour')
+  const revised = await send(world, 'POST', '/api/workspace/recipe-lab', {
+    bakeryId: world.membership.bakeryId, notes: 'Make 12 instead', image: '', current: drafted.body,
+  })
+  assert.equal(revised.body.yieldQuantity, 12)
 }))
 
 test('sample data is fictional', async () => {
@@ -190,16 +224,21 @@ test('demo code cannot reach the database, sessions, email, Square or OpenAI', (
   // shared code the demo never calls: the default backend it replaces and the signed-in chat session.
   const network = files.filter((file) => /\.tsx?$/.test(file) && /\bfetch\(|XMLHttpRequest|sendBeacon|WebSocket/.test(read(file)))
   assert.deepEqual(network.sort(), [
-    'components/demo-booking/demoRequest.ts', 'components/early-access/EarlyAccess.tsx', 'components/workspace/assistant/session.ts', 'components/workspace/backend.tsx',
+    'components/demo-booking/demoRequest.ts', 'components/demo/DemoAssistant.tsx', 'components/early-access/EarlyAccess.tsx', 'components/recipe-lab/Lab.tsx',
+    'components/workspace/assistant/session.ts', 'components/workspace/backend.tsx',
     'lib/generators/AIShapeGenerator.ts', 'lib/trends/http.ts', 'lib/trends/publicReadings.ts',
   ])
+  assert.match(read('components/demo/DemoAssistant.tsx'), /fetch\('\/api\/demo\/assistant'/)
+  assert.match(read('components/recipe-lab/Lab.tsx'), /fetch\('\/api\/demo\/recipe'/)
+  assert.doesNotMatch(read('components/demo/DemoAssistant.tsx') + read('components/recipe-lab/Lab.tsx'), /\/api\/workspace\/assistant|OPENAI_API_KEY/)
   // The feeds never carry a session, and the only thing sent is a ZIP code to look up.
   const feeds = read('lib/trends/publicReadings.ts')
   assert.match(feeds, /credentials: 'omit'/)
   assert.deepEqual([...feeds.matchAll(/'(\/api\/[\w/-]+)', \{\s*method: 'POST'/g)].map(([, url]) => url), ['/api/trends/events'])
   assert.doesNotMatch(feeds, /\/api\/workspace/)
-  assert.doesNotMatch(files.filter((file) => file.startsWith('lib/demo/') || file.startsWith('components/demo/')).map(read).join('\n'),
+  assert.doesNotMatch(files.filter((file) => (file.startsWith('lib/demo/') || file.startsWith('components/demo/')) && file !== 'components/demo/DemoAssistant.tsx').map(read).join('\n'),
     /\bfetch\(|localStorage|sessionStorage|document\.cookie|createAssistantSession/)
+  assert.doesNotMatch(read('components/demo/DemoAssistant.tsx'), /localStorage|sessionStorage|document\.cookie|createAssistantSession/)
 })
 
 test('the signed-in workspace still needs an account and knows nothing about the demo', () => {
@@ -210,7 +249,7 @@ test('the signed-in workspace still needs an account and knows nothing about the
     })
   }
   const all = ['app', 'lib', 'components'].flatMap(sources)
-  assert.deepEqual(all.filter((file) => !/^(app\/demo|lib\/demo|components\/demo)\//.test(file) && /(lib|components)\/demo\//.test(read(file))), [])
+  assert.deepEqual(all.filter((file) => !/^(app\/demo|app\/api\/demo|lib\/demo|components\/demo)\//.test(file) && /(lib|components)\/demo\//.test(read(file))), [])
   assert.match(read('app/workspace/layout.tsx'), /if \(!actor\) \{\s*redirect\('\/sign-in\?next=\/workspace'\)/)
   assert.match(read('middleware.ts'), /\/workspace/)
   // Health reports whether the service is up and holds no bakery data.

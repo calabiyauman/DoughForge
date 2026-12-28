@@ -78,6 +78,6 @@ export const TOUR: readonly { section: Section; title: string; text: string }[] 
   },
   {
     section: 'assistant', title: 'Ask, then check',
-    text: 'The assistant is on your home page. Choose an example question. It can propose a change, but only you can confirm it.',
+    text: 'The assistant is on your home page. Type a question or choose a starter. It can propose a change, but only you can confirm it.',
   },
 ]

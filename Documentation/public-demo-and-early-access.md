@@ -1,5 +1,9 @@
 # Public demo and early access
 
+## December 28, 2026
+
+The demo assistant and Recipe Lab answer with the same OpenAI models as the signed-in app, using only the made-up Sample Street Bakery. A change still waits for the review card. If the model is unavailable, the earlier sample replies and sample recipe are used. Each visitor can ask a limited number of questions an hour. The demo banner text was removed; Take the tour and Reset demo stay. The sample week now shows more completed DoughForge orders and higher imported sales, and the report still adds up.
+
 ## December 27, 2026
 
 ### Workspace demo (`/demo`)
@@ -11,8 +15,9 @@ Visitors try the signed-in workspace with a made-up bakery, Sample Street Bakery
 - **Links.** `#campaigns`, `#calendar`, `#reminders`, `#photos`, `#popular`, `#videos`, `#planner`, `#ideas`, `#cutter`, `#recipe-lab` and the other sections in `components/demo/sections.ts` open directly.
 - **Trends, events and videos** show real public readings from the same public addresses as before. An event search sends the ZIP code and distance the visitor typed.
 - **Not in the demo:** Bakery site, most Settings pages and bakery specialties. The pictures in `public/demo/` were drawn for it.
-- **Try it:** confirm an order and see the email, mark it ready, record waste, change a price, add a photo, plan a post, read a report for either of the two made-up locations, check a sample sales file, or confirm an example assistant change.
-- **Assistant.** The questions and replies are written in advance and labelled as an example. No AI runs. The proposal and review card use the same code as the real assistant.
+- **Try it:** confirm an order and see the email, mark it ready, record waste, change a price, add a photo, plan a post, read a report for either of the two made-up locations, check a sample sales file, ask the sample assistant, draft a sample recipe, or confirm an assistant change.
+- **Assistant.** Home has a free-text chat and starter questions. Other demo pages have **Ask DoughForge**. `/api/demo/assistant` sends the question and a short picture of the sample bakery to OpenAI. The picture has no emails or phone numbers, and it includes the last 7 days of imported sales and completed DoughForge orders. A matching change still opens the same review card, and nothing changes until it is confirmed. If the model cannot answer, the earlier sample reply is used. Each visitor is limited to 30 questions an hour on one server.
+- **Recipe Lab.** The visitor describes a bake or asks for a change. `/api/demo/recipe` drafts or revises the recipe with OpenAI. Prices are still typed in. If drafting is unavailable, the sample recipe is used. Each visitor is limited to 12 drafts an hour on one server.
 - **Campaigns** says Facebook and Instagram aren't connected, so posts are copied and shared by hand. The signed-in Campaigns page says the same.
 - **One demo bakery.** `/demo` and `/shop` both use Sample Street Bakery in Exampleville. `tests/plain-claims.test.ts` fails if they drift apart.
 - **Connections** shows where each one stands: Square in testing, Toast by file upload, and Google, Facebook and Instagram not available yet. Update `components/demo/DemoWorkspace.tsx` and `components/workspace/OtherConnections.tsx` when that changes.

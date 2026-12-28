@@ -1,6 +1,6 @@
 # Recipe Lab pilot
 
-Open /recipe-lab from a Videos card or Kitchen. Anyone can calculate a test batch. Only an authenticated owner or manager can use inventory, generate a formula or confirm a kitchen recipe. The linked video stays on YouTube. Generation sends typed observations and an optional user-selected still to OpenAI after a click. Use only material you may share. Never submit customer data.
+Open /recipe-lab from a Videos card or Kitchen. Anyone can calculate a test batch. Only an authenticated owner or manager can use inventory, generate a formula or confirm a kitchen recipe. The public demo at `/demo#recipe-lab` drafts and revises a recipe with OpenAI from what the visitor types. If that is unavailable, it fills in a sample draft from Sample Street Bakery’s ingredients. The linked video stays on YouTube. Generation sends typed observations and an optional user-selected still to OpenAI after a click. Use only material you may share. Never submit customer data.
 
 The existing server OPENAI_API_KEY enables generation. OPENAI_RECIPE_MODEL defaults to gpt-5.4-mini independently of shape generation. No YouTube key is needed for manual recipes. The draft endpoint uses MongoDB hourly counters for up to eight attempts per bakery and 60 across the database. These count attempts including failed requests. Configure spend controls independently. Monitor and periodically purge old recipeLabLimits counters.
 

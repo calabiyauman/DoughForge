@@ -8,7 +8,7 @@ import { amount, batchCost, convert, lineCost, parseDraft, wholePacks } from '@/
 import { matchLine, blank, readList, readQuote, videoMethod, videoNotesText, type Stock, type Row, type VideoNotes } from '@/lib/workspace/labAssistant'
 type Product={id:string;name:string;priceCents:number;exists:boolean}
 // "bakeryId" is set when this person can save recipes, and "signedIn" when they have an account.
-type Props={topic:string;video:string;bakeryId?:string;signedIn?:boolean;ai:boolean;stock:Stock[];catalog:Product[]}
+type Props={topic:string;video:string;bakeryId?:string;signedIn?:boolean;ai:boolean;sampleDraft?:boolean;liveAi?:boolean;stock:Stock[];catalog:Product[]}
 const money=(n:number|null|undefined)=>n==null?'—':n.toLocaleString('en-US',{style:'currency',currency:'USD'})
 
 async function frame(file:File) {
@@ -25,7 +25,8 @@ async function frame(file:File) {
   return result
 }
 
-export function Lab({topic,video,bakeryId,signedIn,ai,stock,catalog}:Props) {
+export function Lab({topic,video,bakeryId,signedIn,ai,sampleDraft,liveAi,stock,catalog}:Props) {
+  const drafting=ai||!!sampleDraft||!!liveAi
   const {request:send}=useWorkspaceBackend()
   const [notes,setNotes]=useState(topic), [image,setImage]=useState('')
   // Filled in when someone starts from a video. "notes" is then just the name.
@@ -107,9 +108,15 @@ export function Lab({topic,video,bakeryId,signedIn,ai,stock,catalog}:Props) {
         ingredients:rows.map(({name,unit,quantity})=>({name,unit,quantity:Number(quantity)}))}}:
         draft?{bakeryId,notes:(video?videoNotesText(notes,seen):notes.trim())||'Suggest a test recipe for this bakery photo.',image}:{bakeryId,catalogItemId:product,notes:method,yieldQuantity:Number(units),
         ingredients:details.map(d=>({ingredientId:d.item?.id,quantity:d.quantity}))}
-      const response=await send('/api/workspace/'+(draft?'recipe-lab':'recipes'),{
+      let response=liveAi&&draft
+        ? await fetch('/api/demo/recipe',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({notes:body.notes,current:action==='revise'?body.current:undefined})})
+        : await send('/api/workspace/'+(draft?'recipe-lab':'recipes'),{
         method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
-      const data=await response.json()
+      let data=await response.json()
+      if (!response.ok&&liveAi&&draft) {
+        response=await send('/api/workspace/recipe-lab',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
+        data=await response.json()
+      }
       if (!response.ok) return setMessage(data.error||'Check your inputs and try again.')
       if (!draft) {
         setSaved(old=>[...old,product])
@@ -117,6 +124,7 @@ export function Lab({topic,video,bakeryId,signedIn,ai,stock,catalog}:Props) {
       }
       const result=parseDraft(data)
       if (!result) return setMessage('Draft unavailable. Continue manually.')
+      if (typeof data.reply==='string'&&data.reply.trim()) setMessage(data.reply.trim())
       if(action==='revise')setUndo({rows,method,units})
       start(result.ingredients.map(l=>matchLine(l,stock,action==='revise'?rows:[])),String(result.yieldQuantity))
       setMethod(result.method)
@@ -136,7 +144,7 @@ export function Lab({topic,video,bakeryId,signedIn,ai,stock,catalog}:Props) {
     <span className="eyebrow">Recipe Lab</span>
     <h1 tabIndex={-1}>{video?'Write down what you see':'What are you baking?'}</h1>
     {video&&<>
-      <p>Watch the video and note what you see. {ai?'DoughForge drafts a recipe from your notes and picture.':'Then work out what a batch costs.'} DoughForge doesn’t watch the video.</p>
+      <p>Watch the video and note what you see. {ai||liveAi?'DoughForge drafts a recipe from your notes and picture.':sampleDraft?'This demo fills in a sample recipe from the bakery’s ingredients.':'Then work out what a batch costs.'} DoughForge doesn’t watch the video.</p>
       <a href={'https://www.youtube.com/watch?v='+video} target="_blank" rel="noreferrer">Open the video on YouTube ↗</a>
     </>}
     <section className="composer">
@@ -150,7 +158,7 @@ export function Lab({topic,video,bakeryId,signedIn,ai,stock,catalog}:Props) {
         </div>
       </div>:<textarea aria-label="Baking idea or ingredients" rows={4} maxLength={3000} value={notes}
         onChange={e=>setNotes(e.target.value)}
-        placeholder={ai?'Try “Make 24 cinnamon rolls with a maple glaze” or paste a recipe.':'Paste ingredients, one per line.\nMakes 12\n250 g flour\n2 each eggs'}/>}
+        placeholder={drafting?'Tell me what you want to bake, or ask for a change.':'Paste ingredients, one per line.\nMakes 12\n250 g flour\n2 each eggs'}/>}
       <div className="lab-actions">
         {ai&&<label key={String(!!image)} className="attach">{image?'Change photo':'+ Add photo'}<input type="file" accept="image/jpeg,image/png,image/webp" onChange={async e=>{
           const input=e.target, file=input.files?.[0]
@@ -162,11 +170,12 @@ export function Lab({topic,video,bakeryId,signedIn,ai,stock,catalog}:Props) {
           finally {setBusy(false)}
         }}/></label>}
         {image&&<button className="quiet" onClick={()=>{setImage('');setMessage('')}}>Remove photo</button>}
-        <button className={ai?'quiet':''} onClick={video?costNotes:paste}>{video?'Work out the cost':'Use ingredient list'}</button>
-        {ai&&<button disabled={!(video?seen.ingredients.trim()||seen.steps.trim():notes.trim())&&!image} onClick={()=>request('draft')}>Draft my recipe →</button>}
+        <button className={drafting?'quiet':''} onClick={video?costNotes:paste}>{video?'Work out the cost':'Use ingredient list'}</button>
+        {drafting&&<button disabled={!(video?seen.ingredients.trim()||seen.steps.trim():notes.trim())&&!image} onClick={()=>request('draft')}>Draft my recipe →</button>}
       </div>
     </section>
-    {ai?<p>Drafting sends your text and optional photo to OpenAI. Use a photo you can share.</p>:
+    {ai||liveAi?<p>Tell DoughForge what you want to bake, then ask for changes. Drafting sends your text to OpenAI. You still enter what you pay for each ingredient.</p>:
+      sampleDraft?<p>This demo fills in a sample recipe from Sample Street Bakery’s ingredients. In your own workspace, Recipe Lab can draft from your notes.</p>:
       <p>{!bakeryId&&!signedIn&&<><a href={'/sign-in?next='+encodeURIComponent(next)}>Sign in for AI drafts from your notes or a photo</a> · </>}You type in what you pay for each ingredient.</p>}
     <div className="lab-actions">
       <button className="quiet" onClick={example}>Try a cookie example</button>
@@ -216,10 +225,10 @@ export function Lab({topic,video,bakeryId,signedIn,ai,stock,catalog}:Props) {
         <button className="quiet" onClick={()=>{setEditing(missing);setQuote('');setIssue('');requestAnimationFrame(()=>document.getElementById('line-'+missing)?.scrollIntoView())}}>Edit ingredient</button>
       </section>}
       {!totals&&!current&&<p role="status">Check your whole yield, duplicate ingredients and batch costs below.</p>}
-      {ai&&!sample&&canRevise&&<section className="composer">
-        <label>Adjust with AI<input value={change} maxLength={1000} onChange={e=>setChange(e.target.value)} placeholder="Make 24 instead, and use less sugar"/></label>
+      {drafting&&!sample&&canRevise&&<section className="composer">
+        <label>{ai||liveAi?'Ask for a change':'Adjust this sample draft'}<input value={change} maxLength={1000} onChange={e=>setChange(e.target.value)} placeholder="Make 24 instead, and use less sugar"/></label>
         <button disabled={!change.trim()} onClick={()=>request('revise')}>Revise draft</button>
-        <p>Sends the recipe and request to OpenAI. Your prices stay here. Recheck yield, labor and quotes after changes.</p>
+        <p>{ai||liveAi?'Sends the recipe and request to OpenAI. Your prices stay here. Recheck yield, labor and quotes after changes.':'This demo updates the sample draft in this tab. Recheck yield, labor and quotes after changes.'}</p>
       </section>}
       {undo&&<button className="quiet" onClick={()=>{start(undo.rows,undo.units);setMethod(undo.method);setUndo(null)}}>Undo recipe revision</button>}
       <section>

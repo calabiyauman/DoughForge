@@ -15,17 +15,18 @@ import { BakeryReport, Recommendations, Today } from '@/components/workspace/Wor
 import { WorkspaceProductionList } from '@/components/workspace/WorkspaceProductionList'
 import { WorkspaceRequestInbox } from '@/components/workspace/WorkspaceRequestInbox'
 import { WorkspaceSalesImport } from '@/components/workspace/WorkspaceSalesImport'
-import type { DemoAssistant } from '@/lib/demo/assistant'
+import type { DemoAssistant as DemoAssistantSession } from '@/lib/demo/assistant'
 import type { DemoView, DemoWorld } from '@/lib/demo/backend'
 import { DEMO_ACTOR } from '@/lib/demo/sample'
 import { planningCalendar } from '@/lib/trends/planner'
+import { greeting } from '@/lib/workspace/dailyWork'
 import { labBakery, labStart } from '@/lib/workspace/recipeLabStart'
 import { buildSalesReport } from '@/lib/workspace/salesReport'
-import { AssistantExample } from './AssistantExample'
+import { DemoAssistant, type DemoChat } from './DemoAssistant'
 import { DemoPlanner } from './DemoPlanner'
 import { demoLink, type Section } from './sections'
 
-export type Demo = { id: number; world: DemoWorld; assistant: DemoAssistant; view: DemoView }
+export type Demo = { id: number; world: DemoWorld; assistant: DemoAssistantSession; view: DemoView }
 
 // Loaded when it's opened, because the 3D preview is large.
 const CutterTool = dynamic(() => import('@/components/cutter/CutterTool').then(({ CutterTool: Tool }) => Tool), {
@@ -37,16 +38,16 @@ function Heading({ children }: { children: ReactNode }) {
 }
 
 // Uses the same components and page names as app/workspace.
-export function DemoSection({ section, query, demo: { world, view, assistant }, revision }: { section: Section; query: string; demo: Demo; revision: number }) {
+export function DemoSection({ section, query, demo: { world, view, assistant }, revision, chat }: { section: Section; query: string; demo: Demo; revision: number; chat: DemoChat }) {
   const { snapshot, report, production, todo, emailResults } = view
   const { bakery, campaigns, catalog, photos } = snapshot
   const { today } = world
   switch (section) {
     case 'overview':
     case 'assistant': return <>
-      <Heading>Welcome to {bakery.name}</Heading>
+      <Heading>{greeting(new Date(), bakery.timezone)}, {bakery.name}</Heading>
       <Today items={todo.map((item) => ({ ...item, href: demoLink(item.href) }))} />
-      <AssistantExample assistant={assistant} />
+      <section aria-label="Assistant"><DemoAssistant assistant={assistant} chat={chat} /></section>
     </>
     case 'orders': return <>
       <Heading>Requests and pickups</Heading>
@@ -74,7 +75,7 @@ export function DemoSection({ section, query, demo: { world, view, assistant }, 
     </>
     case 'recipe-lab': return (
       <div className="recipe-lab">
-        <Lab {...labStart(Object.fromEntries(new URLSearchParams(query)))} {...labBakery(snapshot, today)} signedIn ai={false} />
+        <Lab {...labStart(Object.fromEntries(new URLSearchParams(query)))} {...labBakery(snapshot, today)} signedIn ai={false} sampleDraft liveAi />
       </div>
     )
     case 'history': return <>

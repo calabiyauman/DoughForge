@@ -1,6 +1,6 @@
 # Bakery assistant
 
-The assistant is the workspace's home page, `/workspace`. On every other signed-in workspace page the **Ask DoughForge** button at the bottom right opens it without leaving the page, with the same saved chats. OpenAI ChatKit is the chat surface. DoughForge hosts the ChatKit endpoint and runs the OpenAI Responses API function loop. It does not connect to someone's personal ChatGPT account, their chat history or imported AI excerpts. A ChatGPT subscription does not provide API access.
+The assistant is the workspace's home page, `/workspace`. On every other signed-in workspace page the **Ask DoughForge** button at the bottom right opens it without leaving the page, with the same saved chats. The public demo at `/demo` shows the same Home chat and **Ask DoughForge** button. It answers with OpenAI from the sample bakery, and falls back to sample replies if the model is unavailable. See [Public demo and early access](public-demo-and-early-access.md). OpenAI ChatKit is the chat surface in the signed-in workspace. DoughForge hosts the ChatKit endpoint and runs the OpenAI Responses API function loop. It does not connect to someone's personal ChatGPT account, their chat history or imported AI excerpts. A ChatGPT subscription does not provide API access.
 
 ## Where to find it
 

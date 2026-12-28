@@ -16,11 +16,11 @@ export const DEMO_SENDER = 'Sample Street Bakery <orders@example.com>'
 const TIMEZONE = 'America/Chicago'
 
 const PRODUCTS = [
-  { name: 'Sourdough loaf', priceCents: 900, costCents: 260, dailyCapacity: 40, leadTimeHours: 24, category: 'Bread', sold: 14 },
-  { name: 'Butter croissant', priceCents: 425, costCents: 135, dailyCapacity: 90, leadTimeHours: 12, category: 'Pastries', sold: 31 },
-  { name: 'Cinnamon roll', priceCents: 475, costCents: 120, dailyCapacity: 60, leadTimeHours: 12, category: 'Pastries', sold: 22 },
-  { name: 'Chocolate chip cookie', priceCents: 300, costCents: 80, dailyCapacity: 120, leadTimeHours: 12, category: 'Cookies', sold: 38 },
-  { name: 'Celebration cake', priceCents: 5200, costCents: 1650, dailyCapacity: 4, leadTimeHours: 48, category: 'Cakes', sold: 1 },
+  { name: 'Sourdough loaf', priceCents: 900, costCents: 260, dailyCapacity: 48, leadTimeHours: 24, category: 'Bread', sold: 28 },
+  { name: 'Butter croissant', priceCents: 425, costCents: 135, dailyCapacity: 120, leadTimeHours: 12, category: 'Pastries', sold: 64 },
+  { name: 'Cinnamon roll', priceCents: 475, costCents: 120, dailyCapacity: 80, leadTimeHours: 12, category: 'Pastries', sold: 46 },
+  { name: 'Chocolate chip cookie', priceCents: 300, costCents: 80, dailyCapacity: 160, leadTimeHours: 12, category: 'Cookies', sold: 78 },
+  { name: 'Celebration cake', priceCents: 5200, costCents: 1650, dailyCapacity: 6, leadTimeHours: 48, category: 'Cakes', sold: 2 },
 ] as const
 type ProductName = (typeof PRODUCTS)[number]['name']
 
@@ -63,8 +63,18 @@ const ORDERS: {
   { id: 'demo1002', customer: 'Jamie Sample', days: 3, delivery: true, status: 'requested', items: [['Cinnamon roll', 24]] },
   { id: 'demo1003', customer: 'Riley Sample', days: 1, status: 'confirmed', items: [['Sourdough loaf', 4], ['Butter croissant', 12]] },
   { id: 'demo1004', customer: 'Morgan Sample', days: 1, status: 'confirmed', items: [['Celebration cake', 1]] },
-  { id: 'demo0901', customer: 'Riley Sample', days: -6, status: 'completed', items: [['Sourdough loaf', 3]] },
-  { id: 'demo0902', customer: 'Casey Sample', days: -4, status: 'completed', items: [['Butter croissant', 18]] },
+  { id: 'demo0901', customer: 'Riley Sample', days: -6, status: 'completed', items: [['Sourdough loaf', 6], ['Butter croissant', 12]] },
+  { id: 'demo0902', customer: 'Casey Sample', days: -5, status: 'completed', items: [['Celebration cake', 1], ['Chocolate chip cookie', 12]] },
+  { id: 'demo0904', customer: 'Alex Sample', days: -5, status: 'completed', items: [['Cinnamon roll', 24]] },
+  { id: 'demo0905', customer: 'Jamie Sample', days: -4, status: 'completed', delivery: true, items: [['Butter croissant', 18], ['Sourdough loaf', 4]] },
+  { id: 'demo0906', customer: 'Morgan Sample', days: -4, status: 'completed', items: [['Chocolate chip cookie', 24]] },
+  { id: 'demo0907', customer: 'Riley Sample', days: -3, status: 'completed', items: [['Celebration cake', 1]] },
+  { id: 'demo0908', customer: 'Casey Sample', days: -3, status: 'completed', items: [['Cinnamon roll', 12], ['Chocolate chip cookie', 12]] },
+  { id: 'demo0909', customer: 'Drew Sample', days: -2, status: 'completed', delivery: true, items: [['Sourdough loaf', 8], ['Butter croissant', 12]] },
+  { id: 'demo0910', customer: 'Alex Sample', days: -2, status: 'completed', items: [['Celebration cake', 2]] },
+  { id: 'demo0911', customer: 'Jamie Sample', days: -1, status: 'completed', items: [['Cinnamon roll', 18], ['Chocolate chip cookie', 24]] },
+  { id: 'demo0912', customer: 'Morgan Sample', days: -1, status: 'completed', items: [['Butter croissant', 24]] },
+  { id: 'demo0913', customer: 'Riley Sample', days: 0, status: 'completed', items: [['Sourdough loaf', 4], ['Cinnamon roll', 12]] },
   { id: 'demo0903', customer: 'Drew Sample', days: -3, status: 'declined', items: [['Celebration cake', 2]] },
 ]
 
@@ -141,7 +151,22 @@ export async function createSampleBakery(now = new Date()) {
     ingredientId: row(ingredients, 'Eggs').id, kind: 'waste', quantity: 6, costCents: null, occurredOn: day(-1), note: 'Cracked in the walk-in',
   })
 
-  for (const { id, customer, days, delivery, status, notes = '', items } of ORDERS) {
+  // A working week of finished pickup orders, so the sample report is not just two sales.
+  const WEEK: [ProductName, number][][] = [
+    [['Butter croissant', 12]], [['Chocolate chip cookie', 24]], [['Cinnamon roll', 12]], [['Sourdough loaf', 4]],
+    [['Celebration cake', 1]], [['Butter croissant', 18], ['Chocolate chip cookie', 12]],
+  ]
+  const extra = Array.from({ length: 28 }, (_, index) => ({
+    id: `demo08${String(index + 1).padStart(2, '0')}`,
+    customer: ['Alex Sample', 'Jamie Sample', 'Riley Sample', 'Casey Sample', 'Morgan Sample', 'Drew Sample'][index % 6],
+    days: -(index % 7),
+    items: WEEK[index % WEEK.length],
+    status: 'completed' as const,
+    delivery: false,
+    notes: '',
+  }))
+
+  for (const { id, customer, days, delivery, status, notes = '', items } of [...ORDERS, ...extra]) {
     const lines = items.map(([name, quantity]) => {
       const product = row(catalog, name)
       return { catalogItemId: product.id, name, quantity, unitPriceCents: product.priceCents }

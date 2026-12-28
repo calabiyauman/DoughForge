@@ -123,7 +123,7 @@ The Studio (`public/studio.html`) was a browser-only sample with its own menu. A
 | Settings, writing style, pickup places, website import | Duplicate | Settings, Bakery profile and Business details |
 | Bakery specialties | Duplicate | Settings, Business details. Not in the demo. |
 | Profile picture | Moved | Settings, Bakery profile, as the bakery picture |
-| Ask DoughForge explanation window | Duplicate | The real assistant, and the example in the demo |
+| Ask DoughForge explanation window | Duplicate | The real assistant, and the sample assistant in the demo |
 | `/cutter` | Added inside | Products, Cookie cutter. `/cutter` still works without an account. |
 | `/recipe-lab` | Added inside | Kitchen, Recipe Lab. Signed-in people who open `/recipe-lab` are taken there. |
 
