@@ -144,14 +144,17 @@ export default function Home() {
           </div>
         </section>
 
-        <section className={styles.origin} aria-labelledby="origin-title">
+        <section id="cottage-baker" className={styles.origin} aria-labelledby="origin-title">
           <div className={styles.originMark} aria-label="From one location to two in two years">
             <div>1 <ArrowRight size={34} aria-hidden="true" /> 2</div>
             <span>Kay &amp; Rose Bakery · Locations in two years</span>
           </div>
           <div>
-            <h2 id="origin-title">Built from real bakery experience.</h2>
-            <p>Inspired by the strategies behind Kay &amp; Rose Bakery’s growth, DoughForge is designed to make business intelligence and growth tools accessible to independent bakery owners.</p>
+            <span className={styles.kicker}>Small batches. Big ambitions.</span>
+            <h2 id="origin-title">Go from Cottage Baker to Bakery Owner.</h2>
+            <p><strong>You’ve mastered the baking. Now master the business.</strong></p>
+            <p>Discover new products, price with confidence, attract more customers and take the next step toward your own storefront with DoughForge.</p>
+            <p>Kay &amp; Rose Bakery grew from one location to two in two years. The lessons behind that growth inspired DoughForge.</p>
             <a href="/about">Read our story <ArrowRight size={18} aria-hidden="true" /></a>
           </div>
         </section>
