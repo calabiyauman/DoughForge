@@ -55,7 +55,7 @@ export function EarlyAccess({ contact }: { contact: EarlyAccessContact | null })
       <section id="early-access" className={styles.section} aria-labelledby="early-access-title">
         <div>
           <h2 id="early-access-title">Get early access for your bakery</h2>
-          <p>Keep your products, orders, stock and sales in one place.</p>
+          <p>Join the early-access list for a workspace designed to help your bakery discover opportunities, develop products and grow with more informed decisions.</p>
         </div>
         {saved && contact ? (
           <div ref={result} tabIndex={-1} role="status" className={styles.panel}>

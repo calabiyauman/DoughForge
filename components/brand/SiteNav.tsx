@@ -9,7 +9,7 @@ export function SiteNav({trailing, workspaceHref = '/sign-in'}: {
     <nav className="df-nav" aria-label="Main">
       <a className="df-lockup" href="/"><DoughForgeLogo />DoughForge</a>
       <div className="df-links">
-        <a href="/studio.html">Studio demo</a>
+        <a href="/demo">Demo</a>
         <a href="/studio.html#trends">Trends</a>
         <a href="/about">Our story</a>
         <a href={workspaceHref}>{trailing ? 'My bakery' : 'Sign in'}</a>

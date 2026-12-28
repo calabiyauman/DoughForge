@@ -4,7 +4,7 @@ import { openEarlyAccess } from '@/lib/earlyAccess/gate'
 
 export const metadata = {
   title: 'Workspace demo | DoughForge',
-  description: 'Try the DoughForge bakery workspace with sample data. Orders, kitchen stock, products and sales reports, with no account needed.',
+  description: 'Explore the sample bakery workspace: recipes, product costs, marketing campaigns, orders, stock and sales reports, with no account needed.',
 }
 
 export default function DemoPage() {
