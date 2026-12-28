@@ -4,47 +4,31 @@ import { notFound, redirect } from 'next/navigation'
 import { randomUUID } from 'node:crypto'
 import { getAuth } from '@/lib/auth'
 import { getMongoDb } from '@/lib/workspace/mongo'
+import { ADDON_CATALOG, PLAN_CATALOG, SANDBOX_CATALOG_PRICES, plans } from '@/lib/billing/sandboxCatalog'
 
 export const dynamic = 'force-dynamic'
 
-const plans = [
-  {
-    "name": "Cottage",
-    "amount": 79,
-    "interval": "month",
-    "id": "price_1UrhoXAKeisHAGoB5T2J4nVL"
-  },
-  {
-    "name": "Professional",
-    "amount": 179,
-    "interval": "month",
-    "id": "price_1UrhokAKeisHAGoBvRRdmkzK"
-  },
-  {
-    "name": "Multi-Location",
-    "amount": 299,
-    "interval": "month",
-    "id": "price_1UrhoqAKeisHAGoBGHttxJUK"
-  },
-  {
-    "name": "Cottage",
-    "amount": 790,
-    "interval": "year",
-    "id": "price_1UrhpnAKeisHAGoBRMMLrtjq"
-  },
-  {
-    "name": "Professional",
-    "amount": 1790,
-    "interval": "year",
-    "id": "price_1Urhq7AKeisHAGoBUn9QRnSx"
-  },
-  {
-    "name": "Multi-Location",
-    "amount": 2990,
-    "interval": "year",
-    "id": "price_1UrhqKAKeisHAGoBtQDKcPPW"
-  }
-]
+function HybridPricingCatalog() {
+  return <section className="space-y-4 rounded-xl border p-5">
+    <h2 className="text-xl font-semibold">Hybrid pricing preview</h2>
+    <p>Monthly credit allowances apply to monthly and annual plans. These are proposed allowances; credits are not charged or enforced yet.</p>
+    <div className="grid gap-3 sm:grid-cols-3">
+      {PLAN_CATALOG.map(plan => <div className="rounded-lg border p-3" key={plan.key}>
+        <p className="font-semibold">{plan.name}</p>
+        <p>${plan.monthly.amountCents / 100}/month or ${plan.annual.amountCents / 100}/year</p>
+        <p>{plan.creditsPerMonth.toLocaleString()} AI credits/month</p>
+      </div>)}
+    </div>
+    <h3 className="font-semibold">Planned extra credits and add-ons</h3>
+    <ul className="divide-y">
+      {ADDON_CATALOG.map(addon => <li className="flex flex-wrap justify-between gap-2 py-2" key={addon.key}>
+        <span>{addon.name.replace('DoughForge ', '')}</span>
+        <span>${addon.amountCents / 100}{addon.interval === 'month' ? '/month' : ' one-time'}</span>
+      </li>)}
+    </ul>
+    <p className="text-sm opacity-75">Catalog entries are for sandbox testing. Purchases, automatic overages and access to planned features are disabled until payment reconciliation and credit accounting are ready.</p>
+  </section>
+}
 
 async function context() {
   const key = process.env.STRIPE_SANDBOX_SECRET_KEY
@@ -149,16 +133,16 @@ export default async function Billing() {
       next: { revalidate: 300 },
     })
     const prices = response.ok ? (await response.json()).data : []
-    const verified = plans.every(plan => prices.some((p: {
+    const verified = SANDBOX_CATALOG_PRICES.every(plan => prices.some((p: {
       id: string, livemode: boolean, unit_amount: number, currency: string,
       recurring?: { interval: string, interval_count: number }
     }) => p.id === plan.id && p.livemode === false && p.currency === 'usd'
-      && p.unit_amount === plan.amount * 100 && p.recurring?.interval === plan.interval
-      && p.recurring.interval_count === 1))
+      && p.unit_amount === plan.amountCents && (plan.interval === null ? p.recurring === null : p.recurring?.interval === plan.interval && p.recurring.interval_count === 1)))
     return <main className="mx-auto max-w-xl space-y-4 p-8">
       <h1 className="text-2xl font-bold">DoughForge billing sandbox</h1>
-      <p>{verified ? 'All six sandbox prices verified.' : 'Sandbox price verification failed.'}</p>
+      <p>{verified ? 'All eleven sandbox prices verified.' : 'Sandbox price verification failed.'}</p>
       <p>Checkout is disabled until preview sign-in and database configuration are ready.</p>
+      <HybridPricingCatalog />
     </main>
   }
   const { key, rows, user } = await context()
@@ -180,9 +164,10 @@ export default async function Billing() {
         Manage billing and invoices
       </button>}
       {!sub && plans.filter(p => !pending || row?.price === p.id).map(p => <button className="rounded border p-4" key={p.id} name="choice" value={p.id}>
-        {p.name} · ${p.amount}/{p.interval}
+        {p.name} · ${p.amount}/{p.interval} · {p.creditsPerMonth} AI credits/month
       </button>)}
     </form>
     {!sub && pending && <p>Resume your checkout above or wait for it to expire to change plans.</p>}
+    <HybridPricingCatalog />
   </main>
 }
