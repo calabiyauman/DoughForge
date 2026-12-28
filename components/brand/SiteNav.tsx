@@ -11,6 +11,7 @@ export function SiteNav({trailing, workspaceHref = '/sign-in'}: {
       <div className="df-links">
         <a href="/studio.html">Studio demo</a>
         <a href="/studio.html#trends">Trends</a>
+        <a href="/about">Our story</a>
         <a href={workspaceHref}>{trailing ? 'My bakery' : 'Sign in'}</a>
         {trailing}
       </div>
