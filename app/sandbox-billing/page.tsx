@@ -11,7 +11,7 @@ export const dynamic = 'force-dynamic'
 function HybridPricingCatalog() {
   return <section className="space-y-4 rounded-xl border p-5">
     <h2 className="text-xl font-semibold">Hybrid pricing preview</h2>
-    <p>Monthly credit allowances apply to monthly and annual plans. These are proposed allowances; credits are not charged or enforced yet.</p>
+    <p>Monthly credit allowances apply to monthly and annual plans. Extra AI usage is prepaid in 100-credit packs. These allowances are not enforced yet.</p>
     <div className="grid gap-3 sm:grid-cols-3">
       {PLAN_CATALOG.map(plan => <div className="rounded-lg border p-3" key={plan.key}>
         <p className="font-semibold">{plan.name}</p>
@@ -26,7 +26,7 @@ function HybridPricingCatalog() {
         <span>${addon.amountCents / 100}{addon.interval === 'month' ? '/month' : ' one-time'}</span>
       </li>)}
     </ul>
-    <p className="text-sm opacity-75">Catalog entries are for sandbox testing. Purchases, automatic overages and access to planned features are disabled until payment reconciliation and credit accounting are ready.</p>
+    <p className="text-sm opacity-75">Extra spending defaults to $0. Customers must explicitly purchase prepaid packs within their chosen budget. Automatic overage charges are disabled. Pack purchases and access to planned features remain disabled until payment reconciliation and credit accounting are ready.</p>
   </section>
 }
 
@@ -130,7 +130,7 @@ export default async function Billing() {
     // Read-only preflight before preview authentication is provisioned.
     const response = await fetch('https://api.stripe.com/v1/prices?active=true&limit=100', {
       headers: { Authorization: 'Bearer ' + key },
-      next: { revalidate: 300 },
+      cache: 'no-store',
     })
     const prices = response.ok ? (await response.json()).data : []
     const verified = SANDBOX_CATALOG_PRICES.every(plan => prices.some((p: {

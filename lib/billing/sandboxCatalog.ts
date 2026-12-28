@@ -128,20 +128,49 @@ export const CREDIT_COSTS = {
 export type CreditAction = keyof typeof CREDIT_COSTS
 export const CREDIT_PACK_SIZE = 100
 export const CREDIT_PACK_PRICE_CENTS = 2000
-export const PROPOSED_OVERAGE_CENTS_PER_CREDIT = 20
+export const DEFAULT_EXTRA_SPEND_LIMIT_CENTS = 0
 
 function assertCredits(value: number) {
   if (!Number.isSafeInteger(value) || value < 0) throw new Error('Credits must be a nonnegative safe integer')
 }
 
-/** Quote only. This function cannot bill a customer or authorize paid overage. */
+/** Estimate the packs needed to cover additional usage. No automatic charge. */
 export function quoteUsage(plan: PlanKey, usedCredits: number) {
   assertCredits(usedCredits)
   const included = includedCredits(plan)
   const additional = Math.max(0, usedCredits - included)
-  const additionalCents = additional * PROPOSED_OVERAGE_CENTS_PER_CREDIT
+  const packs = Math.ceil(additional / CREDIT_PACK_SIZE)
+  const additionalCents = packs * CREDIT_PACK_PRICE_CENTS
   if (!Number.isSafeInteger(additionalCents)) throw new Error('Usage quote exceeds supported range')
-  return { included, usedCredits, additional, additionalCents }
+  return { included, usedCredits, additional, packs, additionalCents }
+}
+
+/**
+ * Pure price and budget check for a manually requested credit pack purchase.
+ * The caller must use server-side paid AND outstanding/reserved spend for this
+ * workspace and period. Persist the checkout reservation atomically before Stripe.
+ * Tax is excluded; reserve the confirmed tax-inclusive total before payment when
+ * Stripe Tax is enabled. A quote does not create a checkout or grant credits.
+ */
+export function quotePackPurchase(input: {
+  quantity: number
+  committedSpendCents: number
+  extraSpendLimitCents: number
+}) {
+  const { quantity, committedSpendCents, extraSpendLimitCents } = input
+  assertCredits(quantity)
+  assertCredits(committedSpendCents)
+  assertCredits(extraSpendLimitCents)
+  if (quantity < 1) throw new Error('Invalid pack quantity')
+  const chargeCents = quantity * CREDIT_PACK_PRICE_CENTS
+  if (!Number.isSafeInteger(chargeCents) || !Number.isSafeInteger(quantity * CREDIT_PACK_SIZE)) throw new Error('Pack purchase exceeds supported range')
+  const remainingBudgetCents = Math.max(0, extraSpendLimitCents - committedSpendCents)
+  return {
+    allowed: chargeCents <= remainingBudgetCents,
+    chargeCents,
+    credits: quantity * CREDIT_PACK_SIZE,
+    remainingBudgetCents,
+  }
 }
 
 export type CreditWallet = Readonly<{ included: number; purchased: number }>
@@ -153,11 +182,18 @@ export type CreditWallet = Readonly<{ included: number; purchased: number }>
  * version, with an idempotent action reservation and completion ledger, before
  * enabling this in production. Never trust client-provided balances.
  */
-export function calculateDebit(wallet: CreditWallet, action: CreditAction) {
+export function calculateDebit(wallet: CreditWallet, action: CreditAction, period?: Readonly<{ used: number; limit: number }>) {
   assertCredits(wallet.included)
   assertCredits(wallet.purchased)
   if (!Object.prototype.hasOwnProperty.call(CREDIT_COSTS, action)) throw new Error('Unknown credit action')
   const cost = CREDIT_COSTS[action]
+  if (period) {
+    assertCredits(period.used)
+    assertCredits(period.limit)
+    if (cost > Math.max(0, period.limit - period.used)) {
+      return { allowed: false as const, cost, reason: 'usage_limit' as const, wallet }
+    }
+  }
   const fromIncluded = Math.min(wallet.included, cost)
   const fromPurchased = cost - fromIncluded
   if (fromPurchased > wallet.purchased) {
