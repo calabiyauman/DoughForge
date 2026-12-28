@@ -1,211 +1,226 @@
 'use client'
 
-import { useRouter } from 'next/navigation'
-import { FormEvent, useEffect, useState } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useWorkspaceBackend } from '@/components/workspace/backend'
 import { FormHeading } from '@/components/workspace/FormHeading'
-import type { Campaign, CatalogItem, MarketingChannelDraft } from '@/lib/workspace/types'
+import { CampaignEditor, fieldsOf, type CampaignFields } from '@/components/workspace/marketing/CampaignEditor'
+import { CopyButton } from '@/components/workspace/marketing/CopyButton'
+import styles from '@/components/workspace/marketing/marketing.module.css'
+import { useSave } from '@/components/workspace/useSave'
+import { readCampaignStart } from '@/lib/workspace/campaignLinks'
+import { byPlannedDate, channelLabel, planOf, whenLabel } from '@/lib/workspace/marketing'
+import type { Campaign, CatalogItem, CatalogPhoto } from '@/lib/workspace/types'
 
-function channelLabel(channel: MarketingChannelDraft['channel']): string {
-  switch (channel) {
-    case 'facebook':
-      return 'Facebook'
-    case 'instagram':
-      return 'Instagram'
-    case 'email':
-      return 'Email'
-    default: {
-      const exhaustive: never = channel
-      return exhaustive
-    }
-  }
+type Mode =
+  | { view: 'list' }
+  | { view: 'product'; carry: Partial<CampaignFields> }
+  | { view: 'edit'; campaign: Campaign | null; fields: CampaignFields }
+
+const FILTERS = [['all', 'All'], ['draft', 'Drafts'], ['approved', 'Approved']] as const
+type Filter = (typeof FILTERS)[number][0]
+
+// What's coming up first, then campaigns with no day, then what's already past.
+function inOrder(campaigns: Campaign[], today: string): Campaign[] {
+  const day = (campaign: Campaign) => planOf(campaign).plannedOn
+  return [
+    ...campaigns.filter((campaign) => day(campaign) >= today).sort(byPlannedDate),
+    ...campaigns.filter((campaign) => !day(campaign)).sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
+    ...campaigns.filter((campaign) => day(campaign) && day(campaign) < today).sort((a, b) => byPlannedDate(b, a)),
+  ]
 }
 
-export function WorkspaceCampaignForm({
-  campaigns,
-  catalog,
-  canApprove,
-  productsHref,
-}: {
+export function WorkspaceCampaignForm({ campaigns, catalog, photos, bakery, today, userId, canApprove, productsHref }: {
   campaigns: Campaign[]
   catalog: CatalogItem[]
+  photos: CatalogPhoto[]
+  bakery: string
+  today: string
+  userId: string
   canApprove: boolean
   productsHref: string
 }) {
-  const router = useRouter()
-  const { request, refresh = router.refresh } = useWorkspaceBackend()
+  const { link, photoSrc } = useWorkspaceBackend()
+  const { save, pending, error, setError } = useSave()
   const [items, setItems] = useState(campaigns)
-  const [open, setOpen] = useState(false)
-  const [own, setOwn] = useState(false)
+  const [pictures, setPictures] = useState(photos)
+  const [mode, setMode] = useState<Mode>({ view: 'list' })
+  const [opened, setOpened] = useState('')
+  const [filter, setFilter] = useState<Filter>('all')
   const [status, setStatus] = useState('')
-  const [title, setTitle] = useState('')
-  const [detail, setDetail] = useState('')
-  const [chosen, setCatalogItemId] = useState('')
-  const product = catalog.find(item => item.id === chosen) ?? catalog[0]
-  const catalogItemId = product?.id ?? ''
+  const [chosen, setChosen] = useState('')
   const [ownerNote, setOwnerNote] = useState('')
-  const [channels, setChannels] = useState<MarketingChannelDraft[]>([])
-  const [photoNote, setPhotoNote] = useState('')
-  const [error, setError] = useState('')
-  const [pending, setPending] = useState(false)
+  const message = useRef<HTMLParagraphElement>(null)
+  const product = catalog.find(({ id }) => id === chosen) ?? catalog[0]
 
-  // Older links go straight to the form for writing your own.
+  // Links from the calendar, photos, trends and older pages say what to open.
   useEffect(() => {
-    if (window.location.hash !== '#manual-draft') return
-    setOwn(true)
-    setOpen(true)
-  }, [])
-
-  function startDraft() {
-    setOwn(catalog.length === 0)
-    setError('')
-    setStatus('')
-    setChannels([])
-    setPhotoNote('')
-    setOpen(true)
-  }
-
-  function saved() {
-    setOpen(false)
-    setStatus('Draft saved. Nothing is posted or sent.')
-  }
-
-  async function onSubmit(event: FormEvent) {
-    event.preventDefault()
-    setPending(true)
-    setError('')
-    const response = await request('/api/workspace/campaigns', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ title, detail }),
-    })
-    const payload = await response.json()
-    setPending(false)
-    if (!response.ok) {
-      setError(payload.error || 'Could not save the campaign draft.')
+    const { search, hash, pathname } = window.location
+    const start = readCampaignStart({ search, hash })
+    if (hash === '#manual-draft') setMode({ view: 'edit', campaign: null, fields: fieldsOf() })
+    if (!start) return
+    window.history.replaceState(null, '', pathname + hash.split('?')[0])
+    const found = campaigns.find(({ id }) => id === (start.edit ?? start.open))
+    if (start.open || start.edit) {
+      if (found && start.edit) setMode({ view: 'edit', campaign: found, fields: fieldsOf(found) })
+      else if (found) setOpened(found.id)
+      else setStatus('That campaign was deleted.')
       return
     }
-    refresh()
-    setItems((current) => [payload.campaign, ...current])
-    setTitle('')
-    setDetail('')
-    saved()
+    const carry: Partial<CampaignFields> = {
+      ...(start.date && { plannedOn: start.date }), ...(start.photo && { photoId: start.photo }),
+      ...(start.topic && { topic: start.topic }), ...(start.title && { title: start.title }),
+    }
+    const named = start.title || start.photo || !catalog.length
+    setMode(named ? { view: 'edit', campaign: null, fields: { ...fieldsOf(), ...carry } } : { view: 'product', carry })
+    // Only when the page opens. Later changes come from this form.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  useEffect(() => {
+    if (opened) document.getElementById(`campaign-${opened}`)?.querySelector('summary')?.focus()
+  }, [opened])
+
+  function show(next: Mode) {
+    setError('')
+    setStatus('')
+    setMode(next)
+  }
+
+  function done(text: string) {
+    setMode({ view: 'list' })
+    setStatus(text)
+    // The button that had focus is gone.
+    requestAnimationFrame(() => message.current?.focus())
+  }
+
+  function keep(campaign: Campaign) {
+    setItems((current) => current.some(({ id }) => id === campaign.id) ? current.map((entry) => entry.id === campaign.id ? campaign : entry) : [campaign, ...current])
   }
 
   async function onGenerate(event: FormEvent) {
     event.preventDefault()
-    setPending(true)
-    setError('')
-    const response = await request('/api/workspace/campaigns/generate', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ catalogItemId, ownerNote }),
-    })
-    const payload = await response.json()
-    setPending(false)
-    if (!response.ok) {
-      setError(payload.error || 'Could not generate the campaign draft.')
-      return
-    }
-    refresh()
-    setItems((current) => [payload.campaign, ...current])
-    setChannels(payload.channels ?? [])
-    setPhotoNote(payload.photoNote ?? '')
+    if (!product || mode.view !== 'product') return
+    const result = await save<{ campaign: Campaign }>('POST', '/api/workspace/campaigns/generate', { catalogItemId: product.id, ownerNote })
+    if (!result) return
+    keep(result.campaign)
     setOwnerNote('')
-    saved()
+    show({ view: 'edit', campaign: result.campaign, fields: { ...fieldsOf(result.campaign), ...mode.carry } })
   }
 
-  async function onApprove(id: string) {
-    setPending(true)
-    setError('')
-    const response = await request(`/api/workspace/campaigns/${id}/approve`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({}),
-    })
-    const payload = await response.json()
-    setPending(false)
-    if (!response.ok) {
-      setError(payload.error || 'Could not approve the campaign draft.')
-      return
-    }
-    refresh()
-    setItems((current) => current.map((campaign) => campaign.id === id ? payload.campaign : campaign))
+  async function approve(campaign: Campaign) {
+    const result = await save<{ campaign: Campaign }>('POST', `/api/workspace/campaigns/${campaign.id}/approve`, {})
+    if (!result) return
+    keep(result.campaign)
+    done(`${campaign.title} is approved. Copy the text when you’re ready to post it.`)
   }
 
-  const waiting = items.filter(({ status }) => status === 'draft').length
+  async function remove(campaign: Campaign) {
+    if (!window.confirm(`Delete ${campaign.title}? This can’t be undone.`)) return
+    if (!await save('DELETE', `/api/workspace/campaigns/${campaign.id}`)) return
+    setItems((current) => current.filter(({ id }) => id !== campaign.id))
+    done(`${campaign.title} deleted.`)
+  }
+
   const problem = error ? <p role="alert" className="error">{error}</p> : null
-  if (open) {
-    return own ? (
-      <form id="manual-draft" onSubmit={onSubmit}>
-        <FormHeading>Write your own draft</FormHeading>
-        <label>Title<input value={title} onChange={(event) => setTitle(event.target.value)} required /></label>
-        <label>Your post or email<textarea value={detail} onChange={(event) => setDetail(event.target.value)} rows={6} /></label>
-        {problem}
-        <div className="buttons">
-          <button type="submit" disabled={pending}>{pending ? 'Saving…' : 'Save draft'}</button>
-          {catalog.length > 0 ? <button type="button" className="secondary" disabled={pending} onClick={() => setOwn(false)}>Start from a product instead</button> : null}
-          <button type="button" className="secondary" disabled={pending} onClick={() => setOpen(false)}>Cancel</button>
-        </div>
-        {catalog.length === 0 ? <p>Tip: once you’ve <a href={productsHref}>added a product</a>, we can fill in a draft for you.</p> : null}
-      </form>
-    ) : (
+  if (mode.view === 'edit') {
+    return (
+      <CampaignEditor
+        key={mode.campaign?.id ?? 'new'} campaign={mode.campaign} initial={mode.fields} bakery={bakery} photos={pictures}
+        canApprove={canApprove} onPhoto={(photo) => setPictures((current) => [photo, ...current])}
+        onCancel={() => done('')}
+        onSaved={(campaign) => {
+          keep(campaign)
+          done(`${campaign.title} saved${campaign.plannedOn ? ` for ${whenLabel(planOf(campaign), today)}` : ''}.`)
+        }}
+      />
+    )
+  }
+  if (mode.view === 'product') {
+    return (
       <form onSubmit={onGenerate}>
         <FormHeading>New draft from a product</FormHeading>
-        <p>We fill in a Facebook post, an Instagram post and an email from the product’s details. You check them before using them.</p>
+        <p>We fill in a Facebook post, an Instagram post and an email from the product’s details. You can change anything next.</p>
         <label>Product
-          <select value={catalogItemId} onChange={(event) => setCatalogItemId(event.target.value)} required>
+          <select value={product?.id} onChange={(event) => setChosen(event.target.value)} required>
             {catalog.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
           </select>
         </label>
-        {product?.photoId && <img src={`/api/workspace/photos/${product.photoId}`} alt={product.name} className="thumb" />}
-        {product && <p>{product.name} · ${(product.priceCents / 100).toFixed(2)} · {product.leadTimeHours} hours of notice</p>}
+        {product?.photoId ? <img src={photoSrc(product.photoId)} alt={product.name} className="thumb" /> : null}
+        {product ? <p>{product.name} · ${(product.priceCents / 100).toFixed(2)} · {product.leadTimeHours} hours of notice</p> : null}
         <label>What makes this special today?<textarea value={ownerNote} onChange={(event) => setOwnerNote(event.target.value)} rows={2} placeholder="For example, we picked the berries this morning." /></label>
         {problem}
         <div className="buttons">
-          <button type="submit" disabled={pending || !catalogItemId}>{pending ? 'Writing…' : 'Create draft'}</button>
-          <button type="button" className="secondary" disabled={pending} onClick={() => setOwn(true)}>Write my own instead</button>
-          <button type="button" className="secondary" disabled={pending} onClick={() => setOpen(false)}>Cancel</button>
+          <button type="submit" disabled={pending || !product}>{pending ? 'Writing…' : 'Create draft'}</button>
+          <button type="button" className="secondary" disabled={pending} onClick={() => show({ view: 'edit', campaign: null, fields: { ...fieldsOf(), ...mode.carry } })}>Write my own instead</button>
+          <button type="button" className="secondary" disabled={pending} onClick={() => done('')}>Cancel</button>
         </div>
       </form>
     )
   }
 
+  const waiting = items.filter((campaign) => campaign.status === 'draft').length
+  const shown = inOrder(items, today).filter((campaign) => filter === 'all' || campaign.status === filter)
   return (
     <div>
       <div className="toolbar">
-        <p role="status" className={status ? 'ok' : 'muted'}>{status || (waiting ? `${waiting} ${waiting === 1 ? 'draft' : 'drafts'} not approved yet` : campaigns.length ? 'No drafts waiting' : '')}</p>
-        <button type="button" onClick={startDraft}>New draft</button>
+        <p role="status" ref={message} tabIndex={-1} className={`${status ? 'ok' : 'muted'} form-title`}>
+          {status || (waiting ? `${waiting} ${waiting === 1 ? 'draft' : 'drafts'} not approved yet` : items.length ? 'No drafts waiting' : '')}
+        </p>
+        <button type="button" onClick={() => show(catalog.length ? { view: 'product', carry: {} } : { view: 'edit', campaign: null, fields: fieldsOf() })}>New draft</button>
       </div>
       {problem}
-      {photoNote ? <p className="muted">{photoNote}</p> : null}
-      {channels.map((channel) => (
-        <p key={channel.channel}>
-          <strong>{channelLabel(channel.channel)}</strong>
-          {channel.subject ? <> · {channel.subject}</> : null}
-          <br />
-          <span className="muted draft-copy">{channel.body}</span>
-        </p>
-      ))}
       {items.length === 0 ? (
         <div className="empty-state">
           <h2>No campaigns yet</h2>
-          <p>Pick a product and we’ll fill in a post and an email for you to edit.</p>
+          {catalog.length ? <p>Pick a product and we’ll fill in a post and an email for you to edit.</p>
+            : <p>Write your first post, or <a href={productsHref}>add a product</a> and we’ll fill in a draft for you.</p>}
         </div>
       ) : null}
-      <ul id="saved-drafts" className="draft-list">
-        {items.map((campaign) => (
-          <li key={campaign.id}>
-            <details>
-              <summary>{campaign.title} · {campaign.status}</summary>
-              <p className="draft-copy">{campaign.detail}</p>
-              {canApprove && campaign.status === 'draft' ? (
-                <button type="button" className="secondary" disabled={pending} onClick={() => void onApprove(campaign.id)}>Approve draft</button>
-              ) : null}
-            </details>
-          </li>
-        ))}
+      {waiting && waiting < items.length ? (
+        <div className={styles.filters} role="group" aria-label="Show">
+          {FILTERS.map(([value, label]) => <button key={value} type="button" className="secondary" aria-pressed={filter === value} onClick={() => setFilter(value)}>{label}</button>)}
+        </div>
+      ) : null}
+      <ul id="saved-drafts" className={`rows ${styles.campaigns}`}>
+        {shown.map((campaign) => {
+          const plan = planOf(campaign)
+          const posts = plan.channels.flatMap((channel) => plan.posts[channel]?.body ? [{ channel, ...plan.posts[channel] }] : [])
+          const mine = campaign.status === 'draft' && campaign.createdBy === userId
+          return (
+            <li key={campaign.id} id={`campaign-${campaign.id}`}>
+              <details open={campaign.id === opened || undefined}>
+                <summary>
+                  {plan.photoId ? <img className="thumb" src={photoSrc(plan.photoId)} alt="" loading="lazy" /> : null}
+                  <span>
+                    <strong>{campaign.title}</strong>
+                    <small>{whenLabel(plan, today)} · {campaign.status === 'draft' ? 'Draft' : 'Approved'}{plan.channels.length ? ` · ${plan.channels.map(channelLabel).join(', ')}` : ''}</small>
+                  </span>
+                </summary>
+                {plan.photoId ? <p><a href={photoSrc(plan.photoId)} download="bakery-photo.jpg">Save the photo</a></p> : null}
+                {posts.length ? posts.map(({ channel, subject, body }) => (
+                  <div key={channel} className={styles.copy}>
+                    <h3>{channelLabel(channel)}</h3>
+                    {subject ? <p><strong>{subject}</strong></p> : null}
+                    <p className="draft-copy">{body}</p>
+                    <div className="buttons"><CopyButton label={`Copy the ${channelLabel(channel)} text`} text={[subject, body].filter(Boolean).join('\n\n')} /></div>
+                  </div>
+                )) : campaign.detail ? (
+                  <div className={styles.copy}>
+                    <p className="draft-copy">{campaign.detail}</p>
+                    <div className="buttons"><CopyButton label="Copy the text" text={campaign.detail} /></div>
+                  </div>
+                ) : <p className="muted">Nothing written yet.</p>}
+                <div className="buttons">
+                  {canApprove && campaign.status === 'draft' ? <button type="button" disabled={pending} onClick={() => void approve(campaign)}>Approve draft</button> : null}
+                  <button type="button" className="secondary" disabled={pending} onClick={() => show({ view: 'edit', campaign, fields: fieldsOf(campaign) })}>Edit</button>
+                  {canApprove || mine ? <button type="button" className="secondary" disabled={pending} onClick={() => void remove(campaign)}>Delete</button> : null}
+                </div>
+              </details>
+            </li>
+          )
+        })}
       </ul>
+      {items.length ? <p className={styles.after}><a href={link('/workspace/calendar')}>See your calendar</a></p> : null}
     </div>
   )
 }

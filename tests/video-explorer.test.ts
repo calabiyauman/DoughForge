@@ -1,9 +1,8 @@
 import { library } from '../lib/trends/videoLibrary'
+import { libraryVideos, videoLink } from '../lib/trends/videoList'
 import { entries } from '../lib/trends/uploads'
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { readFileSync } from 'node:fs'
-import { runInNewContext } from 'node:vm'
 import { findVideos, options, parseVideoQuery, videoSearch } from '../lib/trends/videos'
 import { GET } from '../app/api/trends/videos/route'
 
@@ -41,16 +40,50 @@ test('YouTube search bounds, order, unavailable counts and stale records',async(
       assert.equal(params.get('regionCode'),'CA')
       assert.equal(params.get('publishedAfter'),'2026-12-23T16:00:00.000Z')
       assert.equal(params.get('order'),'date')
-      assert.equal(params.get('q'),'Macarons')
+      assert.match(params.get('q')!,/^Macarons recipe\|tutorial /)
+      assert.equal(params.get('videoCategoryId'),'26')
+      assert.equal(params.get('maxResults'),'50')
       return {items:[...ids,ids[0],'bad'].map(videoId=>({id:{videoId}}))}
     }
     assert.equal(params.get('id'),ids.join(','))
-    return {items:[...ids].reverse().map(id=>({id,snippet:{title:'Example',channelTitle:'Bakery',
+    return {items:[...ids].reverse().map(id=>({id,snippet:{title:'Macarons',description:'How we bake them',categoryId:'26',channelTitle:'Bakery',
       publishedAt:id===ids[2]?'2020-01-01':now.toISOString()},statistics:{viewCount:'0',likeCount:'unknown'}}))}
   },now)
   assert.deepEqual(result.videos.map(v=>v.id),ids.slice(0,2))
   assert.equal(result.videos[0].views,'0')
   assert.equal(result.videos[0].likes,null)
+  assert.equal(result.leftOut,0)
+})
+
+// Two calls, however many videos come back.
+async function searchFor(order:string,rows:{title:string;views?:string;hoursAgo?:number}[]) {
+  const ids=rows.map((_,i)=>String(i).padStart(11,'v')), calls:string[]=[]
+  const result=await findVideos(parse('order='+order)!,async endpoint=>{
+    calls.push(endpoint)
+    return endpoint==='search'?{items:ids.map(videoId=>({id:{videoId}}))}:{items:rows.map(({title,views,hoursAgo=1},i)=>({
+      id:ids[i],snippet:{title,description:'',categoryId:'26',channelTitle:'Sample',publishedAt:new Date(now.getTime()-hoursAgo*3600000).toISOString()},
+      statistics:{viewCount:views},contentDetails:{duration:'PT5M'}}))}
+  },now)
+  assert.deepEqual(calls,['search','videos'])
+  return result
+}
+
+test('most viewed and newest follow the numbers shown, with unknown counts last',async()=>{
+  const rows=[{title:'Bread recipe',views:'90',hoursAgo:3},{title:'Cake recipe',hoursAgo:1},{title:'Pie recipe',views:'1200',hoursAgo:5},{title:'Scone recipe',views:'0',hoursAgo:2}]
+  const titles=async(order:string)=>(await searchFor(order,rows)).videos.map(v=>v.title.split(' ')[0])
+  assert.deepEqual(await titles('viewCount'),['Pie','Bread','Scone','Cake'])
+  assert.deepEqual(await titles('date'),['Cake','Scone','Bread','Pie'])
+  assert.deepEqual(await titles('relevance'),['Bread','Cake','Pie','Scone'])
+  assert.equal(parse()!.order,'relevance')
+})
+
+test('off-topic videos are left out and counted, and never made up for',async()=>{
+  const {videos,leftOut}=await searchFor('viewCount',[{title:'Groom destroys wedding cake',views:'9000000'},{title:'Wedding cake tutorial',views:'40'},{title:'Exterminator visits a bakery',views:'800000'}])
+  assert.deepEqual(videos.map(v=>v.title),['Wedding cake tutorial'])
+  assert.equal(leftOut,2)
+  const many=await searchFor('relevance',Array.from({length:50},(_,i)=>({title:`Bread recipe ${i}`})))
+  assert.equal(many.videos.length,24)
+  assert.equal(many.leftOut,0)
 })
 
 test('coalesce requests, bound misses, expire cache and recover after failures',async()=>{
@@ -68,29 +101,17 @@ test('coalesce requests, bound misses, expire cache and recover after failures',
   assert.equal(calls,13)
 })
 
-test('studio filters examples, saves a single source and starts a draft',async()=>{
-  const handlers:Record<string,Function>={}
-  const state={ideas:[] as {url:string}[]}
-  let plan='', saved=0
-  const ui=runInNewContext(readFileSync('public/video-explorer.js','utf8')+'\nvideoExplorer',{
-    document:{addEventListener:(key:string,f:Function)=>{handlers[key]=f},querySelector:()=>null},
-    state,save:()=>saved++,date:()=>'',beginPlan:(title:string)=>{plan=title},
-    esc:String,paintRadar:()=>{},queueMicrotask,URLSearchParams,AbortSignal,
-    fetch:async()=>({ok:true,json:async()=>({options,library,status:'unconfigured',videos:[]})})
-  })
-  ui.html()
-  await new Promise(resolve=>setImmediate(resolve))
-  assert.match(ui.html(),/Reference videos/)
-  handlers.change({target:{dataset:{videoFilter:'category'},value:'Bread'}})
-  assert.match(ui.html(),/Sourdough/)
-  assert.doesNotMatch(ui.html(),/Brownies/)
-  const click=(dataset:object)=>handlers.click({target:{closest:()=>({dataset})}})
-  click({videoSave:'0'})
-  click({videoSave:'0'})
-  assert.equal(saved,1)
-  assert.equal(state.ideas[0].url,'https://www.youtube.com/watch?v=VuIT0RJDdZ8')
-  click({videoPlan:'0'})
-  assert.equal(plan,'Small sourdough boules')
+test('the library mixes products, filters by either choice and links only to YouTube',()=>{
+  const list=(changes:Partial<Parameters<typeof libraryVideos>[1]>={})=>libraryVideos(library,{category:'',topic:'',order:'mix',mix:0,...changes})
+  const all=list()
+  assert.equal(all.length,library.flatMap(g=>g.ids).length)
+  // Every product appears once before any appears twice.
+  assert.equal(new Set(all.slice(0,library.length).map(v=>v.title)).size,library.length)
+  assert.notEqual(list({mix:5})[0].title,all[0].title)
+  assert.ok(list({category:'Bread'}).every(v=>v.category==='Bread'))
+  assert.deepEqual([...new Set(list({topic:'Macarons'}).map(v=>v.title))],['Macarons'])
+  assert.deepEqual(list({order:'az'}).map(v=>v.title),list({order:'az'}).map(v=>v.title).sort((a,b)=>a.localeCompare(b)))
+  assert.deepEqual(libraryVideos([{...library[0],ids:['bad"id','aaaaaaaaaaa']}] as never,{category:'',topic:'',order:'mix',mix:0}).map(v=>videoLink(v.id)),['https://www.youtube.com/watch?v=aaaaaaaaaaa'])
 })
 
 test('every topic offers distinct original sources and a specific kitchen test',()=>{
@@ -134,36 +155,4 @@ test('library never calls YouTube or discloses a configured key',async()=>{
     if(key===undefined)delete process.env.YOUTUBE_API_KEY
     else process.env.YOUTUBE_API_KEY=key
   }
-})
-
-test('live search is explicit and hides stale cards after a filter change',async()=>{
-  const handlers:Record<string,Function>={},requests:string[]=[]
-  const ui=runInNewContext(readFileSync('public/video-explorer.js','utf8')+'\nvideoExplorer',{
-    document:{addEventListener:(k:string,f:Function)=>{handlers[k]=f},querySelector:()=>null},
-    state:{ideas:[]},esc:String,paintRadar:()=>{},queueMicrotask,URLSearchParams,AbortSignal,
-    fetch:async(url:string)=>{
-      requests.push(url)
-      const query=Object.fromEntries(new URL(url,'https://example.org').searchParams)
-      return {ok:true,json:async()=>query.library?{status:'ready',library,options,videos:[]}:
-        {status:'ok',library,options,query,checkedAt:now.toISOString(),videos:[{id:'aaaaaaaaaaa',title:'Live match',published:now.toISOString(),channel:'Test'}]}}
-    }
-  })
-  ui.html()
-  await new Promise(resolve=>setImmediate(resolve))
-  const click=(dataset:object)=>handlers.click({target:{closest:()=>({dataset})}})
-  const filter=(videoFilter:string,value:string)=>handlers.change({target:{dataset:{videoFilter},value}})
-  click({videoMode:'live'})
-  filter('country','CA')
-  filter('category','Cookies')
-  filter('topic','Macarons')
-  filter('days','3')
-  filter('order','date')
-  assert.doesNotMatch(ui.html(),/Invalid Date|Live match/)
-  assert.deepEqual(requests,['/api/trends/videos?library=1'])
-  await click({videoSearch:''})
-  assert.match(requests[1],/category=Cookies&topic=Macarons&country=CA&days=3&order=date/)
-  assert.match(ui.html(),/Live match/)
-  filter('country','US')
-  assert.doesNotMatch(ui.html(),/Live match/)
-  assert.equal(requests.length,2)
 })

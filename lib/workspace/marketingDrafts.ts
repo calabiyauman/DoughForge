@@ -49,21 +49,6 @@ function toneLead(tone: BakeryTone, bakeryName: string, itemName: string): strin
   }
 }
 
-function channelHeading(channel: MarketingChannelDraft): string {
-  switch (channel.channel) {
-    case 'facebook':
-      return 'Facebook'
-    case 'instagram':
-      return 'Instagram'
-    case 'email':
-      return `Email\nSubject: ${channel.subject}`
-    default: {
-      const exhaustive: never = channel.channel
-      return exhaustive
-    }
-  }
-}
-
 function photoNoteFor(item: CatalogItem): { photoReady: boolean; photoNote: string } {
   if (item.photoId || item.photoUrl) {
     return {
@@ -75,27 +60,6 @@ function photoNoteFor(item: CatalogItem): { photoReady: boolean; photoNote: stri
     photoReady: false,
     photoNote: 'This product has no photo yet. Add an original bakery photo before posting.',
   }
-}
-
-export function formatCampaignDetail(input: {
-  channels: MarketingChannelDraft[]
-  photoNote: string
-  planningNote: string
-  ownerNote: string
-  costNote: string
-}): string {
-  const channelBlocks = input.channels.map((channel) => {
-    const heading = channelHeading(channel)
-    return `${heading}\n${channel.body}`
-  })
-  return [
-    'Draft. Nothing is posted or sent from here.',
-    input.photoNote,
-    input.planningNote,
-    input.ownerNote ? `Owner note: ${input.ownerNote}` : '',
-    input.costNote,
-    ...channelBlocks,
-  ].filter(Boolean).join('\n\n').slice(0, 2000)
 }
 
 export function buildMarketingDrafts(input: {

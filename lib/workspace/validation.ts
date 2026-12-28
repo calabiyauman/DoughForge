@@ -45,6 +45,7 @@ import { completeCatalogInput, DEFAULT_BAKERY_GOALS } from '@/lib/workspace/prof
 import { WorkspaceValidationError } from '@/lib/workspace/errors'
 import { preferences, usRegion, validZone } from '@/lib/trends/preferences'
 import { isCalendarDate } from '@/lib/workspace/calendarDate'
+import { parseCampaignPlan } from '@/lib/workspace/marketing'
 
 export { isCalendarDate }
 export { parseSalesCsv } from '@/lib/workspace/salesCsv'
@@ -553,10 +554,15 @@ export function parseStorefrontSlug(value: unknown): string {
   return value
 }
 
-const PHOTO_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp'])
+export const PHOTO_TYPES: ReadonlySet<string> = new Set(['image/jpeg', 'image/png', 'image/webp'])
 const MAX_PHOTO_BYTES = 1_500_000
 
-export function parseCatalogPhotoUpload(contentType: string, bytes: Uint8Array): CatalogPhotoUpload {
+// For routes that take the bakery in the request body.
+export function parseBodyBakeryId(body: unknown): string | undefined {
+  return parseBakeryId(body && typeof body === 'object' && !Array.isArray(body) ? (body as Record<string, unknown>).bakeryId : undefined)
+}
+
+export function parseCatalogPhotoUpload(contentType: string, bytes: Uint8Array, caption?: unknown): CatalogPhotoUpload {
   const issues: string[] = []
   const normalizedType = contentType.split(';')[0]?.trim().toLowerCase() ?? ''
   if (!PHOTO_TYPES.has(normalizedType)) {
@@ -570,7 +576,8 @@ export function parseCatalogPhotoUpload(contentType: string, bytes: Uint8Array):
   if (issues.length > 0) {
     throw new WorkspaceValidationError(issues)
   }
-  return { contentType: normalizedType, bytes }
+  const described = parsePhotoCaption(caption)
+  return { contentType: normalizedType, bytes, ...(described && { caption: described }) }
 }
 
 export function parseSeedSampleCatalog(value: unknown): boolean {
@@ -654,10 +661,17 @@ export function parseCampaignDraftInput(value: unknown): CampaignDraftInput {
   } else if (detail.length > 2000) {
     issues.push('The post or email can have up to 2,000 characters.')
   }
+  const plan = parseCampaignPlan(record, issues)
   if (issues.length > 0) {
     throw new WorkspaceValidationError(issues)
   }
-  return { title, detail }
+  return { ...plan, title, detail }
+}
+
+export function parsePhotoCaption(value: unknown): string {
+  const caption = typeof value === 'string' ? value.trim() : ''
+  if (caption.length > 120) throw new WorkspaceValidationError(['A photo description can have up to 120 characters.'])
+  return caption
 }
 
 export function parseMarketingDraftInput(value: unknown): { catalogItemId: string; ownerNote: string } {
@@ -818,7 +832,7 @@ function parseAnalyticsPath(value: unknown, issues: string[]): string {
   if (trimmed.length > 120) {
     issues.push('path must be 120 characters or fewer.')
   }
-  if (trimmed !== '/' && trimmed !== '/studio.html' && !/^\/[A-Za-z0-9/_-]*$/.test(trimmed)) {
+  if (trimmed !== '/' && !/^\/[A-Za-z0-9/_-]*$/.test(trimmed)) {
     issues.push('path contains unsupported characters.')
   }
   return trimmed || '/'

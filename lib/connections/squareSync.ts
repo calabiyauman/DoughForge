@@ -4,6 +4,7 @@ import { WorkspaceError, WorkspaceNotFoundError, WorkspaceValidationError } from
 import { CUSTOM_AMOUNT_REFUND, CUSTOM_AMOUNT_SALE, roundQuantity, sumQuantity } from '@/lib/workspace/sales'
 import type { ParsedSale } from '@/lib/workspace/salesCsv'
 import { planSales } from '@/lib/workspace/salesImport'
+import { knownPlace } from '@/lib/workspace/salesLocations'
 import { calendarDateInTimeZone } from '@/lib/workspace/service'
 import type { WorkspaceStore } from '@/lib/workspace/store'
 import type { SalesRow, WorkspaceActor } from '@/lib/workspace/types'
@@ -187,20 +188,25 @@ async function prepare(workspace: WorkspaceStore, connections: Connections, acto
     const available = new Map((await square.locations(token)).map(location => [location.id, location]))
     const sales: ParsedSale[] = []
     const locations: SquareSyncPreview['locations'] = []
-    for (const { externalId } of input.locations) {
+    for (const { externalId, locationId } of input.locations) {
       const location = available.get(externalId)
       const problem = location ? locationProblem(location) : 'It’s no longer in this Square account.'
       if (!location || problem) throw new WorkspaceValidationError([`${location?.name ?? 'A Square location'} can’t be synced. ${problem}`])
       const found = await readLocation(square, token, location, input, leftOut, { room: MAX_LINES - sales.length, deadline })
-      sales.push(...found)
+      sales.push(...found.map(sale => ({ ...sale, locationId })))
       locations.push({ name: location.name, lines: found.length, revenueCents: found.reduce((sum, sale) => sum + sale.revenueCents, 0) })
     }
     return { sales: sales.map((sale, index) => ({ ...sale, row: index + 1 })), locations }
   })
 
-  const stored = await workspace.listSales(bakery.id)
-  const plan = planSales(bakery.id, sales, stored, false)
-  const overlap = overlaps(stored, plan.matched, input.from, input.to)
+  const [stored, places] = await Promise.all([workspace.listSales(bakery.id), workspace.listLocations(bakery.id)])
+  const plan = planSales(bakery.id, sales, stored, false, places)
+  // Sales known to be from a location that isn't being synced can't be the same ones.
+  const syncing = new Set(input.locations.map(({ locationId }) => locationId))
+  const overlap = overlaps(stored.filter(row => {
+    const place = knownPlace(row, places)
+    return !place || syncing.has(place)
+  }), plan.matched, input.from, input.to)
   const cents = (rows: ParsedSale[]) => rows.reduce((sum, sale) => sum + sale.revenueCents, 0)
   const named = (name: string): Tally => {
     const rows = sales.filter(sale => sale.itemName === name)

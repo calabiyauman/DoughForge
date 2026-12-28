@@ -7,7 +7,7 @@ Experimental local launch-gate work. This does not change Kay & Rose production 
 Owners and managers can download a tenant-scoped bakery backup at `GET /api/workspace/export`. The JSON includes:
 
 - Bakery profile, memberships, and locations
-- Catalog, photo metadata, and imported sales
+- Catalog, photo metadata (including who added each photo and which one is the bakery picture), and imported sales
 - Shop requests and waitlisted requests
 - Invoices and recorded deposit amounts
 - Recipes, ingredients, and inventory events

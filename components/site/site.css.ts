@@ -13,6 +13,7 @@ body:has(.site){margin:0;background:#fbfaf6;color:#202435}
 .site a.btn{display:inline-flex;align-items:center;justify-content:center;border:0;border-radius:30px;padding:12px 18px;min-height:44px;background:#344ddb;color:white;font-weight:700;text-decoration:none}
 .site .muted{color:#515665}
 .site .site-kicker{color:#354edb;font-weight:700;margin:0 0 8px}
+.site .site-kicker img{display:inline-block;width:48px;height:48px;margin-right:12px;object-fit:contain;vertical-align:middle;background:white;border-radius:12px;box-shadow:0 0 0 1px #e4e2d8}
 .site{overflow-x:clip;max-width:100%}
 @media(max-width:860px){.site .grid{grid-template-columns:1fr}.site main{padding-left:5vw;padding-right:5vw}}
 `

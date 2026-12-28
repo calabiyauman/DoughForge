@@ -42,7 +42,7 @@ export default function PreviewPanel() {
       <div className="absolute top-2 lg:top-4 right-2 lg:right-4 flex gap-1 lg:gap-2 z-10">
         <button
           onClick={resetView}
-          className="p-2 lg:p-2 bg-white/90 hover:bg-white rounded-lg shadow-lg transition-all duration-200 hover:scale-105 touch-manipulation"
+          className="grid place-items-center min-h-[44px] min-w-[44px] p-2 bg-white/90 hover:bg-white rounded-lg shadow-lg transition-all duration-200 hover:scale-105 touch-manipulation"
           title="Reset View"
         >
           <RotateCcw className="w-4 lg:w-5 h-4 lg:h-5 text-gray-700" />
@@ -50,7 +50,7 @@ export default function PreviewPanel() {
         
         <button
           onClick={toggleWireframe}
-          className={`p-2 lg:p-2 rounded-lg shadow-lg transition-all duration-200 hover:scale-105 touch-manipulation ${
+          className={`grid place-items-center min-h-[44px] min-w-[44px] p-2 rounded-lg shadow-lg transition-all duration-200 hover:scale-105 touch-manipulation ${
             wireframeMode 
               ? 'bg-primary-500 text-white' 
               : 'bg-white/90 hover:bg-white text-gray-700'

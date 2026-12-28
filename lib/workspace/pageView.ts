@@ -1,5 +1,4 @@
-// Runs in the browser. public/page-view.js does the same for the Studio page, which isn't
-// part of Next.js, so change both together.
+// Runs in the browser.
 
 // Set only in a site owner's own browser, by the admin pages. It holds no ID.
 export const SKIP_PAGE_VIEWS = 'doughforge.skipPageViews'

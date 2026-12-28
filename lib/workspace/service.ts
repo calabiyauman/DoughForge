@@ -18,18 +18,21 @@ import {
   shopLinkState,
   siteLinkState,
 } from '@/lib/workspace/publicAvailability'
-import { assertMembershipAction, type WorkspaceAction } from '@/lib/workspace/authorization'
+import { assertMembershipAction, roleAllows, type WorkspaceAction } from '@/lib/workspace/authorization'
 import { KAY_AND_ROSE_SAMPLE_CATALOG } from '@/lib/workspace/pilotFixture'
 import { sanitizeBakeryAds } from '@/lib/workspace/ads'
 import { buildAiContextPack, previewAiContextFromInput } from '@/lib/workspace/aiContextImport'
 import { PRODUCT_CHANGED, toPublicCatalogItem } from '@/lib/workspace/profile'
 import { buildLocalRecommendations } from '@/lib/workspace/recommendations'
 import { buildLocalBakeryReport } from '@/lib/workspace/reporting'
-import { buildMarketingDrafts, formatCampaignDetail } from '@/lib/workspace/marketingDrafts'
+import {
+  employeeCanChangePhoto, libraryPhotos, MAX_CAMPAIGNS, MAX_IDEAS, MAX_PHOTO_TOTAL_BYTES, MAX_PHOTOS, MAX_REMINDER_ANSWERS, openReminders, photoUses, REMINDER_OFF, WEEKLY_REMINDER,
+} from '@/lib/workspace/marketing'
+import { buildMarketingDrafts } from '@/lib/workspace/marketingDrafts'
 import { applyInventoryDelta } from '@/lib/workspace/inventory'
 import { buildProductionList } from '@/lib/workspace/productionList'
 import type { ParsedSale } from '@/lib/workspace/salesCsv'
-import { planSales, planSalesImport, type SalesImportInput, type SalesImportPreview } from '@/lib/workspace/salesImport'
+import { assertCanSetLocation, planSales, planSalesImport, type SalesImportInput, type SalesImportPreview } from '@/lib/workspace/salesImport'
 import {
   dailyCapacityForLocation,
   expandLocationCapacities,
@@ -38,6 +41,7 @@ import {
   sanitizeLocationCapacities,
 } from '@/lib/workspace/capacity'
 import { locationLabel, toPublicLocation } from '@/lib/workspace/locations'
+import { onlyLocation } from '@/lib/workspace/salesLocations'
 import { applyRecordedDeposit, buildInvoiceFromRequest } from '@/lib/workspace/invoices'
 import { parsePublicWebsiteUrl, parseWebsiteHtml, type WebsitePageReader } from '@/lib/workspace/websiteImport'
 import type { WorkspaceStore } from '@/lib/workspace/store'
@@ -76,6 +80,8 @@ import type {
   BakerySiteInput,
   CatalogPhotoUpload,
   GeneratedCampaignDraft,
+  Idea,
+  IdeaInput,
   Ingredient,
   IngredientInput,
   InventoryEvent,
@@ -92,6 +98,8 @@ import type {
   PublicStorefront,
   Recipe,
   RecipeInput,
+  ReminderAnswer,
+  ReminderAnswerInput,
   RequestStatus,
   SalesRow,
   ShopRequest,
@@ -153,6 +161,8 @@ async function requireBakeryPhoto(store: WorkspaceStore, bakeryId: string, photo
   if (!photo || photo.bakeryId !== bakeryId) {
     throw new WorkspaceNotFoundError('Catalog photo was not found.')
   }
+  // It goes away when the bakery changes its picture, so nothing else may rely on it.
+  if ((await store.getBakery(bakeryId))?.logoId === photoId) throw new WorkspaceValidationError(['That’s your bakery picture. Choose another photo here.'])
 }
 
 async function buildSnapshot(store: WorkspaceStore, membership: Membership): Promise<WorkspaceSnapshot> {
@@ -167,6 +177,8 @@ async function buildSnapshot(store: WorkspaceStore, membership: Membership): Pro
     locationCapacities: expandLocationCapacities(item, locations),
   }))
   const campaigns = await store.listCampaigns(bakery.id)
+  const ideas = await store.listIdeas(bakery.id)
+  const reminderAnswers = await store.listReminderAnswers(bakery.id)
   const sales = await store.listSales(bakery.id)
   const photos = await store.listPhotos(bakery.id)
   const requests = await store.listRequests(bakery.id)
@@ -188,6 +200,8 @@ async function buildSnapshot(store: WorkspaceStore, membership: Membership): Pro
     membership,
     locations,
     campaigns,
+    ideas,
+    reminderAnswers,
     catalog,
     sales,
     photos,
@@ -199,7 +213,7 @@ async function buildSnapshot(store: WorkspaceStore, membership: Membership): Pro
     adSpend,
     aiContext,
     usage,
-    recommendations: buildLocalRecommendations(bakery, catalog, sales),
+    recommendations: buildLocalRecommendations(bakery, catalog, sales, new Date(), requests),
     report: buildLocalBakeryReport(bakery, catalog, sales, requests, campaigns, new Date(), adSpend),
   }
 }
@@ -326,6 +340,12 @@ export async function completeOnboarding(
   return buildSnapshot(store, membership)
 }
 
+async function requireCampaignRoom(store: WorkspaceStore, bakeryId: string) {
+  if ((await store.listCampaigns(bakeryId)).length >= MAX_CAMPAIGNS) {
+    throw new WorkspaceValidationError([`You can keep up to ${MAX_CAMPAIGNS.toLocaleString('en-US')} campaigns. Delete some old ones first.`])
+  }
+}
+
 export async function saveCampaignDraft(
   store: WorkspaceStore,
   actor: WorkspaceActor | null,
@@ -340,8 +360,11 @@ export async function saveCampaignDraft(
   assertMembershipAction(membership, membership.bakeryId, 'write-campaigns')
 
   const now = nowIso()
+  const { title, detail, ...plan } = input
+  if (plan.photoId) await requireBakeryPhoto(store, membership.bakeryId, plan.photoId)
   if (!options.campaignId) {
-    const created = await store.createCampaign(membership.bakeryId, user.userId, input.title, input.detail, now)
+    await requireCampaignRoom(store, membership.bakeryId)
+    const created = await store.createCampaign(membership.bakeryId, user.userId, title, detail, now, plan)
     await recordAnalyticsEvent(store, {
       bakeryId: membership.bakeryId,
       name: 'campaign_draft_saved',
@@ -355,7 +378,7 @@ export async function saveCampaignDraft(
   if (!campaign || campaign.bakeryId !== membership.bakeryId) {
     throw new WorkspaceNotFoundError('Campaign draft was not found.')
   }
-  const updated = await store.updateCampaign(campaign.id, input.title, input.detail, now)
+  const updated = await store.updateCampaign(campaign.id, title, detail, now, plan)
   await recordAnalyticsEvent(store, {
     bakeryId: membership.bakeryId,
     name: 'campaign_draft_saved',
@@ -382,6 +405,77 @@ export async function approveCampaignDraft(
     throw new WorkspaceNotFoundError('Campaign draft was not found.')
   }
   return store.updateCampaignStatus(campaign.id, 'approved', nowIso())
+}
+
+// Owners and managers can delete any campaign. Employees can delete a draft they made.
+export async function deleteCampaign(store: WorkspaceStore, actor: WorkspaceActor | null, campaignId: string, bakeryId?: string): Promise<void> {
+  const campaign = await getCampaignForActor(store, actor, campaignId, bakeryId)
+  const membership = await requireMarketing(store, actor, bakeryId)
+  const own = campaign.status === 'draft' && campaign.createdBy === membership.userId
+  if (!own && !roleAllows(membership.role, 'approve-campaigns')) {
+    throw new WorkspaceForbiddenError('Ask an owner or manager to delete this campaign.')
+  }
+  await store.deleteCampaign(membership.bakeryId, campaign.id)
+  await store.deleteReminderAnswers(membership.bakeryId, [`photo:${campaign.id}`, `price:${campaign.id}`])
+}
+
+async function requireMarketing(store: WorkspaceStore, actor: WorkspaceActor | null, bakeryId?: string): Promise<Membership> {
+  const user = requireActor(actor)
+  const membership = await resolveMembership(store, user.userId, bakeryId)
+  if (!membership) throw new WorkspaceForbiddenError()
+  return assertMembershipAction(membership, membership.bakeryId, 'write-campaigns')
+}
+
+async function bakeryToday(store: WorkspaceStore, bakeryId: string): Promise<string> {
+  const bakery = await store.getBakery(bakeryId)
+  if (!bakery) throw new WorkspaceNotFoundError('Bakery profile was not found.')
+  return calendarDateInTimeZone(new Date(), bakery.timezone)
+}
+
+export async function saveIdea(store: WorkspaceStore, actor: WorkspaceActor | null, input: IdeaInput, options: { bakeryId?: string; ideaId?: string } = {}): Promise<Idea> {
+  const membership = await requireMarketing(store, actor, options.bakeryId)
+  const ideas = await store.listIdeas(membership.bakeryId)
+  const current = options.ideaId ? ideas.find(({ id }) => id === options.ideaId) : undefined
+  if (options.ideaId && !current) throw new WorkspaceNotFoundError('That idea was not found.')
+  if (ideas.some(({ id, name }) => id !== current?.id && name.toLowerCase() === input.name.toLowerCase())) {
+    throw new WorkspaceValidationError(['You already saved an idea with that name.'])
+  }
+  if (!current && ideas.length >= MAX_IDEAS) throw new WorkspaceValidationError([`You can keep up to ${MAX_IDEAS} ideas. Delete some old ones first.`])
+  const now = nowIso()
+  return store.saveIdea({
+    ...input, id: current?.id ?? randomUUID(), bakeryId: membership.bakeryId,
+    createdBy: current?.createdBy ?? membership.userId, createdAt: current?.createdAt ?? now, updatedAt: now,
+  })
+}
+
+export async function deleteIdea(store: WorkspaceStore, actor: WorkspaceActor | null, ideaId: string, bakeryId?: string): Promise<void> {
+  const membership = await requireMarketing(store, actor, bakeryId)
+  const idea = await store.getIdea(ideaId)
+  if (!idea || idea.bakeryId !== membership.bakeryId) throw new WorkspaceNotFoundError('That idea was not found.')
+  await store.deleteIdea(membership.bakeryId, idea.id)
+}
+
+export async function answerReminder(store: WorkspaceStore, actor: WorkspaceActor | null, input: ReminderAnswerInput, bakeryId?: string): Promise<ReminderAnswer | null> {
+  const membership = await requireMarketing(store, actor, bakeryId)
+  const today = await bakeryToday(store, membership.bakeryId)
+  if (input.days === null && input.key !== WEEKLY_REMINDER) throw new WorkspaceValidationError(['Only the weekly reminder can be turned off.'])
+  const answers = await store.listReminderAnswers(membership.bakeryId)
+  // Answers that have run out no longer do anything.
+  const over = answers.filter(({ until }) => until <= today).map(({ key }) => key)
+  if (input.days === 0) {
+    await store.deleteReminderAnswers(membership.bakeryId, [...over, input.key])
+    return null
+  }
+  const known = answers.some(({ key }) => key === input.key)
+    || openReminders({ campaigns: await store.listCampaigns(membership.bakeryId), answers: [], today }).some(({ key }) => key === input.key)
+    || input.key === WEEKLY_REMINDER
+  if (!known) throw new WorkspaceNotFoundError('That reminder is already done.')
+  await store.deleteReminderAnswers(membership.bakeryId, over.filter((key) => key !== input.key))
+  if (answers.length - over.length >= MAX_REMINDER_ANSWERS) throw new WorkspaceValidationError(['Too many reminders are put off. Answer some first.'])
+  return store.saveReminderAnswer({
+    id: answers.find(({ key }) => key === input.key)?.id ?? randomUUID(), bakeryId: membership.bakeryId, key: input.key,
+    until: input.days === null ? REMINDER_OFF : addDays(today, input.days), answeredAt: nowIso(),
+  })
 }
 
 export async function getCampaignForActor(
@@ -442,18 +536,18 @@ export async function generateCampaignDraft(
     recommendation,
     ownerNote: input.ownerNote,
   })
+  await requireCampaignRoom(store, membership.bakeryId)
   const campaign = await store.createCampaign(
     membership.bakeryId,
     user.userId,
     item.name,
-    formatCampaignDetail({
-      channels: drafts.channels,
-      photoNote: drafts.photoNote,
-      planningNote: drafts.planningNote,
-      ownerNote: input.ownerNote,
-      costNote: drafts.costNote,
-    }),
-    nowIso()
+    [item.description.trim(), input.ownerNote].filter(Boolean).join('\n\n'),
+    nowIso(),
+    {
+      photoId: item.photoId, price: `$${(item.priceCents / 100).toFixed(2)}`,
+      channels: drafts.channels.map(({ channel }) => channel),
+      posts: Object.fromEntries(drafts.channels.map(({ channel, subject, body }) => [channel, { subject, body }])),
+    }
   )
   await recordAnalyticsEvent(store, {
     bakeryId: membership.bakeryId,
@@ -531,8 +625,82 @@ export async function uploadCatalogPhoto(
   if (!membership) {
     throw new WorkspaceForbiddenError()
   }
-  assertMembershipAction(membership, membership.bakeryId, 'write-catalog')
-  return store.createPhoto(membership.bakeryId, upload, nowIso())
+  assertMembershipAction(membership, membership.bakeryId, 'add-photos')
+  const bakery = await requireBakery(store, membership.bakeryId)
+  const photos = await store.listPhotos(bakery.id)
+  if (libraryPhotos({ bakery, photos }).length >= MAX_PHOTOS) throw new WorkspaceValidationError([`You can keep up to ${MAX_PHOTOS} photos. Delete some you don’t use first.`])
+  assertPhotoSpace(photos, upload)
+  return store.createPhoto(bakery.id, upload, nowIso(), membership.userId)
+}
+
+async function requireBakery(store: WorkspaceStore, bakeryId: string): Promise<Bakery> {
+  const bakery = await store.getBakery(bakeryId)
+  if (!bakery) throw new WorkspaceNotFoundError('Bakery profile was not found.')
+  return bakery
+}
+
+function assertPhotoSpace(photos: readonly CatalogPhoto[], upload: CatalogPhotoUpload) {
+  if (photos.reduce((total, { byteSize }) => total + byteSize, upload.bytes.byteLength) > MAX_PHOTO_TOTAL_BYTES) {
+    throw new WorkspaceValidationError([`Your photos can take up to ${MAX_PHOTO_TOTAL_BYTES / 1_000_000} MB together. Delete some you don’t use first.`])
+  }
+}
+
+async function requireLogoEditor(store: WorkspaceStore, actor: WorkspaceActor | null, bakeryId?: string) {
+  const user = requireActor(actor)
+  const membership = await resolveMembership(store, user.userId, bakeryId)
+  if (!membership) throw new WorkspaceForbiddenError()
+  assertMembershipAction(membership, membership.bakeryId, 'update-bakery')
+  return { membership, bakery: await requireBakery(store, membership.bakeryId) }
+}
+
+// Takes the place of the picture the bakery had. It counts towards the space for photos, but not their number.
+// The old one goes last, so a failure on the way leaves a spare photo in Photos and never a missing picture.
+export async function saveBakeryLogo(store: WorkspaceStore, actor: WorkspaceActor | null, upload: CatalogPhotoUpload, bakeryId?: string): Promise<CatalogPhoto> {
+  const { membership, bakery } = await requireLogoEditor(store, actor, bakeryId)
+  assertPhotoSpace(libraryPhotos({ bakery, photos: await store.listPhotos(bakery.id) }), upload)
+  const photo = await store.createPhoto(bakery.id, upload, nowIso(), membership.userId)
+  await store.setBakeryLogo(bakery.id, photo.id, nowIso())
+  if (bakery.logoId) await store.deletePhoto(bakery.id, bakery.logoId)
+  return photo
+}
+
+export async function removeBakeryLogo(store: WorkspaceStore, actor: WorkspaceActor | null, bakeryId?: string): Promise<void> {
+  const { bakery } = await requireLogoEditor(store, actor, bakeryId)
+  if (!bakery.logoId) return
+  await store.setBakeryLogo(bakery.id, '', nowIso())
+  await store.deletePhoto(bakery.id, bakery.logoId)
+}
+
+async function requirePhotoEditor(store: WorkspaceStore, actor: WorkspaceActor | null, photoId: string, bakeryId?: string) {
+  const user = requireActor(actor)
+  const membership = await resolveMembership(store, user.userId, bakeryId)
+  if (!membership) throw new WorkspaceForbiddenError()
+  assertMembershipAction(membership, membership.bakeryId, 'add-photos')
+  const photo = await store.getPhoto(photoId)
+  if (!photo || photo.bakeryId !== membership.bakeryId) throw new WorkspaceNotFoundError('That photo was not found.')
+  const users = { catalog: await store.listCatalog(photo.bakeryId), campaigns: await store.listCampaigns(photo.bakeryId) }
+  if (!roleAllows(membership.role, 'write-catalog') && !employeeCanChangePhoto(photo, membership.userId, users)) {
+    throw new WorkspaceForbiddenError('Ask an owner or manager to change this photo.')
+  }
+  if ((await requireBakery(store, photo.bakeryId)).logoId === photo.id) {
+    throw new WorkspaceValidationError(['This is your bakery picture. Change it on the Bakery profile page.'])
+  }
+  return { photo, used: photoUses(photo.id, users) }
+}
+
+export async function describePhoto(store: WorkspaceStore, actor: WorkspaceActor | null, photoId: string, caption: string, bakeryId?: string): Promise<CatalogPhoto> {
+  const { photo } = await requirePhotoEditor(store, actor, photoId, bakeryId)
+  return store.updatePhotoCaption(photo.id, caption)
+}
+
+// A photo in use is kept, so a product or campaign never loses its picture by surprise.
+export async function deletePhoto(store: WorkspaceStore, actor: WorkspaceActor | null, photoId: string, bakeryId?: string): Promise<void> {
+  const { photo, used } = await requirePhotoEditor(store, actor, photoId, bakeryId)
+  if (used.length) {
+    const names = `${used.slice(0, 2).join(' and ')}${used.length > 2 ? ` and ${used.length - 2} more` : ''}`
+    throw new WorkspaceValidationError([`This photo is used by ${names}. Choose another photo there first.`])
+  }
+  await store.deletePhoto(photo.bakeryId, photo.id)
 }
 
 export async function getCatalogPhotoForActor(
@@ -561,7 +729,9 @@ export async function importSalesCsv(
   bakeryId?: string
 ): Promise<SalesRow[]> {
   const membership = await requireSalesImporter(store, actor, bakeryId)
-  const { rows } = planSales(membership.bakeryId, sales, await store.listSales(membership.bakeryId), false)
+  const [stored, locations] = await Promise.all([store.listSales(membership.bakeryId), store.listLocations(membership.bakeryId)])
+  const only = onlyLocation(locations)
+  const { rows } = planSales(membership.bakeryId, only ? sales.map((sale) => ({ ...sale, locationId: only })) : sales, stored, false, locations)
   return store.importSales(membership.bakeryId, rows, nowIso())
 }
 
@@ -577,7 +747,8 @@ async function prepareSalesImport(store: WorkspaceStore, actor: WorkspaceActor |
   const bakery = await store.getBakery(membership.bakeryId)
   if (!bakery) throw new WorkspaceNotFoundError('Bakery profile was not found.')
   const today = calendarDateInTimeZone(new Date(), bakery.timezone)
-  return { bakery, ...planSalesImport(bakery.id, input, await store.listSales(bakery.id), today) }
+  const [stored, locations] = await Promise.all([store.listSales(bakery.id), store.listLocations(bakery.id)])
+  return { bakery, ...planSalesImport(bakery.id, input, stored, today, locations) }
 }
 
 export async function previewSalesImport(
@@ -606,6 +777,19 @@ export async function confirmSalesImport(
   return { sales, skipped: rows.length - sales.length }
 }
 
+// Says which location an earlier import was from.
+export async function setSalesImportLocation(
+  store: WorkspaceStore,
+  actor: WorkspaceActor | null,
+  input: { importedAt: string; locationId: string },
+  bakeryId?: string
+): Promise<void> {
+  const membership = await requireSalesImporter(store, actor, bakeryId)
+  const [sales, locations] = await Promise.all([store.listSales(membership.bakeryId), store.listLocations(membership.bakeryId)])
+  assertCanSetLocation(sales, locations, input.importedAt, input.locationId)
+  await store.setSalesLocation(membership.bakeryId, input.importedAt, input.locationId)
+}
+
 export async function exportBakeryBackup(
   store: WorkspaceStore,
   actor: WorkspaceActor | null,
@@ -626,6 +810,8 @@ export async function exportBakeryBackup(
     memberships,
     locations: snapshot.locations,
     campaigns: snapshot.campaigns,
+    ideas: snapshot.ideas,
+    reminderAnswers: snapshot.reminderAnswers,
     catalog: snapshot.catalog,
     photos: snapshot.photos,
     sales: snapshot.sales,
@@ -883,6 +1069,7 @@ export async function getPublicStorefront(
       branding: bakery.branding,
       hours: bakery.hours,
       locations: locations.map(toPublicLocation),
+      ...(bakery.logoId && { logoId: bakery.logoId }),
       storefront: publicStorefrontSettings(bakery, today),
     },
     catalog,
@@ -911,6 +1098,7 @@ export async function getPublicBakerySite(
       branding: bakery.branding,
       hours: bakery.hours,
       locations: locations.map((location) => ({ name: location.name, city: location.city, region: location.region })),
+      ...(bakery.logoId && { logoId: bakery.logoId }),
       storefront: publicStorefrontSettings(bakery, today),
     },
     catalog,
@@ -929,7 +1117,7 @@ export async function getPublicBakerySitePhoto(
   if (!bakery) {
     throw new WorkspaceNotFoundError('This bakery site is not available.')
   }
-  const listed = site.catalog.some((item) => item.photoId === photoId)
+  const listed = photoId === site.bakery.logoId || site.catalog.some((item) => item.photoId === photoId)
   if (!listed) {
     throw new WorkspaceNotFoundError('Catalog photo was not found.')
   }
@@ -951,7 +1139,7 @@ export async function getPublicStorefrontPhoto(
   if (!bakery) {
     throw new WorkspaceNotFoundError('This bakery shop is not available.')
   }
-  const listed = storefront.catalog.some((item) => item.photoId === photoId)
+  const listed = photoId === storefront.bakery.logoId || storefront.catalog.some((item) => item.photoId === photoId)
   if (!listed) {
     throw new WorkspaceNotFoundError('Catalog photo was not found.')
   }

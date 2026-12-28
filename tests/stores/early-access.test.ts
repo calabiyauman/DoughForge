@@ -1,8 +1,5 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import React, { createElement } from 'react'
-import { renderToStaticMarkup } from 'react-dom/server'
-import { EarlyAccessNotice } from '../../components/early-access/EarlyAccessNotice'
 import { CONSENT_TEXT, CONSENT_VERSION } from '../../lib/earlyAccess/consent'
 import { EARLY_ACCESS_CONTACT, isContactReady } from '../../lib/earlyAccess/contact'
 import { marketingCsv } from '../../lib/earlyAccess/csv'
@@ -83,21 +80,8 @@ test('the server refuses requests while the form is closed', async () => {
   }
 })
 
-test('the notice says who, what, why, how long and how to be removed', () => {
-  // The test runner compiles JSX to React.createElement; Next doesn't need this.
-  Object.assign(globalThis, { React })
-  const html = renderToStaticMarkup(createElement(EarlyAccessNotice, { contact }))
-  const text = html.replace(/<[^>]+>/g, '')
-  assert.match(text, /Who collects them: Pat Example/)
-  assert.match(text, /your email, and your name and bakery name if you add them/)
-  assert.match(text, /to confirm you’re on the list, and to contact you about early access and any demo you ask for/)
-  assert.match(text, /only if you tick the box/)
-  assert.match(text, /unsubscribe link/)
-  assert.match(text, /details after 24 months and your demo details 12 months after the demo/)
-  assert.doesNotMatch(text, /LLC/)
+test('the marketing wording says what is sent and that people can stop it', () => {
   assert.match(CONSENT_TEXT, /early access news, product updates and marketing from DoughForge\. I can unsubscribe at any time/)
-  assert.match(html, /To be removed sooner:<\/strong> email <a href="mailto:early@example\.com">early@example\.com<\/a>/)
-  assert.match(text, /privacy page is a draft and isn’t in effect/)
 })
 
 test('saves only the listed answers, for 24 months, outside bakery data', async () => {

@@ -4,6 +4,8 @@ export const TENANT_COLLECTIONS = [
   'memberships',
   'locations',
   'campaigns',
+  'ideas',
+  'reminderAnswers',
   'catalog',
   'photos',
   'sales',

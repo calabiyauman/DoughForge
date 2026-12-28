@@ -1,9 +1,9 @@
 import { NextResponse } from 'next/server'
 import { requireWorkspaceActor } from '@/lib/workspace/session'
 import { getMongoWorkspaceStore } from '@/lib/workspace/mongoStore'
-import { getCatalogPhotoForActor } from '@/lib/workspace/service'
-import { parseBakeryId } from '@/lib/workspace/validation'
-import { workspaceErrorResponse } from '@/lib/workspace/http'
+import { deletePhoto, describePhoto, getCatalogPhotoForActor } from '@/lib/workspace/service'
+import { parseBakeryId, parseBodyBakeryId, parsePhotoCaption } from '@/lib/workspace/validation'
+import { readJsonBody, workspaceErrorResponse } from '@/lib/workspace/http'
 
 export const runtime = 'nodejs'
 
@@ -19,8 +19,31 @@ export async function GET(request: Request, { params }: { params: { id: string }
         'Content-Type': stored.photo.contentType,
         'Cache-Control': 'private, no-store',
         'Content-Length': String(stored.photo.byteSize),
+        'X-Content-Type-Options': 'nosniff',
       },
     })
+  } catch (error) {
+    return workspaceErrorResponse(error)
+  }
+}
+
+export async function PATCH(request: Request, { params }: { params: { id: string } }) {
+  try {
+    const actor = await requireWorkspaceActor()
+    const body = await readJsonBody(request)
+    const photo = await describePhoto(await getMongoWorkspaceStore(), actor, params.id, parsePhotoCaption((body as { caption?: unknown } | null)?.caption), parseBodyBakeryId(body))
+    return NextResponse.json({ photo })
+  } catch (error) {
+    return workspaceErrorResponse(error)
+  }
+}
+
+export async function DELETE(request: Request, { params }: { params: { id: string } }) {
+  try {
+    const actor = await requireWorkspaceActor()
+    const bakeryId = parseBakeryId(new URL(request.url).searchParams.get('bakeryId'))
+    await deletePhoto(await getMongoWorkspaceStore(), actor, params.id, bakeryId)
+    return NextResponse.json({ deleted: true })
   } catch (error) {
     return workspaceErrorResponse(error)
   }

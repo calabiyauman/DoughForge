@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { matchLine, readList, readQuote, type Stock } from '../lib/workspace/labAssistant'
+import { matchLine, readList, readQuote, videoMethod, videoNotesText, type Stock } from '../lib/workspace/labAssistant'
 import { batchCost, lineCost } from '../lib/workspace/recipeLab'
 
 test('local import keeps each ingredient or rejects the whole paste',()=>{
@@ -39,4 +39,12 @@ test('sample price summary includes all three ingredients and labor',()=>{
   assert.equal(batch?.each.toFixed(2),'0.85')
   assert.equal(batch?.suggested,1.70)
   assert.equal(batch?.contribution?.toFixed(2),'19.82')
+})
+
+test('notes on a video become a method and one clear message, without empty headings',()=>{
+  const notes={makes:'12',ingredients:'250 g flour\n2 each eggs',steps:'Mix 3 minutes. Bake 12 minutes.',oven:'350°F'}
+  assert.equal(videoMethod(notes),'Oven: 350°F. Mix 3 minutes. Bake 12 minutes.')
+  assert.equal(videoNotesText('Sugar cookies',notes),'Sugar cookies\nMakes 12\nIngredients:\n250 g flour\n2 each eggs\nSteps and times:\nMix 3 minutes. Bake 12 minutes.\nOven: 350°F')
+  assert.equal(videoNotesText('Sugar cookies',{makes:'',ingredients:'',steps:' ',oven:''}),'Sugar cookies')
+  assert.equal(videoMethod({makes:'',ingredients:'',steps:'',oven:''}),'')
 })

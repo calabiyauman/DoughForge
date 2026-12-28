@@ -6,12 +6,12 @@ body:has(.ws),body:has(.df-shell){margin:0;background:#fbfaf6;color:#202435}
 .ws.auth button[type=submit]{width:100%}
 .ws h1{font:normal clamp(36px,4vw,48px)/1.08 Georgia,serif;letter-spacing:-.04em;margin:0 0 8px;color:#202435}
 .ws h2{font:normal 26px/1.15 Georgia,serif;margin:0 0 8px}
-.ws p,.ws label,.ws small{color:#515665}
+.ws :is(p,label,small):where(:not(.cutter *)){color:#515665}
 .ws a{color:#354edb;font-weight:600;text-decoration:none}
-.ws form,.ws .card{background:white;border:1px solid #e4e2d8;border-radius:18px;padding:22px;display:grid;gap:14px;box-shadow:0 8px 40px #00000014}
-.ws input,.ws select,.ws textarea{width:100%;max-width:100%;border:1px solid #d6dae5;border-radius:10px;padding:10px 12px;font:inherit;background:white;min-height:44px}
+.ws form,.ws .card:where(:not(.cutter *)){background:white;border:1px solid #e4e2d8;border-radius:18px;padding:22px;display:grid;gap:14px;box-shadow:0 8px 40px #00000014}
+.ws :is(input,select,textarea):where(:not(.cutter *)){width:100%;max-width:100%;border:1px solid #d6dae5;border-radius:10px;padding:10px 12px;font:inherit;background:white;min-height:44px}
 .ws textarea{min-height:88px}
-.ws button,.ws .btn{display:inline-flex;align-items:center;justify-content:center;border:0;border-radius:30px;padding:12px 18px;min-height:44px;background:#344ddb;color:white;font-weight:700;cursor:pointer}
+.ws button:where(:not(.cutter *)),.ws .btn{display:inline-flex;align-items:center;justify-content:center;border:0;border-radius:30px;padding:12px 18px;min-height:44px;background:#344ddb;color:white;font-weight:700;cursor:pointer}
 .ws{overflow-x:clip;max-width:100%}
 .ws .ok{color:#1d6b45}
 .ws button.secondary{background:white;color:#202435;border:1px solid #d6dae5}
@@ -43,10 +43,12 @@ body:has(.ws),body:has(.df-shell){margin:0;background:#fbfaf6;color:#202435}
 .ws-planner .agenda,.ws-planner .reading{display:grid;grid-template-columns:150px 1fr;gap:10px}
 .ws-planner .reading{grid-template-columns:repeat(5,1fr)}
 .ws-planner .agenda,.ws-planner .reading,.ws-planner details{border-top:1px solid #e4e2d8;padding-top:12px}
-.ws-planner summary{cursor:pointer}
+.df-shell.ws main .ws-planner summary{padding:4px 0;border:0}
 .ws-planner summary span,.ws-planner small{display:block;font-size:14px;margin-top:4px}
 .ws-planner details[open]>*+*{margin-top:10px}
-.df-shell.ws main.ws-planner>.card{margin:0}
+.df-shell.ws main .ws-planner>:is(.card,form,details){margin:0}
+.ws-planner .reading .plan{grid-column:1/-1;justify-self:start;display:inline-flex;align-items:center;min-height:44px}
+.df-shell.ws button.secondary[aria-pressed=true]{color:var(--accent);background:#eef1ff;border-color:var(--accent)}
 .df-shell.ws .ws-planner button[aria-pressed=false]{background:#eff2fc;color:#354edb}
 .ws-planner .reading b,.ws-planner .agenda time{font-size:14px}
 .ws-planner button:disabled{opacity:.5;cursor:default}

@@ -10,7 +10,7 @@ const MAX_COLUMNS = 100
 const MAX_ITEM_NAME = 160
 const MAX_AMOUNT = 1_000_000
 
-export const SALES_FIELDS = ['item', 'quantity', 'revenue', 'date', 'transaction', 'line', 'eventType', 'rowType', 'modifier'] as const
+export const SALES_FIELDS = ['item', 'quantity', 'revenue', 'date', 'transaction', 'line', 'eventType', 'rowType', 'modifier', 'location'] as const
 export type SalesField = (typeof SALES_FIELDS)[number]
 export type SalesMapping = Record<SalesField, number | null>
 
@@ -63,6 +63,9 @@ export interface ParsedSale {
   // Raw transaction and line identifiers. Hash before storing; never send to a client.
   source: string
   origin?: 'square'
+  // The file's own name for the location. Matched to one of the bakery's locations, never saved.
+  location?: string
+  locationId?: string
 }
 
 export interface SalesFile {
@@ -91,6 +94,7 @@ const HEADERS: Record<SalesField, readonly string[]> = {
   eventType: ['event type'],
   rowType: ['row type', 'item type', 'level'],
   modifier: ['modifier', 'modifier name'],
+  location: ['location', 'location name', 'store', 'store name', 'restaurant', 'restaurant name'],
 }
 
 const MAX_ROW_GROUPS = 20
@@ -378,6 +382,7 @@ export function readSalesFile(csv: string, options: SalesFileOptions = {}): Sale
       ...(period && period.start !== period.end && { periodStart: period.start }),
       refund: quantity < 0 || revenue < 0,
       source: ids.some(Boolean) ? JSON.stringify(ids) : '',
+      ...(mapping.location !== null && { location: at(cells, 'location').slice(0, MAX_ITEM_NAME) }),
     })
   })
   const rows = findPossibleTotals(file.sales, !!period)

@@ -27,13 +27,19 @@ const GROUPS: Array<Omit<NavGroup, 'pages'> & { pages: Page[] }> = [
       { label: 'What to make', href: '/workspace/kitchen' },
       { label: 'Ingredients', href: '/workspace/kitchen/ingredients' },
       { label: 'Recipes', href: '/workspace/kitchen/recipes' },
+      { label: 'Recipe Lab', href: '/workspace/kitchen/recipe-lab' },
       { label: 'Stock history', href: '/workspace/kitchen/history' },
     ],
   },
-  { id: 'products', label: 'Products', area: 'products', pages: [{ label: 'Products', href: '/workspace/products' }] },
+  { id: 'products', label: 'Products', area: 'products', pages: [
+    { label: 'Products', href: '/workspace/products' },
+    { label: 'Cookie cutter', href: '/workspace/products/cutter' },
+  ] },
   {
     id: 'marketing', label: 'Marketing', area: 'marketing', pages: [
       { label: 'Campaigns', href: '/workspace/campaigns' },
+      { label: 'Calendar', href: '/workspace/calendar' },
+      { label: 'Photos', href: '/workspace/photos' },
       { label: 'Trends and events', href: '/workspace/trends' },
       { label: 'Bakery site', href: '/workspace/site' },
     ],

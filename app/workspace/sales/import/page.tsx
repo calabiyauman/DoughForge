@@ -13,7 +13,7 @@ export default async function SalesImportPage() {
       <h1>Import sales</h1>
       <p>Upload a CSV file from your register or a spreadsheet. You check everything before it’s saved.</p>
       <div className="card">
-        <WorkspaceSalesImport rows={snapshot.sales} canImport={roleAllows(role, 'import-sales')} />
+        <WorkspaceSalesImport rows={snapshot.sales} locations={snapshot.locations} timezone={snapshot.bakery.timezone} canImport={roleAllows(role, 'import-sales')} />
       </div>
     </main>
   )

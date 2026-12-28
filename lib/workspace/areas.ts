@@ -23,6 +23,8 @@ const PAGES: Array<[string, Area]> = [
   ['/workspace/kitchen', 'kitchen'],
   ['/workspace/products', 'products'],
   ['/workspace/campaigns', 'marketing'],
+  ['/workspace/calendar', 'marketing'],
+  ['/workspace/photos', 'marketing'],
   ['/workspace/trends', 'marketing'],
   ['/workspace/site', 'marketing'],
   ['/workspace/sales', 'sales'],

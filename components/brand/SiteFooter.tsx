@@ -1,5 +1,5 @@
 export function SiteFooter({
-  note = 'DoughForge bakery marketing studio',
+  note = 'DoughForge for independent bakeries',
 }: {
   note?: string
 }) {
@@ -7,7 +7,7 @@ export function SiteFooter({
     <footer className="df-footer">
       <small>{note}</small>
       <div className="df-links">
-        <a href="/studio.html#trends">Explore bakery trends</a>
+        <a href="/demo#popular">Explore bakery trends</a>
         <a href="/privacy">Privacy</a>
         <a href="/terms">Terms</a>
       </div>

@@ -11,12 +11,14 @@ import { applyInventoryDelta, STOCK_CHANGED } from '@/lib/workspace/inventory'
 import { reconcileLocations } from '@/lib/workspace/locations'
 import { DEFAULT_BAKERY_ADS, defaultStorefront, normalizeBakery, normalizeCatalogItem, normalizeShopRequest, PRODUCT_CHANGED } from '@/lib/workspace/profile'
 import { OWNER_ONLY_COLLECTIONS, TENANT_COLLECTIONS } from '@/lib/workspace/tenantCollections'
-import type { AdSpendRecord, AiContextImportRecord, AnalyticsEvent, Bakery, BakeryAdsSettings, BakeryTenantRestoreSnapshot, Campaign, CatalogItem, CatalogItemInput, CatalogPhoto, CatalogPhotoUpload, Ingredient, IngredientInput, InventoryEvent, Invoice, Location, Membership, OnboardingInput, Recipe, RequestStatus, SalesRow, ShopRequest, StorefrontSettings } from '@/lib/workspace/types'
+import type { AdSpendRecord, AiContextImportRecord, AnalyticsEvent, Bakery, BakeryAdsSettings, BakeryTenantRestoreSnapshot, Campaign, CampaignPlan, CatalogItem, CatalogItemInput, CatalogPhoto, CatalogPhotoUpload, Idea, Ingredient, IngredientInput, InventoryEvent, Invoice, Location, Membership, OnboardingInput, Recipe, ReminderAnswer, RequestStatus, SalesRow, ShopRequest, StorefrontSettings } from '@/lib/workspace/types'
 
 type BakeryDoc = Bakery & { _id: string; businessSettings?: unknown; bakerySpecialties?: unknown }
 type MembershipDoc = Membership & { _id: string }
 type LocationDoc = Location & { _id: string }
 type CampaignDoc = Campaign & { _id: string }
+type IdeaDoc = Idea & { _id: string }
+type ReminderAnswerDoc = ReminderAnswer & { _id: string }
 type CatalogDoc = CatalogItem & { _id: string }
 type PhotoDoc = CatalogPhoto & { _id: string; bytes: Binary }
 type SalesDoc = SalesRow & { _id: string }
@@ -50,17 +52,32 @@ function fromCampaign(doc: CampaignDoc): Campaign {
   return { ...campaign, id: campaign.id || _id }
 }
 
+function fromIdea(doc: IdeaDoc): Idea {
+  const { _id, ...idea } = doc
+  return { ...idea, id: idea.id || _id }
+}
+
+function fromReminderAnswer(doc: ReminderAnswerDoc): ReminderAnswer {
+  const { _id, ...answer } = doc
+  return { ...answer, id: answer.id || _id }
+}
+
 function fromCatalog(doc: CatalogDoc): CatalogItem {
   const { _id, ...item } = doc
   return normalizeCatalogItem({ ...item, id: item.id || _id })
 }
 
-function fromPhoto(doc: PhotoDoc): CatalogPhoto {
+// Lists and checks never need the picture itself, only its details.
+const PHOTO_DETAILS = { projection: { bytes: 0 } }
+
+function fromPhoto(doc: Omit<PhotoDoc, 'bytes'>): CatalogPhoto {
   return {
     id: doc.id || doc._id,
     bakeryId: doc.bakeryId,
     contentType: doc.contentType,
     byteSize: doc.byteSize,
+    ...(doc.caption && { caption: doc.caption }),
+    ...(doc.addedBy && { addedBy: doc.addedBy }),
     createdAt: doc.createdAt,
   }
 }
@@ -129,6 +146,7 @@ export class MongoWorkspaceStore implements WorkspaceStore {
       insertOne: (doc: StringIdDoc) => completeWrite(raw.insertOne(doc)),
       insertMany: (docs: StringIdDoc[]) => completeWrite(raw.insertMany(docs)),
       updateOne: (...args: Parameters<typeof raw.updateOne>) => completeWrite(raw.updateOne(...args)),
+      updateMany: (...args: Parameters<typeof raw.updateMany>) => completeWrite(raw.updateMany(...args)),
       deleteMany: (...args: Parameters<typeof raw.deleteMany>) => completeWrite(raw.deleteMany(...args)),
       deleteOne: (...args: Parameters<typeof raw.deleteOne>) => completeWrite(raw.deleteOne(...args)),
       replaceOne: (...args: Parameters<typeof raw.replaceOne>) => completeWrite(raw.replaceOne(...args)),
@@ -141,6 +159,8 @@ export class MongoWorkspaceStore implements WorkspaceStore {
       this.collection('memberships').createIndex({ userId: 1 }),
       this.collection('locations').createIndex({ bakeryId: 1 }),
       this.collection('campaigns').createIndex({ bakeryId: 1, updatedAt: -1 }),
+      this.collection('ideas').createIndex({ bakeryId: 1, updatedAt: -1 }),
+      this.collection('reminderAnswers').createIndex({ bakeryId: 1, key: 1 }, { unique: true }),
       this.collection('bakeries').createIndex({ updatedAt: -1 }),
       this.collection('catalog').createIndex({ bakeryId: 1, name: 1 }),
       this.collection('photos').createIndex({ bakeryId: 1, createdAt: -1 }),
@@ -199,6 +219,10 @@ export class MongoWorkspaceStore implements WorkspaceStore {
     const updated = { ...bakery, storefront, updatedAt: now }
     await this.collection('bakeries').updateOne({ id: bakeryId }, { $set: updated })
     return updated
+  }
+
+  async setBakeryLogo(bakeryId: string, logoId: string, now: string) {
+    await this.collection('bakeries').updateOne({ id: bakeryId }, { $set: { logoId, updatedAt: now } })
   }
 
   async updateBakeryAds(bakeryId: string, ads: BakeryAdsSettings, now: string) {
@@ -310,8 +334,9 @@ export class MongoWorkspaceStore implements WorkspaceStore {
     return { bakery: updated, locations }
   }
 
-  async createCampaign(bakeryId: string, userId: string, title: string, detail: string, now: string) {
+  async createCampaign(bakeryId: string, userId: string, title: string, detail: string, now: string, plan: Partial<CampaignPlan> = {}) {
     const campaign: Campaign = {
+      ...plan,
       id: randomUUID(),
       bakeryId,
       title,
@@ -325,12 +350,12 @@ export class MongoWorkspaceStore implements WorkspaceStore {
     return campaign
   }
 
-  async updateCampaign(campaignId: string, title: string, detail: string, now: string) {
+  async updateCampaign(campaignId: string, title: string, detail: string, now: string, plan: Partial<CampaignPlan> = {}) {
     const campaign = await this.getCampaign(campaignId)
     if (!campaign) {
       throw new Error('Campaign missing from Mongo store.')
     }
-    const updated = { ...campaign, title, detail, status: 'draft' as const, updatedAt: now }
+    const updated = { ...campaign, ...plan, title, detail, status: 'draft' as const, updatedAt: now }
     await this.collection('campaigns').updateOne({ id: campaignId }, { $set: updated })
     return updated
   }
@@ -343,6 +368,44 @@ export class MongoWorkspaceStore implements WorkspaceStore {
     const updated = { ...campaign, status, updatedAt: now }
     await this.collection('campaigns').updateOne({ id: campaignId }, { $set: updated })
     return updated
+  }
+
+  async deleteCampaign(bakeryId: string, campaignId: string): Promise<void> {
+    await this.collection('campaigns').deleteOne({ id: campaignId, bakeryId })
+  }
+
+  async listIdeas(bakeryId: string): Promise<Idea[]> {
+    const docs = await this.collection('ideas').find({ bakeryId }).sort({ updatedAt: -1 }).toArray() as IdeaDoc[]
+    return docs.map(fromIdea)
+  }
+
+  async getIdea(ideaId: string): Promise<Idea | null> {
+    const doc = await this.collection('ideas').findOne({ id: ideaId }) as IdeaDoc | null
+    return doc ? fromIdea(doc) : null
+  }
+
+  async saveIdea(idea: Idea): Promise<Idea> {
+    await this.collection('ideas').replaceOne({ id: idea.id, bakeryId: idea.bakeryId }, { _id: idea.id, ...idea }, { upsert: true })
+    return idea
+  }
+
+  async deleteIdea(bakeryId: string, ideaId: string): Promise<void> {
+    await this.collection('ideas').deleteOne({ id: ideaId, bakeryId })
+  }
+
+  async listReminderAnswers(bakeryId: string): Promise<ReminderAnswer[]> {
+    const docs = await this.collection('reminderAnswers').find({ bakeryId }).toArray() as ReminderAnswerDoc[]
+    return docs.map(fromReminderAnswer)
+  }
+
+  async saveReminderAnswer(answer: ReminderAnswer): Promise<ReminderAnswer> {
+    const { id, bakeryId, key, until, answeredAt } = answer
+    await this.collection('reminderAnswers').updateOne({ bakeryId, key }, { $set: { until, answeredAt }, $setOnInsert: { _id: id, id, bakeryId, key } }, { upsert: true })
+    return answer
+  }
+
+  async deleteReminderAnswers(bakeryId: string, keys: string[]): Promise<void> {
+    if (keys.length) await this.collection('reminderAnswers').deleteMany({ bakeryId, key: { $in: keys } })
   }
 
   async listCatalog(bakeryId: string): Promise<CatalogItem[]> {
@@ -386,12 +449,12 @@ export class MongoWorkspaceStore implements WorkspaceStore {
   }
 
   async listPhotos(bakeryId: string): Promise<CatalogPhoto[]> {
-    const docs = await this.collection('photos').find({ bakeryId }).sort({ createdAt: -1 }).toArray() as PhotoDoc[]
+    const docs = await this.collection('photos').find({ bakeryId }, PHOTO_DETAILS).sort({ createdAt: -1 }).toArray() as PhotoDoc[]
     return docs.map(fromPhoto)
   }
 
   async getPhoto(photoId: string): Promise<CatalogPhoto | null> {
-    const doc = await this.collection('photos').findOne({ id: photoId }) as PhotoDoc | null
+    const doc = await this.collection('photos').findOne({ id: photoId }, PHOTO_DETAILS) as PhotoDoc | null
     return doc ? fromPhoto(doc) : null
   }
 
@@ -401,12 +464,14 @@ export class MongoWorkspaceStore implements WorkspaceStore {
     return { photo: fromPhoto(doc), bytes: Uint8Array.from(doc.bytes.buffer) }
   }
 
-  async createPhoto(bakeryId: string, upload: CatalogPhotoUpload, now: string) {
+  async createPhoto(bakeryId: string, upload: CatalogPhotoUpload, now: string, addedBy?: string) {
     const photo: CatalogPhoto = {
       id: randomUUID(),
       bakeryId,
       contentType: upload.contentType,
       byteSize: upload.bytes.byteLength,
+      ...(upload.caption && { caption: upload.caption }),
+      ...(addedBy && { addedBy }),
       createdAt: now,
     }
     await this.collection('photos').insertOne({
@@ -415,6 +480,17 @@ export class MongoWorkspaceStore implements WorkspaceStore {
       bytes: new Binary(Buffer.from(upload.bytes)),
     })
     return photo
+  }
+
+  async updatePhotoCaption(photoId: string, caption: string): Promise<CatalogPhoto> {
+    const photo = await this.getPhoto(photoId)
+    if (!photo) throw new Error('Photo missing from Mongo store.')
+    await this.collection('photos').updateOne({ id: photoId }, { $set: { caption } })
+    return { ...photo, caption }
+  }
+
+  async deletePhoto(bakeryId: string, photoId: string): Promise<void> {
+    await this.collection('photos').deleteOne({ id: photoId, bakeryId })
   }
 
   async listSales(bakeryId: string): Promise<SalesRow[]> {
@@ -440,6 +516,10 @@ export class MongoWorkspaceStore implements WorkspaceStore {
       if (isSuccessfulWriteConcernQuirk(error)) return imported
       throw error
     }
+  }
+
+  async setSalesLocation(bakeryId: string, importedAt: string, locationId: string): Promise<void> {
+    await this.collection('sales').updateMany({ bakeryId, importedAt }, { $set: { locationId } })
   }
 
   async listRequests(bakeryId: string): Promise<ShopRequest[]> {
@@ -674,6 +754,12 @@ export class MongoWorkspaceStore implements WorkspaceStore {
     }
     if (snapshot.campaigns.length > 0) {
       await this.collection('campaigns').insertMany(snapshot.campaigns.map((campaign) => ({ _id: campaign.id, ...campaign, bakeryId })))
+    }
+    if (snapshot.ideas.length > 0) {
+      await this.collection('ideas').insertMany(snapshot.ideas.map((idea) => ({ _id: idea.id, ...idea, bakeryId })))
+    }
+    if (snapshot.reminderAnswers.length > 0) {
+      await this.collection('reminderAnswers').insertMany(snapshot.reminderAnswers.map((answer) => ({ _id: answer.id, ...answer, bakeryId })))
     }
     if (snapshot.catalog.length > 0) {
       await this.collection('catalog').insertMany(snapshot.catalog.map((item) => ({ _id: item.id, ...normalizeCatalogItem({ ...item, bakeryId }) })))

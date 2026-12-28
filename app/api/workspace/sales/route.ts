@@ -2,8 +2,8 @@ import { NextResponse } from 'next/server'
 import { requireWorkspaceActor } from '@/lib/workspace/session'
 import { getMongoWorkspaceStore } from '@/lib/workspace/mongoStore'
 import { MAX_SALES_REQUEST_BYTES } from '@/lib/workspace/salesCsv'
-import { parseSalesImportInput } from '@/lib/workspace/salesImport'
-import { confirmSalesImport, getWorkspaceSnapshot } from '@/lib/workspace/service'
+import { parseSalesImportInput, parseSalesLocation } from '@/lib/workspace/salesImport'
+import { confirmSalesImport, getWorkspaceSnapshot, setSalesImportLocation } from '@/lib/workspace/service'
 import { parseBakeryId } from '@/lib/workspace/validation'
 import { readJsonBody, workspaceErrorResponse } from '@/lib/workspace/http'
 
@@ -16,6 +16,19 @@ export async function GET(request: Request) {
     const store = await getMongoWorkspaceStore()
     const snapshot = await getWorkspaceSnapshot(store, actor, bakeryId)
     return NextResponse.json({ sales: snapshot?.sales ?? [] })
+  } catch (error) {
+    return workspaceErrorResponse(error)
+  }
+}
+
+export async function PATCH(request: Request) {
+  try {
+    const actor = await requireWorkspaceActor()
+    const body = await readJsonBody(request)
+    const input = parseSalesLocation(body)
+    const bakeryId = parseBakeryId((body as Record<string, unknown>).bakeryId)
+    await setSalesImportLocation(await getMongoWorkspaceStore(), actor, input, bakeryId)
+    return NextResponse.json({ ok: true })
   } catch (error) {
     return workspaceErrorResponse(error)
   }

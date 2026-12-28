@@ -10,6 +10,7 @@ Experimental DoughForge-hosted bakery pages. This does not take over another hos
 - Owners and managers edit the site at `/workspace/site`
 - Closing the site hides `/site/[slug]`. Closing the shop leaves the site up and marks ordering closed
 - If site availability dates are set, `/site/[slug]` shows a closed or expired state after the until date in the bakery timezone. Unknown slugs still do not leak tenant data. Demo `/site` stays available
+- The bakery's picture or logo, if it has one, shows beside its name. It's set on Settings, Bakery profile
 - Seasonal listed items appear on the site only during the shop seasonal window
 - Public site JSON omits bakery IDs, daily capacity, recorded cost, inventory, and unlisted items
 

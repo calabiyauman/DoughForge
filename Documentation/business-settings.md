@@ -6,7 +6,7 @@ Added December 26, 2026. One-click import added December 27, 2026. This is the b
 
 ## Where to edit
 
-- **Studio demo → Settings:** saves in the browser only. Name and contact feed the demo; pickup, writing style and check-in times stay editable. Use sample information on shared devices.
+- The browser-only copy in the Studio closed on December 27, 2026. The demo has no settings editor.
 - **Workspace → Business settings** (`/workspace/settings`): owners and managers share the bakery's private listing. The first draft starts with its name, hours (such as `Mon–Sat 7 am–3 pm`) and order notice.
 
 Editing or importing a listing never changes operating hours, capacity, prices, published pages, travel preferences, onboarding or AI notes. The saved business email is the reply address on [customer order emails](customer-order-emails.md).
@@ -35,9 +35,6 @@ On the review screen:
 | Google Business Profile | | “Coming after approval”, no button. `googleListing` is written and tested |
 | Facebook and Instagram | | “Coming after approval”, no button. `facebookListing` is written and tested |
 | Other ways to import | Pasted text, or one file up to 128 KB | Works everywhere, read in the browser |
-| Sample | A made-up bakery | Studio demo only |
-
-The studio demo has no sign-in, so it never reads a website. It offers the sample, paste or upload, and a link to sign in.
 
 Google's Places and Maps services aren't used, because their policy forbids saving names, addresses, phones and hours. No social platform is read automatically. An address on one is saved as a link only.
 
@@ -80,4 +77,4 @@ Listings live in `bakeries.businessSettings`. General bakery reads leave the fie
 - `public/business-settings/`: the editor, import panel, review screen and shared readers, used by the demo and the workspace.
 - `lib/business-settings/`: `publicUrl.ts` (address rules), `publicFetch.ts` (safe requests), `sitePage.ts` (one page, for the Bakery site import), `server.ts` (limits and network for the routes), `robots.ts`, `html.ts`, `website.ts`, `providerListings.ts` (Square, Google, Facebook), `importLimits.ts`, `importProfile.ts` (rules).
 - `tests/business-settings.test.ts`, `tests/business-import-website.test.ts` and `tests/stores/business-import.test.ts`. The website tests run the real request code against a server on the same computer, through a replaceable lookup and connection that only tests supply.
-- Browser checks on December 27, 2026, desktop and phone, with made-up data: website review and save, Square location choice, Square not connected, an out-of-date save, the studio sample, and pasting. One live read of `https://example.com` worked.
+- Browser checks on December 27, 2026, desktop and phone, with made-up data: website review and save, Square location choice, Square not connected, an out-of-date save, the former Studio sample, and pasting. One live read of `https://example.com` worked.

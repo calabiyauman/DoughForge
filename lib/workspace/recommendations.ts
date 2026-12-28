@@ -1,10 +1,11 @@
-import { formatCents, isCustomAmount, salePartlyWithin, saleWithin, sumQuantity } from '@/lib/workspace/sales'
+import { formatCents } from '@/lib/workspace/sales'
+import { goalNotes, leftOutNote, salesDates, summarizeSales } from '@/lib/workspace/salesReport'
 import type {
   Bakery,
   CatalogItem,
-  LocalItemRecommendation,
   LocalRecommendations,
   SalesRow,
+  ShopRequest,
   Weekday,
 } from '@/lib/workspace/types'
 
@@ -31,10 +32,6 @@ function addDays(isoDate: string, days: number): string {
 
 function weekdayFromIso(isoDate: string): Weekday {
   return WEEKDAY_FROM_UTC[new Date(`${isoDate}T12:00:00Z`).getUTCDay()]
-}
-
-function normalizeName(value: string): string {
-  return value.trim().toLowerCase()
 }
 
 function upcomingOpenDates(bakery: Bakery, today: string, count: number): string[] {
@@ -66,100 +63,49 @@ export function buildLocalRecommendations(
   bakery: Bakery,
   catalog: CatalogItem[],
   sales: SalesRow[],
-  now: Date = new Date()
+  now: Date = new Date(),
+  requests: ShopRequest[] = []
 ): LocalRecommendations {
   const today = calendarDateInTimeZone(now, bakery.timezone)
-  const weekStart = addDays(today, -6)
-  const recentSales = sales.filter((row) => saleWithin(row, weekStart, today))
-  const lastSevenDaysQuantity = sumQuantity(recentSales)
-  const lastSevenDaysRevenueCents = recentSales.reduce((total, row) => total + row.revenueCents, 0)
+  const week = summarizeSales(sales, catalog, salesDates('7-days', today))
+  const { weeklyOrders, weeklyRevenueCents } = bakery.goals
+
   const unavailable: string[] = []
-
-  if (sales.length === 0) {
-    unavailable.push('No imported sales yet.')
-  }
-  if (sales.some((row) => salePartlyWithin(row, weekStart, today))) {
-    unavailable.push('Some imported totals cover more than the last 7 days, so they are not in the 7-day figures.')
-  }
+  if (sales.length === 0) unavailable.push('No imported sales yet.')
+  if (week.leftOut) unavailable.push(leftOutNote(week))
   if (catalog.length === 0) {
-    unavailable.push('Add your products to see the profit on each one and when to post about it.')
+    unavailable.push('Add your products to see what’s left after product cost and when to post about each one.')
   } else if (catalog.every((item) => item.costCents == null)) {
-    unavailable.push('Add what each product costs to make to see your profit on it.')
+    unavailable.push('Add what each product costs to make to see what’s left after product cost.')
   }
 
-  const salesByName = new Map<string, SalesRow[]>()
-  for (const row of sales) {
-    // Counted in the totals above, but there is no product to recommend.
-    if (isCustomAmount(row)) continue
-    const key = normalizeName(row.itemName)
-    const current = salesByName.get(key) ?? []
-    current.push(row)
-    salesByName.set(key, current)
-  }
-
-  const seen = new Set<string>()
-  const items: LocalItemRecommendation[] = catalog.map((item) => {
-    const key = normalizeName(item.name)
-    seen.add(key)
-    return recommendationFor(item.name, item, salesByName.get(key) ?? [], bakery, today)
+  // Every product is here, sold or not, because each one has a day to post.
+  const soldAs = (id: string) => week.lines.find(({ catalogItemId }) => catalogItemId === id)
+  const items = [
+    ...catalog.map((item) => ({ item, name: item.name, line: soldAs(item.id) })),
+    ...week.lines.filter(({ kind }) => kind === 'other').map((line) => ({ item: null, name: line.name, line })),
+  ].map(({ item, name, line }) => {
+    const leadTimeHours = item?.leadTimeHours ?? bakery.defaultLeadTimeHours
+    return {
+      catalogItemId: item?.id ?? null,
+      name,
+      salesQuantity: line?.quantity ?? 0,
+      salesRevenueCents: line?.revenueCents ?? 0,
+      leadTimeHours,
+      postingWindow: postingWindowFor(bakery, today, leadTimeHours),
+    }
   })
-
-  for (const [key, rows] of salesByName) {
-    if (seen.has(key)) continue
-    items.push(recommendationFor(rows[0]?.itemName ?? key, null, rows, bakery, today))
-  }
-
-  const goalNote = sales.length === 0
-    ? `Weekly goals are ${bakery.goals.weeklyOrders} orders and $${(bakery.goals.weeklyRevenueCents / 100).toLocaleString('en-US', { minimumFractionDigits: 2 })}. Import your sales to see how you’re doing.`
-    : `Last 7 days in ${bakery.timezone}: ${lastSevenDaysQuantity} items / ${formatCents(lastSevenDaysRevenueCents)} versus goals of ${bakery.goals.weeklyOrders} orders and $${(bakery.goals.weeklyRevenueCents / 100).toFixed(2)}.`
 
   return {
     generatedForDate: today,
     timezone: bakery.timezone,
-    lastSevenDaysQuantity,
-    lastSevenDaysRevenueCents,
-    weeklyOrderGoal: bakery.goals.weeklyOrders,
-    weeklyRevenueGoalCents: bakery.goals.weeklyRevenueCents,
-    goalNote,
+    sales: week,
+    weeklyOrderGoal: weeklyOrders,
+    weeklyRevenueGoalCents: weeklyRevenueCents,
+    goalNotes: sales.length
+      ? goalNotes(bakery, week, requests)
+      : [`Your weekly goals are ${weeklyOrders} orders and ${formatCents(weeklyRevenueCents)} in sales. Import your sales to see how you’re doing.`],
     items,
     unavailable,
-  }
-}
-
-function recommendationFor(
-  name: string,
-  item: CatalogItem | null,
-  rows: SalesRow[],
-  bakery: Bakery,
-  today: string
-): LocalItemRecommendation {
-  const salesQuantity = sumQuantity(rows)
-  const salesRevenueCents = rows.reduce((total, row) => total + row.revenueCents, 0)
-  const averageSalePriceCents = salesQuantity > 0 ? Math.round(salesRevenueCents / salesQuantity) : null
-  const costCents = item?.costCents ?? null
-  const catalogPriceCents = item?.priceCents ?? null
-  const priceForMargin = catalogPriceCents ?? averageSalePriceCents
-  const marginAvailable = costCents != null && priceForMargin != null
-  const unitMarginCents = marginAvailable ? priceForMargin - costCents : null
-
-  return {
-    catalogItemId: item?.id ?? null,
-    name,
-    salesQuantity,
-    salesRevenueCents,
-    salesRows: rows.length,
-    averageSalePriceCents,
-    catalogPriceCents,
-    costCents,
-    unitMarginCents,
-    marginStatus: marginAvailable ? 'ok' : 'unavailable',
-    marginNote: marginAvailable
-      ? `About $${((unitMarginCents ?? 0) / 100).toFixed(2)} profit each, from your price and cost.`
-      : 'add what it costs to make to see your profit',
-    leadTimeHours: item?.leadTimeHours ?? bakery.defaultLeadTimeHours,
-    postingWindow: postingWindowFor(bakery, today, item?.leadTimeHours ?? bakery.defaultLeadTimeHours),
-    sampleNote: rows.length === 0
-      ? 'No imported sales have this name yet.'
-      : '',
   }
 }

@@ -1,21 +1,28 @@
+import { SalesReport } from '@/components/workspace/SalesReport'
 import { BakeryReport } from '@/components/workspace/WorkspaceOverview'
+import { ANALYTICS_RETENTION_DAYS } from '@/lib/workspace/analytics'
 import { roleAllows } from '@/lib/workspace/authorization'
 import { isWorkspaceConfigured } from '@/lib/workspace/config'
 import { openWorkspacePage } from '@/lib/workspace/page'
+import { buildSalesReport } from '@/lib/workspace/salesReport'
 import { getBakeryReport, listBakeryAnalytics } from '@/lib/workspace/service'
 
 export const dynamic = 'force-dynamic'
 
-export default async function ReportsPage() {
+type Search = Record<string, string | string[] | undefined>
+
+export default async function ReportsPage({ searchParams }: { searchParams: Search }) {
   if (!isWorkspaceConfigured()) return null
   const { actor, store, snapshot, role } = await openWorkspacePage('/workspace/sales')
   const report = roleAllows(role, 'read-reports') ? await getBakeryReport(store, actor) : null
   const analytics = roleAllows(role, 'read-analytics') ? await listBakeryAnalytics(store, actor) : null
-  const { weeklyOrders, weeklyRevenueCents } = snapshot.bakery.goals
+  const one = (key: string) => typeof searchParams[key] === 'string' ? searchParams[key] as string : null
+  const sales = report && snapshot.sales.length
+    ? buildSalesReport({ ...snapshot, today: report.generatedForDate }, { period: one('period'), location: one('location') })
+    : null
   return (
     <main id="main-content">
       <h1>Reports</h1>
-      <p>Your weekly goal is {weeklyOrders} orders and ${(weeklyRevenueCents / 100).toLocaleString('en-US', { minimumFractionDigits: 2 })} in sales.</p>
       {snapshot.sales.length === 0 && roleAllows(role, 'import-sales') ? (
         <div className="card">
           <h2>Add your sales to see more</h2>
@@ -23,10 +30,12 @@ export default async function ReportsPage() {
           <p><a href="/workspace/sales/import">Import sales</a></p>
         </div>
       ) : null}
+      {sales ? <SalesReport report={sales} base="/workspace/sales" importHref="/workspace/sales/import" /> : null}
       {report ? <BakeryReport report={report} /> : <p>Owners and managers can see the full report.</p>}
       {analytics ? (
         <div className="card">
           <h2>Shop activity</h2>
+          <p>Last {ANALYTICS_RETENTION_DAYS} days.</p>
           <dl className="numbers">
             <div><dt>Page views</dt><dd>{analytics.counts.page_view}</dd></div>
             <div><dt>Orders started</dt><dd>{analytics.counts.order_started}</dd></div>

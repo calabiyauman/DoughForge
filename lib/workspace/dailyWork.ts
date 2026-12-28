@@ -2,7 +2,8 @@ import type { Area } from './areas'
 import { roleAllows } from './authorization'
 import { addCalendarDays } from '@/lib/trends/dates'
 import { buildIngredientNeeds } from './inventory'
-import type { CampaignStatus, Ingredient, MembershipRole, Recipe, RequestStatus } from './types'
+import { openReminders, planOf } from './marketing'
+import type { Campaign, Ingredient, MembershipRole, Recipe, RequestStatus } from './types'
 
 const STOCK_DAYS = 7
 
@@ -13,7 +14,8 @@ interface DailyWork {
     preferredDate: string
     items: readonly { catalogItemId: string; name: string; quantity: number }[]
   }[]
-  campaigns: readonly { status: CampaignStatus }[]
+  campaigns: readonly Campaign[]
+  reminderAnswers?: readonly { key: string; until: string }[]
   recipes: Recipe[]
   ingredients: Ingredient[]
   // In the bakery's time zone.
@@ -32,7 +34,7 @@ export function greeting(now: Date, timezone: string): string {
 const count = (total: number, one: string, many: string) => (total === 1 ? `1 ${one}` : `${total} ${many}`)
 
 // What needs someone today, most urgent first. Empty when nothing does.
-export function todayItems({ role, requests, campaigns, recipes, ingredients, today }: DailyWork): TodayItem[] {
+export function todayItems({ role, requests, campaigns, reminderAnswers = [], recipes, ingredients, today }: DailyWork): TodayItem[] {
   const items: TodayItem[] = []
   const orders = '/workspace/shop#requests'
   const active = requests.filter(({ status }) => status === 'confirmed' || status === 'ready')
@@ -66,6 +68,18 @@ export function todayItems({ role, requests, campaigns, recipes, ingredients, to
   const drafts = campaigns.filter(({ status }) => status === 'draft').length
   if (drafts && roleAllows(role, 'approve-campaigns')) {
     items.push({ id: 'drafts', area: 'marketing', href: '/workspace/campaigns#saved-drafts', text: `${count(drafts, 'campaign draft', 'campaign drafts')} to approve` })
+  }
+
+  const planned = campaigns.filter((campaign) => planOf(campaign).plannedOn === today).length
+  if (planned) items.push({ id: 'planned', area: 'marketing', href: '/workspace/calendar', text: `${count(planned, 'post', 'posts')} planned for today` })
+
+  const reminders = openReminders({ campaigns, answers: reminderAnswers, today })
+  if (reminders.length) {
+    const [first] = reminders
+    items.push({
+      id: 'reminders', area: 'marketing', href: '/workspace/calendar#reminders',
+      text: reminders.length === 1 ? first.text : `${first.text}, and ${reminders.length - 1} more to answer`,
+    })
   }
   return items
 }

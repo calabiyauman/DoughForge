@@ -23,7 +23,7 @@ export default function PrivacyPage() {
       <p>We store what you and your team add to your bakery workspace:</p>
       <ul>
         <li>Your account: name, email, a protected form of your password, and sign-in sessions, which can include an IP address and browser details.</li>
-        <li>Your bakery: profile, business contact details, locations, products, photos, campaign drafts, recipes, stock records and team roles.</li>
+        <li>Your bakery: profile, business contact details, locations, products, photos and who added them, a picture or logo, campaigns and the days you plan them for, saved ideas, recipes, stock records and team roles.</li>
         <li>Your sales: item name, quantity, amount and date from files you import. Columns recognized as customer, staff or payment details can’t be imported.</li>
         <li>Details from your bakery’s public website, or from a connected Square account, when you ask us to import them. We show you what we found and save it only after you choose to. We don’t keep a copy of the web pages.</li>
         <li>Notes you choose to import from another AI tool, including excerpts of those conversations.</li>
@@ -50,7 +50,7 @@ export default function PrivacyPage() {
         <li>When you view a page, we save the page, the time, the name of the website you came from, campaign tags in the link, and whether you used a phone, tablet or computer. If the page belongs to a bakery, we save which one. We read your browser’s details to work out the device and filter out bots, but don’t save them.</li>
         <li>We also record a few actions, such as an order being started, with the page and time.</li>
         <li>We don’t save your name, IP address or a visitor ID with page views or these actions.</li>
-        <li>The Studio demo keeps your changes in your own browser. The workspace demo keeps them only until you close or reload the page.</li>
+        <li>The demo keeps your changes, and any photos you add, in your browser only until you close or reload the page.</li>
         <li>Signing in uses cookies that keep you signed in.</li>
         <li>A bakery’s public pages can use Meta or Google ad measurement if that bakery set it up. It stays off unless you allow it, and you can change your choice on the page.</li>
         <li>The cookie-cutter designer uses your IP address to limit requests. It sends OpenAI your description and a scrambled identifier made from that address.</li>
@@ -116,7 +116,7 @@ export default function PrivacyPage() {
         <li><strong>Your sign-in account:</strong> deleting a bakery doesn’t delete it. Email us to have it removed.</li>
         <li><strong>An early access request, demo or invite:</strong> email us from the address we have for you and we will delete it.</li>
         <li><strong>An order you placed:</strong> ask the bakery. If you can’t reach them, email us.</li>
-        <li><strong>Studio demo changes:</strong> clear this site’s data in your browser.</li>
+        <li><strong>Anything you made in our old Studio demo:</strong> it’s saved only in your browser. Clear this site’s data there to remove it.</li>
       </ul>
 
       <h2>Contact</h2>

@@ -143,7 +143,7 @@ export async function collectTrends(options: CollectTrendsOptions = {}): Promise
       status: 'unavailable',
       sampleSize: 0,
       range: null,
-      coverage: 'Google Trends has no official public API. DoughForge does not scrape it. Studio still links out to the public Google Trends page.',
+      coverage: 'Google Trends has no official public API. DoughForge does not scrape it. We link to the public Google Trends page instead.',
       reason: 'Unofficial Google Trends access is blocked or unreliable, so it is not used as a measured source.',
     },
   ]

@@ -117,7 +117,7 @@ export function SquareSync({ bakeryId, locations, today, lastSync }: { bakeryId:
                 )}
               </label>
             ))}
-            <p className="muted">Sales are saved for the whole bakery. This choice sets which Square locations are included.</p>
+            <p className="muted">Each sale is saved with the location you choose here. Reports can then show each location on its own.</p>
           </fieldset>
           <div className="row">
             <label>First day<input type="date" required max={today} value={period.from} disabled={busy !== null} onChange={(event) => edit(() => setPeriod({ ...period, from: event.target.value }))} /></label>

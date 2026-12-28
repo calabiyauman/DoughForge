@@ -101,8 +101,8 @@
 }
 
 .df-cta,
-.df-shell button,
-.ws button,
+.df-shell button:where(:not(.cutter *)),
+.ws button:where(:not(.cutter *)),
 .ws .btn,
 .shop button {
   display: inline-flex;
@@ -138,16 +138,16 @@
   margin: 0 0 12px;
 }
 
-.ws h2,
+.ws h2:where(:not(.cutter *)),
 .shop h2,
-.df-shell h2 {
+.df-shell h2:where(:not(.cutter *)) {
   font: normal 28px / 1.15 Georgia, serif;
   letter-spacing: -0.03em;
 }
 
-.ws p,
+.ws p:where(:not(.cutter *)),
 .shop p,
-.df-shell p {
+.df-shell p:where(:not(.cutter *)) {
   color: var(--df-muted);
   line-height: 1.55;
 }

@@ -13,6 +13,8 @@ type ShellProps = {
   groups: NavGroup[]
   current: string | undefined
   bakery: string
+  // The address of the bakery's own picture. Without one, the DoughForge mark shows.
+  logo?: string
   note?: string
   className?: string
   top?: ReactNode
@@ -28,7 +30,7 @@ function GroupIcon({ group }: { group: NavGroup }) {
 
 // The workspace frame: a sidebar on a computer and a Menu button on a phone. The public demo
 // uses it too, so everything about the signed-in person arrives through props.
-export function WorkspaceShell({ groups, current, bakery, note, className = '', top, foot, children }: ShellProps) {
+export function WorkspaceShell({ groups, current, bakery, logo, note, className = '', top, foot, children }: ShellProps) {
   const [open, setOpen] = useState(false)
   const button = useRef<HTMLButtonElement>(null)
 
@@ -52,7 +54,7 @@ export function WorkspaceShell({ groups, current, bakery, note, className = '', 
       <div className={styles.frame}>
         <header className={styles.side}>
           <div className={styles.head}>
-            <a className={styles.logo} href={groups[0]?.pages[0].href ?? '/'}><DoughForgeLogo /><span>DoughForge<small>{bakery}</small></span></a>
+            <a className={styles.logo} href={groups[0]?.pages[0].href ?? '/'}>{logo ? <img src={logo} alt="" /> : <DoughForgeLogo />}<span>DoughForge<small>{bakery}</small></span></a>
             <button ref={button} type="button" className={`secondary ${styles.menu}`} aria-expanded={open} aria-controls="workspace-menu" onClick={() => setOpen(!open)}>
               {open ? <X size={20} aria-hidden="true" /> : <Menu size={20} aria-hidden="true" />}Menu
             </button>

@@ -2,6 +2,9 @@ import type {
   Bakery,
   BakeryTenantRestoreSnapshot,
   Campaign,
+  CampaignPlan,
+  Idea,
+  ReminderAnswer,
   CatalogItem,
   CatalogItemInput,
   CatalogPhoto,
@@ -34,6 +37,8 @@ export interface WorkspaceStore {
   findBakeryBySlug(slug: string): Promise<Bakery | null>
   updateStorefront(bakeryId: string, storefront: StorefrontSettings, now: string): Promise<Bakery>
   updateBakeryAds(bakeryId: string, ads: BakeryAdsSettings, now: string): Promise<Bakery>
+  // An empty ID clears it.
+  setBakeryLogo(bakeryId: string, logoId: string, now: string): Promise<void>
   listAdSpend(bakeryId: string): Promise<AdSpendRecord[]>
   createAdSpend(record: AdSpendRecord): Promise<AdSpendRecord>
   listAiContextImports(bakeryId: string): Promise<AiContextImportRecord[]>
@@ -50,9 +55,18 @@ export interface WorkspaceStore {
     bakery: Bakery
     locations: Location[]
   }>
-  createCampaign(bakeryId: string, userId: string, title: string, detail: string, now: string): Promise<Campaign>
-  updateCampaign(campaignId: string, title: string, detail: string, now: string): Promise<Campaign>
+  createCampaign(bakeryId: string, userId: string, title: string, detail: string, now: string, plan?: Partial<CampaignPlan>): Promise<Campaign>
+  updateCampaign(campaignId: string, title: string, detail: string, now: string, plan?: Partial<CampaignPlan>): Promise<Campaign>
   updateCampaignStatus(campaignId: string, status: CampaignStatus, now: string): Promise<Campaign>
+  deleteCampaign(bakeryId: string, campaignId: string): Promise<void>
+  listIdeas(bakeryId: string): Promise<Idea[]>
+  getIdea(ideaId: string): Promise<Idea | null>
+  saveIdea(idea: Idea): Promise<Idea>
+  deleteIdea(bakeryId: string, ideaId: string): Promise<void>
+  listReminderAnswers(bakeryId: string): Promise<ReminderAnswer[]>
+  // Replaces the last answer to the same reminder.
+  saveReminderAnswer(answer: ReminderAnswer): Promise<ReminderAnswer>
+  deleteReminderAnswers(bakeryId: string, keys: string[]): Promise<void>
   listCatalog(bakeryId: string): Promise<CatalogItem[]>
   getCatalogItem(itemId: string): Promise<CatalogItem | null>
   createCatalogItem(bakeryId: string, input: CatalogItemInput, now: string): Promise<CatalogItem>
@@ -60,10 +74,14 @@ export interface WorkspaceStore {
   listPhotos(bakeryId: string): Promise<CatalogPhoto[]>
   getPhoto(photoId: string): Promise<CatalogPhoto | null>
   getPhotoBytes(photoId: string): Promise<{ photo: CatalogPhoto; bytes: Uint8Array } | null>
-  createPhoto(bakeryId: string, upload: CatalogPhotoUpload, now: string): Promise<CatalogPhoto>
+  createPhoto(bakeryId: string, upload: CatalogPhotoUpload, now: string, addedBy?: string): Promise<CatalogPhoto>
+  updatePhotoCaption(photoId: string, caption: string): Promise<CatalogPhoto>
+  deletePhoto(bakeryId: string, photoId: string): Promise<void>
   listSales(bakeryId: string): Promise<SalesRow[]>
   // An ID that already exists is skipped, even when two imports race. Returns only the rows this call saved.
   importSales(bakeryId: string, rows: Array<Omit<SalesRow, 'id' | 'bakeryId' | 'importedAt'> & { id?: string }>, now: string): Promise<SalesRow[]>
+  // For every row of one import. They were all saved with the same time.
+  setSalesLocation(bakeryId: string, importedAt: string, locationId: string): Promise<void>
   listRequests(bakeryId: string): Promise<ShopRequest[]>
   getRequest(requestId: string): Promise<ShopRequest | null>
   createRequest(request: ShopRequest): Promise<ShopRequest>

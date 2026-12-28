@@ -1,0 +1,75 @@
+/* Shared workspace rules are strong, so these start from the shell. */
+.hidden { display: none; }
+
+:global(.df-shell.ws) .picker { display: grid; gap: 12px; min-width: 0; margin: 0; padding: 0; border: 0; }
+:global(.df-shell.ws) .picker legend { margin-bottom: 8px; padding: 0; color: var(--quiet); }
+.choices { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 8px; }
+:global(.df-shell.ws) .choice { position: relative; display: grid; place-items: center; overflow: hidden; aspect-ratio: 1; margin: 0; font-size: 14px; text-align: center; border: 1px solid #d6dae5; border-radius: 10px; cursor: pointer; }
+:global(.df-shell.ws) .choice input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.choice img { width: 100%; height: 100%; object-fit: cover; }
+.choice:has(input:checked) { outline: 3px solid var(--accent); outline-offset: -1px; }
+.choice:has(input:focus-visible) { outline: 3px solid var(--accent); outline-offset: 3px; }
+
+.channels { display: flex; flex-wrap: wrap; gap: 4px 24px; }
+:global(.df-shell.ws) .channels label { min-height: 44px; margin: 0; align-items: center; }
+:global(.df-shell.ws) .channels input { margin: 0; }
+.picker > button { justify-self: start; }
+.post { display: grid; gap: 14px; padding-top: 14px; border-top: 1px solid var(--rule); }
+
+.filters { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+:global(.df-shell.ws) .filters button { padding: 8px 16px; font-size: 14px; }
+
+:global(.df-shell.ws) .campaigns summary { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0; border: 0; }
+.campaigns summary::before { content: '›'; display: grid; place-items: center; flex: none; width: 22px; height: 22px; color: var(--quiet); font-size: 22px; line-height: 1; transition: transform .15s; }
+.campaigns details[open] > summary::before { transform: rotate(90deg); }
+.campaigns summary::-webkit-details-marker { display: none; }
+:global(.df-shell.ws) .campaigns summary:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
+.campaigns summary > span { min-width: 0; overflow-wrap: anywhere; }
+:global(.df-shell.ws) .campaigns summary small { font-weight: 400; }
+:global(.df-shell.ws) .campaigns summary img { margin: 0; flex: none; }
+.campaigns details[open] > * + * { margin-top: 14px; }
+.copy { padding: 14px 16px; background: #f7f7fb; border-radius: 12px; }
+:global(.df-shell.ws) .copy h3 { margin: 0 0 6px; font: 650 15px/1.4 var(--face); }
+:global(.df-shell.ws) .copy p { margin: 0 0 10px; color: var(--ink); white-space: pre-wrap; overflow-wrap: anywhere; }
+.after { margin: 16px 0 0; }
+
+:global(.df-shell.ws) .quiet { color: var(--ink); background: white; border: 1px solid #d6dae5; }
+.special { display: block; margin-top: 4px; font: 500 14px/1.4 var(--face); }
+
+.weekdays, .days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.weekdays { margin-bottom: 4px; color: var(--quiet); font-size: 13px; text-align: center; }
+:global(.df-shell.ws) .days { margin: 0; padding: 0; list-style: none; }
+.days li { min-width: 0; }
+:global(.df-shell.ws) .day { display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 3px; width: 100%; height: 100%; min-height: 92px; padding: 6px; color: var(--ink); font-size: 13px; font-weight: 500; text-align: left; background: white; border: 1px solid var(--rule); border-radius: 10px; }
+.week .day { min-height: 150px; }
+:global(.df-shell.ws) .day:hover { border-color: var(--accent); }
+:global(.df-shell.ws) .day[aria-pressed='true'] { background: #eef1ff; border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+:global(.df-shell.ws) .other { background: #fbfaf6; }
+.other b { color: var(--quiet); }
+.today b { align-self: flex-start; min-width: 24px; padding: 0 5px; color: white; text-align: center; background: var(--accent); border-radius: 12px; }
+.event, .holiday, .more { display: block; overflow: hidden; padding: 2px 5px; font-size: 12px; line-height: 1.35; text-overflow: ellipsis; white-space: nowrap; border-radius: 5px; }
+.event { color: #a81d63; background: #fde8f1; }
+.holiday { color: #47506b; background: #eceef5; }
+.more { color: var(--quiet); }
+.dots { display: none; }
+
+:global(.df-shell.ws) .photos { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 18px; margin: 12px 0 0; padding: 0; list-style: none; }
+.photos li { display: grid; align-content: start; gap: 6px; min-width: 0; overflow-wrap: anywhere; }
+.photos li > img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; background: #f1efe7; border-radius: 12px; }
+:global(.df-shell.ws) .photos form { padding: 12px; box-shadow: none; }
+.photoActions { display: flex; flex-wrap: wrap; gap: 0 14px; }
+.photoActions > * { display: inline-flex; align-items: center; min-height: 44px; }
+:global(.df-shell.ws) .text { padding: 0; color: var(--accent); font-size: 15px; font-weight: 600; background: none; border: 0; }
+
+@media (max-width: 720px) {
+  :global(.df-shell.ws) .day { align-items: center; min-height: 52px; padding: 5px 2px; }
+  .week .day { min-height: 52px; }
+  :global(.df-shell.ws) .months { gap: 6px; }
+  :global(.df-shell.ws) .months button { padding: 8px 10px; }
+  .today b { align-self: center; }
+  .event, .holiday, .more { display: none; }
+  .dots { display: flex; gap: 3px; min-height: 6px; }
+  .dots i { width: 6px; height: 6px; background: #a81d63; border-radius: 50%; }
+  .dots .holidayDot { background: #8a91a5; }
+  :global(.df-shell.ws) .photos { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 12px; }
+}

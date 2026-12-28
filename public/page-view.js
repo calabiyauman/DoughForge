@@ -1,5 +1,6 @@
-// Counts one view of a page that isn't part of Next.js. Sends the same details as
-// lib/workspace/pageView.ts, so change both together. No cookie and no visitor ID.
+// Counts one view of /studio.html, which isn't part of Next.js. Sends the same details as
+// lib/workspace/pageView.ts, so change both together. No cookie and no visitor ID. The page
+// moves on straight away, so the request is allowed to finish after it.
 (function () {
   try {
     if (localStorage.getItem('doughforge.skipPageViews') === '1') return
@@ -20,6 +21,7 @@
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     credentials: 'omit',
+    keepalive: true,
     body: JSON.stringify({
       name: 'page_view',
       path: location.pathname,

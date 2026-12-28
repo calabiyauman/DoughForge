@@ -14,7 +14,7 @@ Shared visual language taken from the landing page at `/`. Tokens, logo, navigat
 
 The loaf wordmark, product navigation, and muted footer appear on shop, sign-in, sign-up, workspace, and the cookie cutter header.
 
-Product links: Home `/`, Studio `/studio.html`, Trends `/studio.html#trends`, Shop `/shop`, Workspace `/sign-in` or `/workspace`, Cookie cutter `/cutter`.
+Product links: Home `/`, Demo `/demo`, Trends `/demo#popular`, Shop `/shop`, Workspace `/sign-in` or `/workspace`, Cookie cutter `/cutter`.
 
 ## Surfaces
 
@@ -22,7 +22,7 @@ Product links: Home `/`, Studio `/studio.html`, Trends `/studio.html#trends`, Sh
 - `/shop` and `/shop/[slug]` use DoughForge chrome around bakery catalog cards.
 - `/sign-in`, `/sign-up`, and `/workspace` share the cream card system, including fail-closed unavailable screens.
 - `/cutter` keeps the tool layout with the DoughForge header, colors, and background.
-- `public/studio.html` keeps IndexedDB, Trends, Radar, Social discovery, and Watchlist behavior. Only chrome, type, colors, buttons, and product links were restyled.
+- `/demo` uses the workspace shell. `public/studio.html` only forwards old links.
 
 ## Out of scope
 

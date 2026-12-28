@@ -5,11 +5,12 @@ import path from 'node:path'
 import test from 'node:test'
 import nodeUtil from 'node:util'
 import ts from 'typescript'
-import { sectionFromHash, SECTIONS, TOUR } from '../components/demo/sections'
+import { demoLink, demoNavigation, sectionFromHash, SECTIONS, TOUR } from '../components/demo/sections'
 import { createDemoAssistant, EXAMPLES } from '../lib/demo/assistant'
 import { createDemoWorld, demoRequest, readDemo, type DemoWorld } from '../lib/demo/backend'
 import { createHash, randomUUID } from '../lib/demo/browser/crypto'
 import { isDeepStrictEqual } from '../lib/demo/browser/util'
+import { workspaceNavigation } from '../lib/workspace/navigation'
 
 const root = path.join(__dirname, '..')
 const read = (file: string) => readFileSync(path.join(root, file), 'utf8')
@@ -62,12 +63,46 @@ test('demo visitors can confirm, email, mark ready, waste, reprice and import wi
 
   const checked = await send(world, 'POST', '/api/workspace/sales/preview', { csv: world.sampleCsv })
   assert.equal(checked.status, 200, JSON.stringify(checked.body))
-  assert.ok(checked.body.preview)
+  // The sample bakery has two locations, so the file waits for one.
+  assert.deepEqual([checked.body.preview.ready, checked.body.preview.location.needed], [false, true])
+  const choices = { csv: world.sampleCsv, locationId: before.snapshot.locations[1].id }
+  const chosen = await send(world, 'POST', '/api/workspace/sales/preview', choices)
+  assert.equal((await send(world, 'POST', '/api/workspace/sales', { ...choices, confirm: chosen.body.preview.confirm })).body.imported, 5)
 
   // A new world starts from the beginning again.
   const fresh = await readDemo(await createDemoWorld())
   assert.equal(fresh.snapshot.requests.find(({ id }) => id === order.id)?.status, 'requested')
   assert.equal(fresh.snapshot.catalog.find(({ name }) => name === 'Sourdough loaf')?.priceCents, 900)
+}))
+
+test('a visitor can add a photo, plan a post with it, change it and delete both, all in the tab', () => withoutNetwork(async () => {
+  const world = await createDemoWorld()
+  const form = new FormData()
+  form.set('file', new File([new Uint8Array([1, 2, 3])], 'photo.jpg', { type: 'image/jpeg' }))
+  form.set('caption', 'Rye loaf')
+  const added = await demoRequest(world, '/api/workspace/photos', { method: 'POST', body: form })
+  const { photo } = await added.json()
+  assert.equal(photo.caption, 'Rye loaf')
+  assert.match(world.photos.get(photo.id)!, /^blob:/)
+  assert.equal((await send(world, 'PATCH', `/api/workspace/photos/${photo.id}`, { caption: 'Dark rye' })).body.photo.caption, 'Dark rye')
+
+  const plan = { title: 'Rye day', detail: 'Dark rye today.', plannedOn: world.today, photoId: photo.id }
+  const { campaign } = (await send(world, 'POST', '/api/workspace/campaigns', plan)).body
+  assert.equal((await readDemo(world)).todo.find(({ id }) => id === 'planned')?.text, '2 posts planned for today')
+  assert.equal((await send(world, 'DELETE', `/api/workspace/photos/${photo.id}`)).status, 400)
+  assert.equal((await send(world, 'PATCH', `/api/workspace/campaigns/${campaign.id}`, { ...plan, photoId: '', title: 'Rye again' })).body.campaign.title, 'Rye again')
+  assert.equal((await send(world, 'DELETE', `/api/workspace/campaigns/${campaign.id}`)).status, 200)
+  assert.equal((await send(world, 'DELETE', `/api/workspace/photos/${photo.id}`)).status, 200)
+
+  const { idea } = (await send(world, 'POST', '/api/workspace/ideas', { name: 'Seeded rye' })).body
+  assert.equal((await send(world, 'PATCH', `/api/workspace/ideas/${idea.id}`, { name: 'Rye crackers' })).body.idea.name, 'Rye crackers')
+  assert.equal((await send(world, 'DELETE', `/api/workspace/ideas/${idea.id}`)).status, 200)
+  assert.ok((await send(world, 'POST', '/api/workspace/reminders', { key: 'weekly', days: 7 })).body.answer)
+  assert.equal((await send(world, 'GET', '/api/workspace/settings/specialties')).body.editable, false)
+
+  // Every sample picture exists.
+  const fresh = await createDemoWorld()
+  for (const file of fresh.photos.values()) assert.ok(existsSync(path.join(root, 'public', file)), file)
 }))
 
 test('demo requests keep the real rules and refuse everything else', () => withoutNetwork(async () => {
@@ -147,16 +182,22 @@ function runtimeImports(entry: string) {
 test('demo code cannot reach the database, sessions, email, Square or OpenAI', () => {
   const { files, packages } = runtimeImports('components/demo/DemoWorkspace.tsx')
   assert.ok(files.includes('lib/workspace/service.ts'))
-  assert.deepEqual(packages.filter((name) => !/^(react|next\/navigation|next\/image|lucide-react|(node:)?(crypto|util)|zlib)$/.test(name)), [])
+  assert.deepEqual(packages.filter((name) => !/^(react|next\/(navigation|image|dynamic)|lucide-react|(node:)?(crypto|util)|zlib|clipper2-ts|three|@react-three\/fiber|three\/examples\/jsm\/controls\/OrbitControls\.js)$/.test(name)), [])
   assert.deepEqual(files.filter((file) => /mongo|session\.ts$|lib\/auth|resend|connections\/|assistant\/(handler|responses|mongo|chatkit)|app\/api|server\.ts$/i.test(file)
     && file !== 'components/workspace/assistant/session.ts'), [])
-  // The form sends early-access requests. The rest is shared code the demo never calls: the default
-  // backend it replaces, the signed-in chat session and public trend feeds.
+  // The form sends early-access requests, publicReadings reads the public trend feeds, and the cookie
+  // cutter can ask for a drawing, as it does on /cutter. None of them save anything to a bakery. The rest is
+  // shared code the demo never calls: the default backend it replaces and the signed-in chat session.
   const network = files.filter((file) => /\.tsx?$/.test(file) && /\bfetch\(|XMLHttpRequest|sendBeacon|WebSocket/.test(read(file)))
   assert.deepEqual(network.sort(), [
     'components/demo-booking/demoRequest.ts', 'components/early-access/EarlyAccess.tsx', 'components/workspace/assistant/session.ts', 'components/workspace/backend.tsx',
-    'lib/trends/http.ts',
+    'lib/generators/AIShapeGenerator.ts', 'lib/trends/http.ts', 'lib/trends/publicReadings.ts',
   ])
+  // The feeds never carry a session, and the only thing sent is a ZIP code to look up.
+  const feeds = read('lib/trends/publicReadings.ts')
+  assert.match(feeds, /credentials: 'omit'/)
+  assert.deepEqual([...feeds.matchAll(/'(\/api\/[\w/-]+)', \{\s*method: 'POST'/g)].map(([, url]) => url), ['/api/trends/events'])
+  assert.doesNotMatch(feeds, /\/api\/workspace/)
   assert.doesNotMatch(files.filter((file) => file.startsWith('lib/demo/') || file.startsWith('components/demo/')).map(read).join('\n'),
     /\bfetch\(|localStorage|sessionStorage|document\.cookie|createAssistantSession/)
 })
@@ -178,10 +219,29 @@ test('the signed-in workspace still needs an account and knows nothing about the
   }
 })
 
+test('the demo has the real menu, tabs and page names', () => {
+  const real = workspaceNavigation('owner')
+  const demo = demoNavigation(real)
+  assert.deepEqual(demo.map(({ label }) => label), real.map(({ label }) => label))
+  assert.deepEqual(demo.find(({ id }) => id === 'marketing')?.pages, [
+    { label: 'Campaigns', href: '#campaigns' }, { label: 'Calendar', href: '#calendar' }, { label: 'Photos', href: '#photos' }, { label: 'Trends and events', href: '#trends' },
+  ])
+  for (const { path: page } of SECTIONS) assert.ok(real.some(({ pages }) => pages.some(({ href }) => href === page)), page)
+})
+
+test('links inside the shared pages stay in the demo', () => {
+  assert.equal(demoLink('/workspace/campaigns?date=2027-02-14&title=Hearts'), '#campaigns?date=2027-02-14&title=Hearts')
+  assert.equal(demoLink('/workspace/calendar#reminders'), '#reminders')
+  assert.equal(demoLink('/workspace/kitchen/recipe-lab?topic=Rye'), '#recipe-lab?topic=Rye')
+  assert.equal(demoLink('/workspace/support'), '#overview')
+  assert.equal(sectionFromHash('#campaigns?new=1'), 'campaigns')
+  for (const view of ['planner', 'popular', 'videos', 'ideas']) assert.equal(sectionFromHash(`#${view}`), 'trends')
+})
+
 test('section links and the tour stay in step', () => {
   for (const { id } of SECTIONS) assert.equal(sectionFromHash(`#${id}`), id)
   assert.equal(sectionFromHash('#manual-draft'), 'campaigns')
   assert.equal(sectionFromHash('#early-access'), null)
   assert.equal(sectionFromHash('#constructor'), null)
-  assert.deepEqual(TOUR.map(({ section }) => section), ['overview', 'orders', 'kitchen', 'sales', 'assistant'])
+  assert.deepEqual(TOUR.map(({ section }) => section), ['overview', 'orders', 'ingredients', 'calendar', 'sales', 'assistant'])
 })

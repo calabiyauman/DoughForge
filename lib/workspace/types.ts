@@ -7,6 +7,12 @@ export type BakeryTone = (typeof BAKERY_TONES)[number]
 export const CAMPAIGN_STATUSES = ['draft', 'approved'] as const
 export type CampaignStatus = (typeof CAMPAIGN_STATUSES)[number]
 
+export const CAMPAIGN_CHANNELS = ['facebook', 'instagram', 'email'] as const
+export type CampaignChannel = (typeof CAMPAIGN_CHANNELS)[number]
+
+export const BATCH_PICKS = ['undecided', 'a', 'b'] as const
+export type BatchPick = (typeof BATCH_PICKS)[number]
+
 export const WEEKDAYS = [
   'monday',
   'tuesday',
@@ -196,6 +202,8 @@ export interface Bakery {
   defaultLeadTimeHours: number
   storefront: StorefrontSettings
   ads?: BakeryAdsSettings
+  // The one picture or logo shown beside the name. It's kept with the photos. Empty or missing means none.
+  logoId?: string
   onboardingComplete: boolean
   createdAt: string
   updatedAt: string
@@ -256,6 +264,10 @@ export interface CatalogPhoto {
   bakeryId: string
   contentType: string
   byteSize: number
+  // What the photo shows. Missing on photos added before December 27, 2026.
+  caption?: string
+  // Who added it. Missing on photos added before this was recorded, so only owners and managers can change those.
+  addedBy?: string
   createdAt: string
 }
 
@@ -272,7 +284,43 @@ export interface SalesRow {
   importKey?: string
   // Set on rows from a connected account. File imports leave it out.
   origin?: 'square'
+  // Missing on rows saved before December 27, 2026, until someone sets it.
+  locationId?: string
   importedAt: string
+}
+
+export const SALES_PERIODS = ['7-days', '30-days', 'all'] as const
+export type SalesPeriodChoice = (typeof SALES_PERIODS)[number]
+
+export const SALES_LINE_KINDS = ['product', 'other', 'custom'] as const
+// product: in the catalog. other: a name that isn't in the catalog. custom: money taken without choosing an item.
+export type SalesLineKind = (typeof SALES_LINE_KINDS)[number]
+
+export interface SalesLine {
+  kind: SalesLineKind
+  catalogItemId: string | null
+  name: string
+  quantity: number
+  revenueCents: number
+  rows: number
+  // What each one sold for in this period. Null when nothing was sold, or refunds outweigh sales.
+  averagePriceCents: number | null
+  // The product's price and cost today.
+  priceCents: number | null
+  costCents: number | null
+}
+
+export interface SalesSummary {
+  // Both empty when all recorded sales were asked for and there are none.
+  startDate: string
+  endDate: string
+  quantity: number
+  revenueCents: number
+  rows: number
+  // Always adds up to the totals above.
+  lines: SalesLine[]
+  // Imported totals that cover more days than this period, so none of it is counted above.
+  leftOut: { rows: number; quantity: number; revenueCents: number; from: string; to: string } | null
 }
 
 export interface WorkspaceUsage {
@@ -311,7 +359,27 @@ export interface Location {
   updatedAt: string
 }
 
-export interface Campaign {
+export interface CampaignPost {
+  // Email only.
+  subject: string
+  body: string
+}
+
+export interface CampaignPlan {
+  // YYYY-MM-DD, or '' when no day is chosen.
+  plannedOn: string
+  plannedTime: string
+  photoId: string
+  channels: CampaignChannel[]
+  posts: Partial<Record<CampaignChannel, CampaignPost>>
+  price: string
+  pickup: string
+  link: string
+  topic: string
+}
+
+// Campaigns saved before December 27, 2026 have none of the plan. Read it with planOf().
+export interface Campaign extends Partial<CampaignPlan> {
   id: string
   bakeryId: string
   title: string
@@ -320,6 +388,46 @@ export interface Campaign {
   createdBy: string
   createdAt: string
   updatedAt: string
+}
+
+export interface BatchTest {
+  price: number | null
+  a: { change: string; cost: number | null; made: number | null }
+  b: { change: string; cost: number | null; made: number | null }
+  notes: string
+  pick: BatchPick
+}
+
+export interface IdeaInput {
+  name: string
+  topic: string
+  url: string
+  notes: string
+  date: string
+  test: BatchTest | null
+}
+
+export interface Idea extends IdeaInput {
+  id: string
+  bakeryId: string
+  createdBy: string
+  createdAt: string
+  updatedAt: string
+}
+
+// One per reminder. It stays quiet until this day.
+export interface ReminderAnswer {
+  id: string
+  bakeryId: string
+  key: string
+  until: string
+  answeredAt: string
+}
+
+// days: null turns the reminder off, and 0 turns it back on.
+export interface ReminderAnswerInput {
+  key: string
+  days: number | null
 }
 
 export interface WorkspaceActor {
@@ -374,6 +482,8 @@ export interface WorkspaceSnapshot {
   membership: Membership
   locations: Location[]
   campaigns: Campaign[]
+  ideas: Idea[]
+  reminderAnswers: ReminderAnswer[]
   catalog: CatalogItem[]
   sales: SalesRow[]
   photos: CatalogPhoto[]
@@ -392,28 +502,21 @@ export interface WorkspaceSnapshot {
 export interface LocalItemRecommendation {
   catalogItemId: string | null
   name: string
+  // Same dates as the totals in LocalRecommendations.
   salesQuantity: number
   salesRevenueCents: number
-  salesRows: number
-  averageSalePriceCents: number | null
-  catalogPriceCents: number | null
-  costCents: number | null
-  unitMarginCents: number | null
-  marginStatus: 'ok' | 'unavailable'
-  marginNote: string
   leadTimeHours: number | null
   postingWindow: string
-  sampleNote: string
 }
 
 export interface LocalRecommendations {
   generatedForDate: string
   timezone: string
-  lastSevenDaysQuantity: number
-  lastSevenDaysRevenueCents: number
+  // The last 7 days, for every location. items covers the same dates.
+  sales: SalesSummary
   weeklyOrderGoal: number
   weeklyRevenueGoalCents: number
-  goalNote: string
+  goalNotes: string[]
   items: LocalItemRecommendation[]
   unavailable: string[]
 }
@@ -441,10 +544,24 @@ export interface LocalReportRepeatCustomer {
   orderCount: number
 }
 
+export interface DateSpan {
+  from: string
+  to: string
+}
+
+// Everything recorded so far. Each part says which dates it covers.
 export interface LocalBakeryReport {
   generatedForDate: string
   timezone: string
+  // First and last day with a record. Null when there are none.
+  covers: {
+    importedSales: DateSpan | null
+    completedOrders: DateSpan | null
+    adSpend: DateSpan | null
+  }
   profit: {
+    // Sales with no product cost saved, so they are left out of the contribution figures.
+    uncostedRevenueCents: number
     completedRequestItemRevenueCents: number
     completedRequestDeliveryFeeCents: number
     importedSalesRevenueCents: number
@@ -515,6 +632,7 @@ export interface PublicBakerySite {
     branding: BakeryBranding
     hours: BakeryHours[]
     locations: Array<{ name: string; city: string; region: string }>
+    logoId?: string
     storefront: StorefrontSettings
   }
   catalog: PublicCatalogItem[]
@@ -557,6 +675,7 @@ export interface PublicStorefront {
     branding: BakeryBranding
     hours: BakeryHours[]
     locations: PublicLocation[]
+    logoId?: string
     storefront: StorefrontSettings
   }
   catalog: PublicCatalogItem[]
@@ -637,11 +756,12 @@ export interface ShopRequestInput {
 }
 
 export interface CatalogPhotoUpload {
+  caption?: string
   contentType: string
   bytes: Uint8Array
 }
 
-export interface CampaignDraftInput {
+export interface CampaignDraftInput extends Partial<CampaignPlan> {
   title: string
   detail: string
 }
@@ -652,7 +772,7 @@ export interface MarketingDraftInput {
 }
 
 export interface MarketingChannelDraft {
-  channel: 'facebook' | 'instagram' | 'email'
+  channel: CampaignChannel
   subject: string
   body: string
   characterCap: number
@@ -861,6 +981,8 @@ export interface BakeryPrivacyExport {
   memberships: Membership[]
   locations: Location[]
   campaigns: Campaign[]
+  ideas: Idea[]
+  reminderAnswers: ReminderAnswer[]
   catalog: CatalogItem[]
   photos: CatalogPhoto[]
   sales: SalesRow[]
@@ -907,6 +1029,8 @@ export interface BakeryRestoreCounts {
   memberships: number
   locations: number
   campaigns: number
+  ideas: number
+  reminderAnswers: number
   catalog: number
   photos: number
   sales: number
@@ -944,6 +1068,8 @@ export interface BakeryTenantRestoreSnapshot {
   memberships: Membership[]
   locations: Location[]
   campaigns: Campaign[]
+  ideas: Idea[]
+  reminderAnswers: ReminderAnswer[]
   catalog: CatalogItem[]
   photos: CatalogPhoto[]
   sales: SalesRow[]

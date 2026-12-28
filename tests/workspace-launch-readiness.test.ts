@@ -109,7 +109,7 @@ test('sales, photos, and requests stay inside one bakery', async () => {
   )
 })
 
-test('employees cannot confirm requests or upload photos; managers can', async () => {
+test('employees add photos but cannot confirm requests; managers can', async () => {
   const store = new MemoryWorkspaceStore()
   const snapshot = await completeOnboarding(store, owner, KAY_AND_ROSE_PILOT_FIXTURE, { seedSampleCatalog: true })
   store.seedMembership({
@@ -131,10 +131,8 @@ test('employees cannot confirm requests or upload photos; managers can', async (
   const employeeView = await getWorkspaceSnapshot(store, employee, snapshot.bakery.id)
   assert.equal(employeeView?.requests[0]?.id, request.id)
   await assert.rejects(() => updateShopRequestStatus(store, employee, request.id, 'confirmed', snapshot.bakery.id), WorkspaceForbiddenError)
-  await assert.rejects(
-    () => uploadCatalogPhoto(store, employee, parseCatalogPhotoUpload('image/png', new Uint8Array([1, 2, 3])), snapshot.bakery.id),
-    WorkspaceForbiddenError
-  )
+  const added = await uploadCatalogPhoto(store, employee, parseCatalogPhotoUpload('image/png', new Uint8Array([1, 2, 3])), snapshot.bakery.id)
+  assert.equal(added.addedBy, employee.userId)
 
   const photo = await uploadCatalogPhoto(store, manager, parseCatalogPhotoUpload('image/webp', new Uint8Array([4, 5, 6])), snapshot.bakery.id)
   const confirmed = await updateShopRequestStatus(store, manager, request.id, 'confirmed', snapshot.bakery.id)

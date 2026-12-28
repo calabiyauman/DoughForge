@@ -10,7 +10,7 @@ import { openEarlyAccess } from '@/lib/earlyAccess/gate'
 import styles from './landing.module.css'
 
 export const metadata = {
-  title: 'DoughForge | Bakery marketing studio',
+  title: 'DoughForge | Marketing and orders for bakeries',
   description: 'Plan bakery specials around holidays and events, turn photos into social and email drafts, and organize pickup requests.',
 }
 
@@ -95,7 +95,6 @@ export default function Home() {
               <a className={styles.second} href="#early-access">Request early access</a>
             </div>
             <small>No sign-in needed. The demo uses a made-up bakery.</small>
-            <a href="/studio.html">Or open the marketing Studio <ArrowUpRight aria-hidden="true" size={17} /></a>
           </div>
           <DraftPreview />
         </section>
@@ -103,14 +102,14 @@ export default function Home() {
           <div>
             <TrendingUp aria-hidden="true" />
             <h2>Pick your next special</h2>
-            <p>Compare what people are reading about with what bakers are posting.</p>
-            <a href="/studio.html#trends">Explore bakery trends <ArrowUpRight aria-hidden="true" size={17} /></a>
+            <p>See which bakes people are reading about on Wikipedia and posting about on Mastodon.</p>
+            <a href="/demo#popular">Explore bakery trends <ArrowUpRight aria-hidden="true" size={17} /></a>
           </div>
           <div>
             <Camera aria-hidden="true" />
             <h2>Get the word out</h2>
-            <p>Pair a photo with your pickup details. Edit each draft before you share it.</p>
-            <a href="/studio.html#photos">Start with a photo <ArrowUpRight aria-hidden="true" size={17} /></a>
+            <p>Pair a photo with your pickup details and edit each draft. Facebook and Instagram aren’t connected, so you copy each post and share it yourself.</p>
+            <a href="/demo#photos">Start with a photo <ArrowUpRight aria-hidden="true" size={17} /></a>
           </div>
           <div>
             <Store aria-hidden="true" />
@@ -134,10 +133,10 @@ export default function Home() {
             </figcaption>
           </figure>
           <div>
-            <span className={styles.kicker}><CalendarDays aria-hidden="true" size={19} />Studio · Trends · Planner</span>
+            <span className={styles.kicker}><CalendarDays aria-hidden="true" size={19} />Calendar · Trends · Events</span>
             <h2 id="planner-title">Get ahead of the holiday rush.</h2>
             <p>Switch between week and month views to see upcoming holidays, events and vendor deadlines. Pick an occasion to start a campaign draft on a suggested planning date.</p>
-            <a href="/studio.html#planner">Plan for holidays and events <ArrowRight aria-hidden="true" size={18} /></a>
+            <a href="/demo#planner">Plan for holidays and events <ArrowRight aria-hidden="true" size={18} /></a>
           </div>
         </section>
         <EarlyAccess contact={openEarlyAccess()} />

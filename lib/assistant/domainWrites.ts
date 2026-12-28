@@ -174,16 +174,17 @@ async function orderCustomer({ store, bakeryId }: Scope, orderId: string) {
 
 export const writes = {
   propose_campaign_draft: write(
-    'Create a private campaign draft. Never approves, publishes or sends.',
-    ['read-campaigns', 'write-campaigns'], { title: text(120), detail: text(800, true) },
-    async ({ store, actor, bakeryId }, args) => {
+    'Create a private campaign draft, with the day to post it or null. Never approves, publishes or sends.',
+    ['read-campaigns', 'write-campaigns'], { title: text(120), detail: text(800, true), plannedOn: nullable(date) },
+    async ({ store, actor, bakery, bakeryId }, args) => {
       const input = parseCampaignDraftInput(args)
+      if (args.plannedOn && args.plannedOn < calendarDateInTimeZone(new Date(), bakery.timezone)) invalid('Choose today or a later day to post.')
       const existing = own(bakeryId, await store.listCampaigns(bakeryId))
       if (existing.some(row => row.title === input.title && row.detail === input.detail)) {
         invalid('This campaign already exists.')
       }
       return {
-        preview: `Save campaign draft ${named(input.title)} (no send or publication).\n${input.detail}`,
+        preview: `Save campaign draft ${named(input.title)}${args.plannedOn ? ` for ${args.plannedOn}` : ''} (no send or publication).\n${input.detail}`,
         summary: 'Create a campaign draft',
         apply: () => saveCampaignDraft(store, actor, input, { bakeryId }),
       }

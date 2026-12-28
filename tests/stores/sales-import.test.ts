@@ -262,9 +262,9 @@ test('reports net out refunds and part quantities, and longer totals stay out of
   const sales = await store.listSales(profile.id)
   const at = new Date('2026-05-07T16:00:00.000Z')
   const recommendations = buildLocalRecommendations(profile, [item], sales, at)
-  assert.equal(recommendations.lastSevenDaysQuantity, 1.8)
-  assert.equal(recommendations.lastSevenDaysRevenueCents, 540)
-  assert.match(recommendations.unavailable.join(), /more than the last 7 days/)
+  assert.equal(recommendations.sales.quantity, 1.8)
+  assert.equal(recommendations.sales.revenueCents, 540)
+  assert.match(recommendations.unavailable.join(), /more days than this/)
 
   const report = (rows: typeof sales) => buildLocalBakeryReport(profile, [item], rows, [], [], at)
   const net = report(sales.filter(row => !row.periodStart))

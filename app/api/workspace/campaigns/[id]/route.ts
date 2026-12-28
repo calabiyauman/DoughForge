@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server'
 import { requireWorkspaceActor } from '@/lib/workspace/session'
 import { getMongoWorkspaceStore } from '@/lib/workspace/mongoStore'
-import { getCampaignForActor, saveCampaignDraft } from '@/lib/workspace/service'
+import { deleteCampaign, getCampaignForActor, saveCampaignDraft } from '@/lib/workspace/service'
 import { parseBakeryId, parseCampaignDraftInput } from '@/lib/workspace/validation'
 import { readJsonBody, workspaceErrorResponse } from '@/lib/workspace/http'
 
@@ -14,6 +14,17 @@ export async function GET(request: Request, context: { params: { id: string } })
     const store = await getMongoWorkspaceStore()
     const campaign = await getCampaignForActor(store, actor, context.params.id, bakeryId)
     return NextResponse.json({ campaign })
+  } catch (error) {
+    return workspaceErrorResponse(error)
+  }
+}
+
+export async function DELETE(request: Request, context: { params: { id: string } }) {
+  try {
+    const actor = await requireWorkspaceActor()
+    const bakeryId = parseBakeryId(new URL(request.url).searchParams.get('bakeryId'))
+    await deleteCampaign(await getMongoWorkspaceStore(), actor, context.params.id, bakeryId)
+    return NextResponse.json({ deleted: true })
   } catch (error) {
     return workspaceErrorResponse(error)
   }

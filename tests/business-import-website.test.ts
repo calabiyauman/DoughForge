@@ -395,5 +395,5 @@ test('the fetcher has no test switch, and nothing outside the signed-in route ca
   assert.match(file('lib/business-settings/server.ts'), /sitePageReader\(importLimits, publicNetwork\)/)
   for (const name of ['import', 'import/apply']) assert.match(file(`app/api/workspace/site/${name}/route.ts`), /await requireWorkspaceActor\(\)[\s\S]*process\.env, readSitePage\)/)
   assert.doesNotMatch(file('lib/workspace/websiteImport.ts'), /\bfetch\(/)
-  for (const name of ['sample', 'demo', 'editor', 'panel', 'review']) assert.doesNotMatch(file(`public/business-settings/${name}.js`), /fetch\(|\/api\/|innerHTML|insertAdjacentHTML/)
+  for (const name of ['editor', 'panel', 'review']) assert.doesNotMatch(file(`public/business-settings/${name}.js`), /fetch\(|\/api\/|innerHTML|insertAdjacentHTML/)
 })

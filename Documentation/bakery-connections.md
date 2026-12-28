@@ -57,7 +57,7 @@ Someone chooses up to 31 days and which Square locations to include, checks a pr
 - **Left out and counted:** gift card sales and top-ups, lines not in US dollars, product lines with no name or one over 160 characters, and refunds where Square lists nothing returned.
 - **Dates:** the calendar day the order was completed, by the clock at that Square location. A bakery that closes after midnight will see late sales on the next day. Square's own “close of day” setting isn't used.
 - **Late orders:** sales made while a register was offline can take up to 72 hours to reach Square. The page says so and gives a date to sync again. The pages don't say whether such an order is dated when it was made or when it arrived.
-- **Locations:** the choice decides what is included. Sales rows don't record a location. Only US dollar locations with a time zone can be chosen.
+- **Locations:** each Square location is matched to one of the bakery's, and its sales keep that location in Reports. Sales synced before December 27, 2026 have none. Syncing them again adds nothing and doesn't fill it in. Only US dollar locations with a time zone can be chosen.
 - **Limits:** 31 days, 10,000 lines and about 35 seconds of reading. Beyond that the user is asked to choose fewer days.
 
 ### If Square sends something unexpected
@@ -73,7 +73,7 @@ Every field used is checked. A missing amount is never treated as zero. One orde
 
 ### Sales counted twice
 
-A repeated or overlapping sync adds nothing twice, even if the location's time zone was corrected in between. A CSV and a sync of the same sales match only if the file has the same order and line IDs as Square's connection. **Nobody has checked that yet.** So if those days already have sales from anywhere else, the preview warns and the import needs an extra confirmation. Importing a file for days already synced shows a warning too.
+A repeated or overlapping sync adds nothing twice, even if the location's time zone was corrected in between. A CSV and a sync of the same sales match only if the file has the same order and line IDs as Square's connection. **Nobody has checked that yet.** So if those days already have sales from anywhere else, for the same location or with no location recorded, the preview warns and the import needs an extra confirmation. Importing a file for days already synced shows a warning too.
 
 ## Importing the business profile
 

@@ -92,7 +92,7 @@ The two settings are separate. Joining the early-access list never creates an ac
 - Each new view saves the page, the day and time, the referring website's name, the kind of device and any `utm_source`, `utm_medium` and `utm_campaign`. See `bakery-first-party-analytics.md`.
 - Not saved: IP addresses, full browser details, full referring links, other parts of the address, or any visitor ID. So there's no count of people.
 - Known bots, `/admin` and the owner's own visits are left out. Opening any admin page marks that browser as the owner's. A new browser counts until then.
-- Counted: home, demo, Studio, sign-up, sign-in, privacy, terms, cookie cutter, Recipe Lab, shops, bakery websites and the workspace. Studio isn't part of Next.js, so it uses `public/page-view.js`. The rest use `FirstPartyAnalyticsBeacon`.
+- Counted: home, demo, sign-up, sign-in, privacy, terms, cookie cutter, Recipe Lab, shops, bakery websites and the workspace. They use `FirstPartyAnalyticsBeacon`. Views from before the Studio closed on December 27, 2026 are kept and show as "Studio (closed)".
 - The steps from home page to finished bakery are totals. They aren't linked to people, so they aren't a conversion rate.
 - There's no limit on how many views one visitor can send, so someone determined could inflate the numbers.
 

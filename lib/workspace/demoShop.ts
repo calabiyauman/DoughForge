@@ -20,7 +20,7 @@ const SAMPLE_ITEMS: CatalogItem[] = [
       noticeLabel: noticeFromLeadTime(72),
       fulfillment: 'both',
       listedOnShop: true,
-      ctaLabel: 'Customize this cake',
+      ctaLabel: 'Add to request',
     }),
     createdAt: '',
     updatedAt: '',
@@ -42,7 +42,7 @@ const SAMPLE_ITEMS: CatalogItem[] = [
       noticeLabel: noticeFromLeadTime(24),
       fulfillment: 'both',
       listedOnShop: true,
-      ctaLabel: 'Choose your cupcakes',
+      ctaLabel: 'Add to request',
     }),
     createdAt: '',
     updatedAt: '',
@@ -64,7 +64,7 @@ const SAMPLE_ITEMS: CatalogItem[] = [
       noticeLabel: noticeFromLeadTime(72),
       fulfillment: 'both',
       listedOnShop: true,
-      ctaLabel: 'Build a cookie tray',
+      ctaLabel: 'Add to request',
     }),
     createdAt: '',
     updatedAt: '',
@@ -73,19 +73,21 @@ const SAMPLE_ITEMS: CatalogItem[] = [
 
 export const DEMO_SHOP_STOREFRONT: PublicStorefront = {
   bakery: {
-    name: 'Demo Bakery',
-    timezone: 'America/New_York',
+    // The same made-up bakery as /demo.
+    name: 'Sample Street Bakery',
+    timezone: 'America/Chicago',
     branding: { primaryColor: '#8a4b3a' },
     hours: defaultHours(),
     locations: [
-      { id: 'demo-johnsonburg', name: 'Johnsonburg', city: 'Johnsonburg', region: 'PA' },
-      { id: 'demo-kane', name: 'Kane', city: 'Kane', region: 'PA' },
+      { id: 'demo-main-street', name: 'Main Street', city: 'Exampleville', region: 'MN' },
+      { id: 'demo-market-hall', name: 'Market Hall', city: 'Exampleville', region: 'MN' },
     ],
     storefront: {
       slug: 'demo',
       ...DEFAULT_STOREFRONT,
+      intro: 'Choose a treat, then tell us how you’d like it. This sends a request, not a payment.',
       banner: 'Sample shop · Requests aren’t sent to a real bakery.',
-      pickupNote: 'Pickup in Johnsonburg or Kane.',
+      pickupNote: 'Pickup at Main Street or Market Hall.',
       deliveryNote: 'Local delivery by arrangement.',
     },
   },

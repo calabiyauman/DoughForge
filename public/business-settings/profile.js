@@ -1,4 +1,4 @@
-// Shared by the static studio, the workspace editor and the authenticated write boundary.
+// Shared by the workspace editor and the checks before anything is saved.
 export const fields = {
   name: ['Business name', 120],
   category: ['Business type', 100, 'Cottage bakery'],

@@ -6,7 +6,7 @@ export const metadata = legalMetadata('Terms', 'The terms for using DoughForge.'
 
 export default function TermsPage() {
   return (
-    <LegalPage title="Terms" intro="These terms cover using DoughForge, including the Studio demo, bakery workspaces and public bakery pages.">
+    <LegalPage title="Terms" intro="These terms cover using DoughForge, including the demo, bakery workspaces and public bakery pages.">
       <FirstPartyAnalyticsBeacon path="/terms" surface="doughforge" />
       <h2>Your account</h2>
       <p>Give accurate details and keep your password private. A bakery’s owner is responsible for its workspace and for what its team does there.</p>

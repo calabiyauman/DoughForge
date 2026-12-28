@@ -26,7 +26,7 @@ async function connected() {
   const preview = (changes = {}) => previewSquareSync(workspace, connections, actor, input(changes), bakeryId)
   const save = (confirm: string, changes = {}) => confirmSquareSync(workspace, connections, actor, input({ confirm, ...changes }), bakeryId)
   const sync = async (changes = {}) => save((await preview(changes)).confirm, changes)
-  const csv = (text: string) => parseSalesImportInput({ csv: text })
+  const csv = (text: string, place = 0) => parseSalesImportInput({ csv: text, locationId: locations[place].id })
   return { ...fixture, ...bakery, shop, input, preview, save, sync, csv, saved: () => workspace.listSales(bakeryId) }
 }
 
@@ -90,7 +90,7 @@ test('custom amounts are shown apart and credited to no product; the rest that i
   const rows = await saved()
   assert.deepEqual(rows.map(row => [row.itemName, row.quantity, row.revenueCents]).sort(), [['Custom amount (no item)', 0, 2000], ['Custom amount refund (no item)', 0, -539], ['Sourdough', 1, 900]])
   const local = buildLocalRecommendations(bakery, [], rows, new Date('2026-03-04T17:00:00Z'))
-  assert.deepEqual([local.items.map(({ name }) => name), local.lastSevenDaysRevenueCents], [['Sourdough'], 2361])
+  assert.deepEqual([local.items.map(({ name }) => name), local.sales.revenueCents], [['Sourdough'], 2361])
 })
 
 test('no customer, recipient, note or payment detail is saved, shown or logged', async () => {
@@ -196,6 +196,27 @@ test('a CSV and a sync of the same sales: equal IDs match, anything else warns a
   await sync({ from: '2026-03-05', to: '2026-03-05' })
   const { notes } = await previewSalesImport(workspace, actor, csv(`${header}2026-03-05,Loaf by another name,1,9.00,PAYMENT-9,1\n`), bakeryId)
   assert.ok(notes.some(note => /already synced from Square/.test(note)))
+})
+
+test('synced sales keep the location chosen for them, and another location’s file is not an overlap', async () => {
+  const { shop, preview, sync, saved, workspace, actor, bakeryId, csv, locations } = await connected()
+  shop.locations = [location('L1'), location('L2')]
+  shop.orders = { L1: [squareOrder('O1', '2026-03-02T15:00:00Z')], L2: [squareOrder('O2', '2026-03-02T15:00:00Z')] }
+  const [first, second] = locations.map(({ id }) => id)
+  const both = { locations: [{ externalId: 'L1', locationId: first }, { externalId: 'L2', locationId: second }] }
+  assert.deepEqual(await sync(both), { added: 2, skipped: 0 })
+  assert.deepEqual((await saved()).map(row => row.locationId).sort(), [first, second].sort())
+  // Mapping L1 differently later doesn't make its orders new.
+  const moved = await preview({ locations: [{ externalId: 'L1', locationId: second }] })
+  assert.deepEqual([moved.duplicates, moved.toImport.count], [1, 0])
+
+  const file = csv('item,quantity,revenue,date\nRye,1,8,2026-03-04', 1)
+  const { confirm } = await previewSalesImport(workspace, actor, file, bakeryId)
+  await confirmSalesImport(workspace, actor, { ...file, confirm }, bakeryId)
+  assert.equal((await preview()).overlap, 0)
+  assert.equal((await preview(both)).overlap, 1)
+  const backup = await exportBakeryBackup(workspace, actor, bakeryId)
+  assert.ok(backup.sales.every(row => row.locationId))
 })
 
 test('synced sales keep their origin through a backup, so they still match', async () => {

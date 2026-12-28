@@ -38,7 +38,7 @@ export default function ControlsPanel() {
             <button
               key={tab.id}
               onClick={() => setActiveTab(tab.id)}
-              className={`tab flex-1 lg:flex-none flex flex-col lg:flex-row items-center justify-center gap-1 lg:gap-2 py-3 lg:py-2 px-2 lg:px-4 text-xs lg:text-sm ${
+              className={`tab flex-1 min-w-0 min-h-[44px] flex flex-col lg:flex-row items-center justify-center gap-1 py-3 lg:py-2 px-1 text-xs lg:text-sm ${
                 activeTab === tab.id ? 'active' : ''
               }`}
             >
@@ -51,7 +51,7 @@ export default function ControlsPanel() {
       </div>
 
       {/* Tab Content */}
-      <div className="flex-1 overflow-y-auto max-h-[60vh] lg:max-h-none">
+      <div className="flex-1 lg:overflow-y-auto">
         {renderTabContent()}
       </div>
     </div>

@@ -6,7 +6,7 @@ import type { WorkspaceStore } from '@/lib/workspace/store'
 import { analyticsEventIsRetained, analyticsRetentionCutoffIso } from '@/lib/workspace/analytics'
 import { reconcileLocations } from '@/lib/workspace/locations'
 import { DEFAULT_BAKERY_ADS, defaultStorefront, normalizeBakery, normalizeCatalogItem, normalizeShopRequest, PRODUCT_CHANGED } from '@/lib/workspace/profile'
-import type { AdSpendRecord, AiContextImportRecord, AnalyticsEvent, Bakery, BakeryAdsSettings, BakeryTenantRestoreSnapshot, Campaign, CatalogItem, CatalogItemInput, CatalogPhoto, CatalogPhotoUpload, Ingredient, IngredientInput, InventoryEvent, Invoice, Location, Membership, OnboardingInput, Recipe, RequestStatus, SalesRow, ShopRequest, StorefrontSettings } from '@/lib/workspace/types'
+import type { AdSpendRecord, AiContextImportRecord, AnalyticsEvent, Bakery, BakeryAdsSettings, BakeryTenantRestoreSnapshot, Campaign, CampaignPlan, CatalogItem, CatalogItemInput, CatalogPhoto, CatalogPhotoUpload, Idea, Ingredient, IngredientInput, InventoryEvent, Invoice, Location, Membership, OnboardingInput, Recipe, ReminderAnswer, RequestStatus, SalesRow, ShopRequest, StorefrontSettings } from '@/lib/workspace/types'
 
 export class MemoryWorkspaceStore implements WorkspaceStore {
   // Records kept outside this store, such as assistant chats, that must go with the bakery.
@@ -16,6 +16,8 @@ export class MemoryWorkspaceStore implements WorkspaceStore {
   private memberships: Membership[] = []
   private locations: Location[] = []
   private campaigns = new Map<string, Campaign>()
+  private ideas: Idea[] = []
+  private reminderAnswers: ReminderAnswer[] = []
   private catalog = new Map<string, CatalogItem>()
   private photos = new Map<string, { photo: CatalogPhoto; bytes: Uint8Array }>()
   private sales: SalesRow[] = []
@@ -60,6 +62,12 @@ export class MemoryWorkspaceStore implements WorkspaceStore {
     const bakery = { ...current, storefront, updatedAt: now }
     this.bakeries.set(bakeryId, bakery)
     return bakery
+  }
+
+  async setBakeryLogo(bakeryId: string, logoId: string, now: string) {
+    const bakery = await this.getBakery(bakeryId)
+    if (!bakery) throw new Error('Bakery missing from memory store.')
+    this.bakeries.set(bakeryId, { ...bakery, logoId, updatedAt: now })
   }
 
   async updateBakeryAds(bakeryId: string, ads: BakeryAdsSettings, now: string) {
@@ -167,8 +175,9 @@ export class MemoryWorkspaceStore implements WorkspaceStore {
     return { bakery, locations }
   }
 
-  async createCampaign(bakeryId: string, userId: string, title: string, detail: string, now: string) {
+  async createCampaign(bakeryId: string, userId: string, title: string, detail: string, now: string, plan: Partial<CampaignPlan> = {}) {
     const campaign: Campaign = {
+      ...plan,
       id: randomUUID(),
       bakeryId,
       title,
@@ -182,12 +191,12 @@ export class MemoryWorkspaceStore implements WorkspaceStore {
     return campaign
   }
 
-  async updateCampaign(campaignId: string, title: string, detail: string, now: string) {
+  async updateCampaign(campaignId: string, title: string, detail: string, now: string, plan: Partial<CampaignPlan> = {}) {
     const current = this.campaigns.get(campaignId)
     if (!current) {
       throw new Error('Campaign missing from memory store.')
     }
-    const campaign = { ...current, title, detail, status: 'draft' as const, updatedAt: now }
+    const campaign = { ...current, ...plan, title, detail, status: 'draft' as const, updatedAt: now }
     this.campaigns.set(campaignId, campaign)
     return campaign
   }
@@ -200,6 +209,40 @@ export class MemoryWorkspaceStore implements WorkspaceStore {
     const campaign = { ...current, status, updatedAt: now }
     this.campaigns.set(campaignId, campaign)
     return campaign
+  }
+
+  async deleteCampaign(bakeryId: string, campaignId: string): Promise<void> {
+    if (this.campaigns.get(campaignId)?.bakeryId === bakeryId) this.campaigns.delete(campaignId)
+  }
+
+  async listIdeas(bakeryId: string): Promise<Idea[]> {
+    return this.ideas.filter((idea) => idea.bakeryId === bakeryId).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+  }
+
+  async getIdea(ideaId: string): Promise<Idea | null> {
+    return this.ideas.find((idea) => idea.id === ideaId) ?? null
+  }
+
+  async saveIdea(idea: Idea): Promise<Idea> {
+    this.ideas = [...this.ideas.filter((entry) => entry.id !== idea.id), idea]
+    return idea
+  }
+
+  async deleteIdea(bakeryId: string, ideaId: string): Promise<void> {
+    this.ideas = this.ideas.filter((idea) => idea.id !== ideaId || idea.bakeryId !== bakeryId)
+  }
+
+  async listReminderAnswers(bakeryId: string): Promise<ReminderAnswer[]> {
+    return this.reminderAnswers.filter((answer) => answer.bakeryId === bakeryId)
+  }
+
+  async saveReminderAnswer(answer: ReminderAnswer): Promise<ReminderAnswer> {
+    this.reminderAnswers = [...this.reminderAnswers.filter((entry) => entry.bakeryId !== answer.bakeryId || entry.key !== answer.key), answer]
+    return answer
+  }
+
+  async deleteReminderAnswers(bakeryId: string, keys: string[]): Promise<void> {
+    this.reminderAnswers = this.reminderAnswers.filter((answer) => answer.bakeryId !== bakeryId || !keys.includes(answer.key))
   }
 
   async listCatalog(bakeryId: string): Promise<CatalogItem[]> {
@@ -252,16 +295,30 @@ export class MemoryWorkspaceStore implements WorkspaceStore {
     return this.photos.get(photoId) ?? null
   }
 
-  async createPhoto(bakeryId: string, upload: CatalogPhotoUpload, now: string) {
+  async createPhoto(bakeryId: string, upload: CatalogPhotoUpload, now: string, addedBy?: string) {
     const photo: CatalogPhoto = {
       id: randomUUID(),
       bakeryId,
       contentType: upload.contentType,
       byteSize: upload.bytes.byteLength,
+      ...(upload.caption && { caption: upload.caption }),
+      ...(addedBy && { addedBy }),
       createdAt: now,
     }
     this.photos.set(photo.id, { photo, bytes: upload.bytes })
     return photo
+  }
+
+  async updatePhotoCaption(photoId: string, caption: string): Promise<CatalogPhoto> {
+    const entry = this.photos.get(photoId)
+    if (!entry) throw new Error('Photo missing from memory store.')
+    const photo = { ...entry.photo, caption }
+    this.photos.set(photoId, { ...entry, photo })
+    return photo
+  }
+
+  async deletePhoto(bakeryId: string, photoId: string): Promise<void> {
+    if (this.photos.get(photoId)?.photo.bakeryId === bakeryId) this.photos.delete(photoId)
   }
 
   async listSales(bakeryId: string): Promise<SalesRow[]> {
@@ -281,6 +338,10 @@ export class MemoryWorkspaceStore implements WorkspaceStore {
     }
     this.sales = this.sales.concat(imported)
     return imported
+  }
+
+  async setSalesLocation(bakeryId: string, importedAt: string, locationId: string): Promise<void> {
+    this.sales = this.sales.map((row) => row.bakeryId === bakeryId && row.importedAt === importedAt ? { ...row, locationId } : row)
   }
 
   async listRequests(bakeryId: string): Promise<ShopRequest[]> {
@@ -453,6 +514,8 @@ export class MemoryWorkspaceStore implements WorkspaceStore {
     this.memberships = this.memberships.filter((membership) => membership.bakeryId !== bakeryId)
     this.locations = this.locations.filter((location) => location.bakeryId !== bakeryId)
     this.campaigns = new Map([...this.campaigns.entries()].filter(([, campaign]) => campaign.bakeryId !== bakeryId))
+    this.ideas = this.ideas.filter((idea) => idea.bakeryId !== bakeryId)
+    this.reminderAnswers = this.reminderAnswers.filter((answer) => answer.bakeryId !== bakeryId)
     this.catalog = new Map([...this.catalog.entries()].filter(([, item]) => item.bakeryId !== bakeryId))
     this.photos = new Map([...this.photos.entries()].filter(([, entry]) => entry.photo.bakeryId !== bakeryId))
     this.sales = this.sales.filter((row) => row.bakeryId !== bakeryId)
@@ -482,6 +545,8 @@ export class MemoryWorkspaceStore implements WorkspaceStore {
     this.memberships = this.memberships.filter((membership) => membership.bakeryId !== bakeryId)
     this.locations = this.locations.filter((location) => location.bakeryId !== bakeryId)
     this.campaigns = new Map([...this.campaigns.entries()].filter(([, campaign]) => campaign.bakeryId !== bakeryId))
+    this.ideas = this.ideas.filter((idea) => idea.bakeryId !== bakeryId)
+    this.reminderAnswers = this.reminderAnswers.filter((answer) => answer.bakeryId !== bakeryId)
     this.catalog = new Map([...this.catalog.entries()].filter(([, item]) => item.bakeryId !== bakeryId))
     this.photos = new Map([...this.photos.entries()].filter(([, entry]) => entry.photo.bakeryId !== bakeryId))
     this.sales = this.sales.filter((row) => row.bakeryId !== bakeryId)
@@ -499,6 +564,8 @@ export class MemoryWorkspaceStore implements WorkspaceStore {
     this.memberships.push(...snapshot.memberships.map((membership) => ({ ...membership, bakeryId })))
     this.locations.push(...snapshot.locations.map((location) => ({ ...location, bakeryId })))
     for (const campaign of snapshot.campaigns) this.campaigns.set(campaign.id, { ...campaign, bakeryId })
+    this.ideas.push(...snapshot.ideas.map((idea) => ({ ...idea, bakeryId })))
+    this.reminderAnswers.push(...snapshot.reminderAnswers.map((answer) => ({ ...answer, bakeryId })))
     for (const item of snapshot.catalog) this.catalog.set(item.id, normalizeCatalogItem({ ...item, bakeryId }))
     for (const [photoId, entry] of keptPhotos) this.photos.set(photoId, entry)
     this.sales.push(...snapshot.sales.map((row) => ({ ...row, bakeryId })))

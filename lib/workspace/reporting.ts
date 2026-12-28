@@ -1,9 +1,11 @@
+import { LEFT_AFTER_COST } from '@/lib/workspace/productCost'
 import { formatCents } from '@/lib/workspace/sales'
 import type {
   AdSpendRecord,
   Bakery,
   Campaign,
   CatalogItem,
+  DateSpan,
   LocalBakeryReport,
   LocalReportAdSpendStatus,
   LocalReportContributionStatus,
@@ -92,14 +94,21 @@ function requestCountsTowardProductionList(status: RequestStatus): boolean {
   }
 }
 
+// First and last day in the records, so every total can say what it covers.
+function daysCovered(days: Array<{ from: string; to: string }>): DateSpan | null {
+  if (!days.length) return null
+  return days.reduce((span, day) => ({ from: day.from < span.from ? day.from : span.from, to: day.to > span.to ? day.to : span.to }))
+}
+
 function catalogById(catalog: CatalogItem[]): Map<string, CatalogItem> {
   return new Map(catalog.map((item) => [item.id, item]))
 }
 
 function catalogByName(catalog: CatalogItem[]): Map<string, CatalogItem> {
   const mapped = new Map<string, CatalogItem>()
+  // The first of two products with the same name, as in salesReport.ts.
   for (const item of catalog) {
-    mapped.set(normalizeName(item.name), item)
+    if (!mapped.has(normalizeName(item.name))) mapped.set(normalizeName(item.name), item)
   }
   return mapped
 }
@@ -127,7 +136,7 @@ function profitLine(
       costCents: null,
       contributionCents: null,
       contributionStatus: 'unavailable',
-      contributionNote: 'Contribution unavailable because item cost is not recorded.',
+      contributionNote: 'No product cost saved.',
     }
   }
   // Refunds have a negative quantity, so they give back both the revenue and the cost of the sale.
@@ -140,7 +149,7 @@ function profitLine(
     costCents: lineCostCents,
     contributionCents: revenueCents - lineCostCents,
     contributionStatus: 'ok',
-    contributionNote: `Contribution uses recorded catalog cost of $${(costCents / 100).toFixed(2)} per item.`,
+    contributionNote: `Uses the product cost saved now, ${formatCents(costCents)} each.`,
   }
 }
 
@@ -223,6 +232,7 @@ export function buildLocalBakeryReport(
   const hasRevenue = profitLines.some((line) => line.revenueCents !== 0)
   const contributionStatus = contributionStatusFor(knownLines.length > 0, missingCostLines.length > 0, hasRevenue)
   const contributionCents = contributionStatus === 'ok' ? knownContributionCents : null
+  const uncostedRevenueCents = missingCostLines.reduce((total, line) => total + line.revenueCents, 0)
 
   const campaignDraftsSaved = campaigns.length
   const productionListDates = new Set(
@@ -237,22 +247,21 @@ export function buildLocalBakeryReport(
 
   const unavailable: string[] = []
   if (!hasRevenue) {
-    unavailable.push('No completed requests or imported sales are available for profit yet.')
-  }
-  if (missingCostLines.length > 0) {
-    unavailable.push('Contribution stays unavailable for sales whose catalog cost is not recorded.')
-  }
-  if (catalog.every((item) => item.costCents == null) && hasRevenue) {
-    unavailable.push('No catalog item has a recorded cost, so contribution is unavailable.')
+    unavailable.push('No completed orders or imported sales yet.')
   }
   const adSpendCents = adSpend.reduce((total, record) => total + record.amountCents, 0)
   const adSpendStatus: LocalReportAdSpendStatus = 'ok'
-  unavailable.push('Imported sales rows do not include customer emails, so repeat sales use confirmed, ready, and completed request emails only.')
 
   return {
     generatedForDate: today,
     timezone: bakery.timezone,
+    covers: {
+      importedSales: daysCovered(sales.map((row) => ({ from: row.periodStart ?? row.soldOn, to: row.soldOn }))),
+      completedOrders: daysCovered(requests.filter(({ status }) => status === 'completed').map(({ preferredDate }) => ({ from: preferredDate, to: preferredDate }))),
+      adSpend: daysCovered(adSpend.map(({ spentOn }) => ({ from: spentOn, to: spentOn }))),
+    },
     profit: {
+      uncostedRevenueCents,
       completedRequestItemRevenueCents,
       completedRequestDeliveryFeeCents,
       importedSalesRevenueCents,
@@ -261,10 +270,10 @@ export function buildLocalBakeryReport(
       knownContributionCents,
       contributionStatus,
       contributionNote: contributionStatus === 'ok'
-        ? `Estimated item contribution is ${formatCents(contributionCents ?? 0)} from recorded catalog cost and completed or imported item revenue.`
+        ? `${formatCents(contributionCents ?? 0)} ${LEFT_AFTER_COST}, from ${formatCents(knownRevenueCents)} in sales.`
         : contributionStatus === 'partial'
-          ? `Known contribution on costed items is ${formatCents(knownContributionCents ?? 0)}. Overall contribution stays unavailable because some items have no recorded cost.`
-          : 'Contribution unavailable because item cost is not recorded for these sales.',
+          ? `${formatCents(knownContributionCents ?? 0)} ${LEFT_AFTER_COST}, from the ${formatCents(knownRevenueCents)} in sales with a product cost saved. The other ${formatCents(uncostedRevenueCents)} has no product cost saved, so it isn’t in that number.`
+          : hasRevenue ? 'Add what each product costs to make to see what’s left after product cost.' : 'No sales yet.',
       lines: profitLines,
     },
     adSpend: {
@@ -279,7 +288,7 @@ export function buildLocalBakeryReport(
       repeatCustomerCount: repeatCustomers.length,
       repeatOrderCount: repeatCustomers.reduce((total, customer) => total + customer.orderCount, 0),
       customers: repeatCustomers,
-      importedSalesNote: 'Imported sales rows do not include customer emails, so they are omitted from repeat-sale identity.',
+      importedSalesNote: 'Sales files don’t say who the customer was, so repeat customers come from DoughForge orders only.',
     },
     lostOrders: {
       declinedCount: declinedRequests.length,

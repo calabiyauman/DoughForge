@@ -4,7 +4,7 @@ type Starter = { area: Area; label: string; prompt: string; tools: readonly stri
 
 // Stands in for the home page of a bakery with no products yet.
 const NEW_BAKERY = 'new-bakery'
-const KITCHEN = ['/workspace/kitchen', '/workspace/kitchen/ingredients', '/workspace/kitchen/recipes', '/workspace/kitchen/history']
+const KITCHEN = ['/workspace/kitchen', '/workspace/kitchen/ingredients', '/workspace/kitchen/recipes', '/workspace/kitchen/recipe-lab', '/workspace/kitchen/history']
 const ORDERS = ['/workspace/shop', '/workspace/shop/invoices']
 
 // Starter questions. Each one names the tools it needs, so members only see
@@ -16,7 +16,7 @@ export const SUGGESTIONS: readonly Starter[] = [
   },
   {
     area: 'products', label: 'Look over my products', prompt: 'Which of my products have no cost or description yet?',
-    tools: ['list_catalog'], pages: ['/workspace/products'],
+    tools: ['list_catalog'], pages: ['/workspace/products', '/workspace/products/cutter'],
   },
   {
     area: 'kitchen', label: 'See what to make today', prompt: 'What do we need to make for today’s confirmed orders?',
@@ -40,7 +40,7 @@ export const SUGGESTIONS: readonly Starter[] = [
   },
   {
     area: 'marketing', label: 'Draft a promotion', prompt: 'Suggest a product to feature this weekend and prepare a campaign draft for it.',
-    tools: ['list_catalog', 'propose_campaign_draft'], pages: ['/workspace', '/workspace/campaigns', '/workspace/trends', '/workspace/context'],
+    tools: ['list_catalog', 'propose_campaign_draft'], pages: ['/workspace', '/workspace/campaigns', '/workspace/calendar', '/workspace/photos', '/workspace/trends', '/workspace/context'],
   },
   {
     area: 'kitchen', label: 'Record a delivery or waste', prompt: 'I need to record an ingredient purchase or waste. Ask me for the details.',
@@ -56,7 +56,7 @@ export const SUGGESTIONS: readonly Starter[] = [
   },
   {
     area: 'marketing', label: 'Plan for holidays', prompt: 'Which upcoming holidays should my bakery plan for?',
-    tools: ['get_trends'], pages: ['/workspace/trends', '/workspace/campaigns', NEW_BAKERY],
+    tools: ['get_trends'], pages: ['/workspace/trends', '/workspace/campaigns', '/workspace/calendar', NEW_BAKERY],
   },
   {
     area: 'general', label: 'Check my bakery details', prompt: 'What hours, locations and weekly goals are saved for my bakery?',

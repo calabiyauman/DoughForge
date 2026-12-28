@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import test from 'node:test'
-import vm from 'node:vm'
+import { rankTopics, topicSummary } from '../lib/trends/popular'
 import { collectTrends, trendsCacheControl } from '../lib/trends/collect'
 import { classifyPattern, confidenceForRow } from '../lib/trends/pattern'
 import { defaultFetchJson } from '../lib/trends/http'
@@ -377,15 +377,6 @@ for (const status of ['403', '429']) {
   })
 }
 
-// Runs the page's own rendering functions rather than a copy of them.
-const studio = readFileSync(path.join(__dirname, '..', 'public', 'studio.html'), 'utf8')
-const pageCode = [
-  "const esc=" + studio.match(/esc=(s=>String.*?\+';'\))/)![1],
-  "const num=n=>n==null?'—':n.toLocaleString('en-US')",
-  ...['discussionText', 'discussionBoard', 'savedReading', 'sourceBoard'].map((name) => studio.split(/\r?\n/).find((line) => line.startsWith('function ' + name + '('))!),
-].join('\n')
-const page = (expression: string, values: Record<string, unknown>): string => vm.runInNewContext(pageCode + '\n' + expression, values)
-
 test('hostile post text stays inert and only bsky.app links are shown', async () => {
   const signal = await read([
     post(1, 'baked gingerbread <img src=x onerror="alert(1)">\u202e\u0000 \'quoted\''),
@@ -403,30 +394,26 @@ test('hostile post text stays inert and only bsky.app links are shown', async ()
     assert.ok(Array.from(example.excerpt).length <= 140)
     assert.doesNotMatch(example.excerpt, /[\u0000-\u001f\u202e]/)
   }
-  const bad = { excerpt: 'bad', date: '', likes: 0, replies: 0, url: 'javascript:alert(1)' }
-  const html = page('discussionBoard(r)', { r: { customer: { bluesky: { ...signal, examples: [bad, ...signal.examples] } } } })
-  assert.doesNotMatch(html, /<img|javascript:|onerror="/)
-  assert.match(html, /&#60;img/)
+  // React escapes the words. The page itself drops any link that isn't to a Bluesky profile.
+  assert.match(readFileSync(path.join(__dirname, '..', 'components/trends/PopularTopics.tsx'), 'utf8'), /examples\.filter\(\(\{ url \}\) => url\.startsWith\('https:\/\/bsky\.app\/profile\/'\)\)/)
 })
 
-test('page wording separates samples from totals and tolerates readings saved before Bluesky', () => {
-  const show = (bluesky: BlueskySignal) => page('discussionBoard(r)+discussionText(r)', { r: { customer: { bluesky } } })
-  assert.match(show(blueskySignal({ capped: true, returned: 100 })), /a sample, not a total.*full sample, not a total/)
-  assert.match(show(blueskySignal()), /all 60 matches/)
-  assert.match(show(blueskySignal({ stale: true, reason: 'Last good reading.' })), /Last good reading.*last read 2026-12-25/)
-
-  const old = { rows: [{ name: 'Bagels', customer: { reddit: { status: 'unavailable', reason: 'Reddit public JSON unavailable (403).' } } }, { name: 'Older still' }],
-    sources: [{ id: 'reddit-search', name: 'Public Reddit search', role: 'customer', status: 'unavailable', coverage: '0 of 12', reason: '(403)' }] }
-  for (const r of old.rows) {
-    assert.match(page('discussionText(r)', { r }), /not in this saved reading/)
-    assert.doesNotMatch(page('discussionBoard(r)', { r }), /reddit|403|undefined/i)
-  }
-  assert.doesNotMatch(page('sourceBoard()', { feed: old }), /reddit|403/i)
-  assert.equal(page('savedReading(f).rows.length', { f: old }), 2)
-
-  const example = { excerpt: 'post words', date: '2026-12-24', likes: 1, replies: 0, url: 'https://bsky.app/profile/x/post/y' }
-  const saved = page('JSON.stringify(savedReading(f))', { f: { rows: [{ customer: { bluesky: blueskySignal({ examples: [example] }) } }] } })
-  assert.doesNotMatch(saved, /post words|bsky\.app/)
+test('topics sort, filter and explain what is moving', () => {
+  const momentum = (rank: number, up: number, down: number) => ({
+    rank, up, down, used: 3, sources: [{ provider: 'wikipedia', points: up ? 12 : down ? -12 : 0 }, { provider: 'mastodon', points: up > 1 ? 9 : down > 1 ? -9 : 0 }],
+  })
+  const row = (name: string, category: string, last: number, now: number, rank: number, up = 0, down = 0) => ({
+    name, category, views: [...Array(7).fill(last), ...Array(7).fill(now)], social: null, pattern: { label: '', reason: '' }, momentum: { 7: momentum(rank, up, down), 14: momentum(rank, up, down) },
+  })
+  const rows = [row('Bagels', 'Bread', 10, 20, 1), row('Macarons', 'Cookies', 100, 50, 5, 2), row('Rye bread', 'Bread', 0, 30, 3)] as never[]
+  const names = (changes: object) => rankTopics<never>(rows, { term: '', category: '', span: 7, sort: 'signal', ...changes }).map(({ name }: { name: string }) => name)
+  assert.deepEqual(names({}), ['Macarons', 'Rye bread', 'Bagels'])
+  assert.deepEqual(names({ sort: 'views' }), ['Macarons', 'Rye bread', 'Bagels'])
+  // Growth from nothing can't be worked out, so it goes last.
+  assert.deepEqual(names({ sort: 'growth' }), ['Bagels', 'Macarons', 'Rye bread'])
+  assert.deepEqual(names({ category: 'Bread', term: ' BAG ' }), ['Bagels'])
+  assert.match(topicSummary(rows, 7).title, /More interest in Macarons/)
+  assert.match(topicSummary([], 7).title, /Not enough/)
 })
 
 test('raw Bluesky replies stay out of the fetch cache while other sources keep it', async (t) => {

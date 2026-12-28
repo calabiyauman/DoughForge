@@ -17,18 +17,18 @@ Experimental milestone 2 work for the signed-in bakery workspace. Public demo pa
 - Workspace health at `/api/workspace/health`, including secret-free operational checks for kill switch, analytics intake, retention, on-demand export, and local restore
 - Signed-in bakery support at `/workspace/support` with those checks plus catalog, request, and waitlist counts. See `Documentation/bakery-local-monitoring.md`
 
-Employees can read catalog, photos, and sales. Owners and managers can add or edit catalog items, upload photos, import sales, and export a backup. Catalog shop fields and reservation requests are documented in `Documentation/bakery-shop-and-reservations.md`.
+Employees can read catalog, photos, and sales. They can also add photos, and rename or delete the ones they added while no product, approved campaign or someone else's post uses them. Owners and managers can add or edit catalog items, manage every photo, set the bakery picture, import sales, and export a backup. Catalog shop fields and reservation requests are documented in `Documentation/bakery-shop-and-reservations.md`.
 
 ## Routes
 
 - `/workspace` catalog, sales, local recommendations, campaign drafts, usage, monitoring, backup link, and a bakery support card
 - `/workspace/onboarding` stepped bakery setup
 - `/workspace/support` local launch checks and tenant usage counts
-- `/api/workspace/catalog`, `/api/workspace/catalog/[id]`, `/api/workspace/photos`, `/api/workspace/photos/[id]`, `/api/workspace/sales`, `/api/workspace/export`, `/api/workspace/health`, `/api/workspace/support`
+- `/api/workspace/catalog`, `/api/workspace/catalog/[id]`, `/api/workspace/photos`, `/api/workspace/photos/[id]`, `/api/workspace/logo`, `/api/workspace/sales`, `/api/workspace/export`, `/api/workspace/health`, `/api/workspace/support`
 
 ## Photo storage
 
-Uploads are stored in MongoDB with the bakery ID. Workspace photo URLs require a signed-in member of that bakery. A listed shop item may also serve that photo on the public storefront photo route. Unlisted uploads stay private. HTTPS photo URLs still work. A later object-storage move can keep the same tenant checks.
+Uploads are stored in MongoDB with the bakery ID. Workspace photo URLs require a signed-in member of that bakery. A listed shop item may also serve that photo on the public storefront photo route. So may the one picture or logo set on Bakery profile (see [Bakery picture](workspace-layout.md#bakery-picture)). Other uploads stay private. HTTPS photo URLs still work. A later object-storage move can keep the same tenant checks.
 
 ## Usage costs
 

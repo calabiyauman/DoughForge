@@ -6,7 +6,7 @@ This work does not change kayandrose.com or Kay & Rose production systems. Sampl
 
 ## Customer pages
 
-- `/shop` sample request shop that works without sign-in
+- `/shop` sample request shop that works without sign-in. It uses the demo bakery, Sample Street Bakery in the made-up town of Exampleville, and every button says “Add to request”. Its three sample photos still load from another bakery's website
 - `/shop/[slug]` live bakery shop after onboarding
 - Requests need a real calendar date that meets item lead time and the shop earliest-request date in the bakery timezone
 - When a bakery has more than one location, requests must include a public location ID
@@ -17,7 +17,7 @@ This work does not change kayandrose.com or Kay & Rose production systems. Sampl
 - If shop availability dates are set, `/shop/[slug]` shows a closed or expired state after the until date in the bakery timezone. Unknown slugs still do not leak tenant data. Demo `/shop` stays available
 - Public shop JSON lists customer-facing catalog fields and public location IDs. It does not include bakery IDs, daily capacity, location capacities, recorded item cost, or unlisted items
 - Public request receipts omit bakery IDs, location IDs, and customer contact fields. They include the location name
-- Photos on a listed item can be read from `/api/storefront/[slug]/photos/[id]`. Unlisted or private uploads stay behind workspace sign-in
+- Photos on a listed item, and the bakery's own picture or logo, can be read from `/api/storefront/[slug]/photos/[id]` while the shop is open. Unlisted or private uploads stay behind workspace sign-in
 
 ## Bakery backend
 

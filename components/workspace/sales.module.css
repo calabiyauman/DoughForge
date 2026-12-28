@@ -1,0 +1,65 @@
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0.75rem 0;
+}
+
+.choices a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  padding: 0 0.9rem;
+  border: 1px solid currentColor;
+  border-radius: 0.5rem;
+  text-decoration: none;
+}
+
+.choices a[aria-current] {
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 0.25rem;
+  border-width: 2px;
+}
+
+.scroll {
+  overflow-x: auto;
+}
+
+.scroll th:first-child {
+  min-width: 8rem;
+}
+
+.table {
+  width: 100%;
+  margin: 1rem 0;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.table th,
+.table td {
+  padding: 0.6rem 0.5rem;
+  border-bottom: 1px solid rgb(0 0 0 / 0.15);
+  text-align: right;
+  vertical-align: top;
+}
+
+.table th:first-child {
+  padding-left: 0;
+  text-align: left;
+  font-weight: inherit;
+  overflow-wrap: anywhere;
+}
+
+.table thead th,
+.table tfoot th,
+.table tfoot td {
+  font-weight: 700;
+}
+
+.table small {
+  display: block;
+  font-size: 0.875rem;
+  font-weight: 400;
+}

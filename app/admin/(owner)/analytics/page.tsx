@@ -55,8 +55,7 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: { 
           <TallyTable title="From first look to finished bakery" rows={report.funnel} empty=""
             note="How many times each step happened. Steps aren’t linked to the same person, so don’t read them as a conversion rate. Deleting a bakery removes its “set up” count." />
           <div className={styles.tables}>
-            <TallyTable title="Parts of DoughForge" rows={report.areas} empty="No page views on these days."
-              note={report.studioViews ? undefined : 'No Studio views were recorded on these days. If people are using it, its counting script may not be installed.'} />
+            <TallyTable title="Parts of DoughForge" rows={report.areas} empty="No page views on these days." />
             <TallyTable title="Top pages" rows={report.pages} empty="No page views on these days." />
             <TallyTable title="Where views came from" rows={report.referrers} empty="No page views on these days." note="The website’s name only." />
             <TallyTable title="Campaigns" rows={report.campaigns} empty="No tagged links were opened. Add utm_source, utm_medium and utm_campaign to a link to see it here." note="Source / medium / campaign" />

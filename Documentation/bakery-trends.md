@@ -1,15 +1,15 @@
 # Bakery trends intelligence
 
-Experimental milestone 3 slice for the public studio Trends page. DoughForge now shows bakery-supply signals next to customer-demand signals. These readings are public samples, not local sales and not full internet coverage.
+Experimental milestone 3 slice for Trends and events, in the workspace and the public demo. DoughForge now shows bakery-supply signals next to customer-demand signals. These readings are public samples, not local sales and not full internet coverage.
 
 ## Where it appears
 
-- Studio: `/studio.html#trends`
-- [Holiday and event planner](#holiday-and-event-planner): `/studio.html#planner` or Trends → Planner
+- Popular now: `/workspace/trends#popular` when signed in, `/demo#popular` for visitors
+- [Holiday and event planner](#holiday-and-event-planner): Events and holidays, at `/workspace/trends#planner` and `/demo#planner`
 - API: `/api/trends`
 - Bakery posting sample: `/api/bakery-discovery`
 
-Radar, Social discovery, and Watchlist stay in place. Radar now labels customer reading separately from bakery posting, and adds seasonal, weather, and popularity context.
+Until December 27, 2026 this was the Studio’s Trends page. Its Radar and Social discovery are now Popular now, and its Watchlist is Saved ideas. The page labels customer reading separately from bakery posting, and adds seasonal, weather, and popularity context. It names its sources (Wikipedia, Mastodon and Hacker News) and says Facebook, Instagram and TikTok aren't included. Links to those and other sites sit under “Look it up yourself”.
 
 ## Tracked topics
 
@@ -58,7 +58,7 @@ These feeds show what some bakeries and enthusiasts are posting. They are not a 
 
 ## Provenance, sample size, and unavailable states
 
-`/api/trends` still returns `rows[].views`, `rows[].social`, `viewsEnd`, and `socialEnd` so older studio caches keep working. It also returns:
+`/api/trends` still returns `rows[].views`, `rows[].social`, `viewsEnd`, and `socialEnd` as before. It also returns:
 
 - `customer.wikipedia`, `customer.bluesky`, `customer.seasonal`
 - `bakery.mastodon`
@@ -96,20 +96,20 @@ Added December 26, 2026 on the launch branch. This public demo uses no account, 
 - Use **Week** (Monday–Sunday) or **Month** with date navigation and Today. The agenda includes planning windows, holidays, event dates and separate application or price milestones. Choose a holiday to jump to its date. Dates run from today through the end of the next calendar year in the selected location's timezone.
 - **Holiday trends** compares seven complete UTC days ending two days ago against the preceding week. Each of the three most recent completed occurrences uses the seven days ending on the actual holiday versus its preceding seven days, including for Easter, Thanksgiving and other moving dates. A holiday that has not completed the reporting lag is skipped. No selected future date is treated as observed.
 - Numbers are worldwide human visits to English Wikipedia, not local sales, searches, predictions or proof of a holiday effect. Pairings in `lib/trends/planner.ts` are editorial and extend the Radar topics only for this view. The largest positive percentage is highlighted; a zero baseline has no growth percentage. Each cell requires all 14 daily counts. Missing data stays unavailable and can be retried.
-- **Plan campaign** opens an editable Studio draft on the suggested lead date or today, whichever is later. **Save idea** opens the existing watchlist editor with organizer details. Nothing registers, pays, posts or sends a message.
+- **Plan a post** opens a campaign draft on the suggested lead date or today, whichever is later. **Save idea** adds it to Saved ideas with organizer details. Nothing registers, pays, posts or sends a message.
 
 ### Business locations and monthly scans
 
 **Signed-in:** `/workspace/onboarding` → Locations and hours → state code, five-digit ZIP, usual miles (1–200), optional higher maximum (up to 200), and a separate permission checkbox per location. Saving an enabled profile opens `/workspace/trends` on the first enabled location. Switch locations there or open via the workspace navigation. No state is preselected. Old profiles default to discovery off. Disabling stops new profile-driven lookups; previously queued public area scans may continue for 90 days after last use. Public storefronts and bakery sites exclude these settings. Private backup/restore includes them.
 
-`POST /api/workspace/trends` requires a configured workspace, same-origin JSON, authenticated member with bakery read access and completed onboarding. The only accepted selection is a location ID from that bakery. No private calendar is written to Studio storage, public feeds or shared caches. Responses are private/no-store. Uses `lib/trends/localPlan.ts` and `recommendEvents.ts` after resolving the signed-in location; falls back to profile timezone, then UTC. No street address, bakery name, membership, order data or exact travel limits go to providers. [Zippopotam.us](https://www.zippopotam.us/) receives a ZIP. [NWS](https://www.weather.gov/documentation/services-web-api) receives a rounded center (two decimals) for timezone and forecast. Public ZIP context is cached up to 30 minutes per warm instance. If weather fails, the event feed can still provide a timezone. If ZIP and state disagree, the planner warns and omits local results. A state Google Trends link opens on request only; Wikipedia readings remain worldwide.
+`POST /api/workspace/trends` requires a configured workspace, same-origin JSON, authenticated member with bakery read access and completed onboarding. The only accepted selection is a location ID from that bakery. No private calendar is written to public feeds or shared caches. Responses are private/no-store. Uses `lib/trends/localPlan.ts` and `recommendEvents.ts` after resolving the signed-in location; falls back to profile timezone, then UTC. No street address, bakery name, membership, order data or exact travel limits go to providers. [Zippopotam.us](https://www.zippopotam.us/) receives a ZIP. [NWS](https://www.weather.gov/documentation/services-web-api) receives a rounded center (two decimals) for timezone and forecast. Public ZIP context is cached up to 30 minutes per warm instance. If weather fails, the event feed can still provide a timezone. If ZIP and state disagree, the planner warns and omits local results. A state Google Trends link opens on request only; Wikipedia readings remain worldwide.
 
-**Browser demo:** `/studio.html#planner` → Add location or Edit limits. Display name, ZIP, limits and prior calendar remain in Studio IndexedDB, separate from signed-in locations. Legacy demo ZIPs require reconfirmation before the expanded lookups. Remove clears the local entry, not watchlist ideas or anonymous area data. US holidays work without a ZIP.
+**Demo:** `/demo#planner` → enter a ZIP code and distance, then **Find events**. They stay in the tab until it reloads, apart from the lookup itself. US holidays work without a ZIP.
 
 - `POST /api/trends/events` accepts the demo's JSON ZIP, limits, consent and timezone. Both planners use [Suumer](https://suumer.com/api) with ZIP, dates, category and fixed search bands. [Data terms](https://suumer.com/data-terms) require attribution and listing links alongside originals. Scans cover 366 dates: six 61-day windows each for markets and festivals, first 50 scheduled results per window/category. Search 50 miles and, if needed, 200 miles too, preserving inner results. Deduplicate and filter titles. High volume and failed pages are flagged. Listings may repeat or be missing; empty results do not mean there are no events.
 - Suumer supplies event distances. Curated leads use great-circle distances between approximate ZIP centers via Zippopotam.us / [GeoNames](https://www.geonames.org/). Neither is a driving distance. The venue's posted date is used. Exact user limits apply after fetching. No longer trips without a higher maximum.
 - Rank open food applications first, then unverified leads. Prefer organizer counts over estimates, bakery fit or event scale, then upcoming cutoffs and distance. Separate closed/pending nearby. Longer trips require specific organizer evidence or a sourced food-themed series with three or more listed dates at one venue. Repeats indicate scheduling potential, not popularity. Unknown attendance, eligibility, fees and availability stay unknown. No prediction of profit.
-- **New lead** in Studio means a listing URL unseen in the prior complete local snapshot. Failed or partial scans retain prior complete listings. Opening checks for overdue areas even without cron. Partial snapshots retry next day. Public fetches coalesce by ZIP and band and use a warm-instance budget of eight normal or four wide searches per minute, not a global limiter.
+- Failed or partial scans retain prior complete listings. Opening checks for overdue areas even without cron. Partial snapshots retry next day. Public fetches coalesce by ZIP and band and use a warm-instance budget of eight normal or four wide searches per minute, not a global limiter.
 - Background operation requires the existing workspace MongoDB configuration and a server-only `CRON_SECRET` (at least 16 random characters). `vercel.json` schedules `GET /api/cron/event-scans` daily at 12:00 UTC to **process only due monthly ZIPs**, not rescan everything daily. Vercel cron runs in production only after manual deployment. The handler fails closed without a matching bearer header. Do not use a production database for verification.
 - `public_event_areas` stores public listings and scan metadata keyed by ZIP and standard/wide band, never owner or customer records. Saving a profile queues all opted-in ZIPs when scheduling is configured. It purges areas unused for over 90 days. Each successful scan becomes due the first day of the next month. Each daily tick atomically claims up to three areas, retrying failed work the next day. At most 84–93 areas/month can refresh unattended without retries; busy queues may lag. Opening Planner fetches overdue areas on demand. Without the database and secret, the server uses a bounded warm cache only, and Planner still checks on opening.
 - Automated checks in `tests/local-events.test.ts` simulate the upstream feed and the scheduler queue, including failed pages, rejected locations, deduplication, month rollover, incomplete coverage and missing authorization. Browser checks used isolated demo ZIPs 15845 and 97204 without a live database.
@@ -138,7 +138,7 @@ Evidence checked December 26, 2026:
 
 ## Local recommendations
 
-Local margins, historical sales, and posting-window recommendations now live in the signed-in workspace. See `Documentation/bakery-local-recommendations.md`. `/api/trends` and `/studio.html#trends` still use public samples only.
+Local margins, historical sales, and posting-window recommendations now live in the signed-in workspace. See `Documentation/bakery-local-recommendations.md`. `/api/trends` and Popular now still use public samples only.
 
 ## What this still does not do
 

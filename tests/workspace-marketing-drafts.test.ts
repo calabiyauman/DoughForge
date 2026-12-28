@@ -46,7 +46,9 @@ test('generated drafts stay factual, tenant-scoped, and off the public shop', as
   assert.ok(facebook.body.length <= facebook.characterCap)
   assert.ok(instagram.body.length <= instagram.characterCap)
   assert.ok(email.body.length <= email.characterCap)
-  assert.match(generated.campaign.detail, /Nothing is posted or sent/)
+  assert.match(generated.campaign.detail, /Mention weekend pickup only/)
+  assert.equal(generated.campaign.posts?.facebook?.body, facebook.body)
+  assert.deepEqual(generated.campaign.channels, ['facebook', 'instagram', 'email'])
 
   const shop = await getPublicStorefront(store, snapshot.bakery.storefront.slug)
   const shopJson = JSON.stringify(shop)

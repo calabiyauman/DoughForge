@@ -35,7 +35,7 @@ const call = (name: string, args: object) => ({
   status: 'completed' as const, output_text: '',
   output: [{ type: 'function_call' as const, name, call_id: 'fc1', id: 'private-provider-id', arguments: JSON.stringify(args) }],
 })
-const draft = { title: 'Saturday buns', detail: 'Try our fresh cinnamon buns this Saturday.' }
+const draft = { title: 'Saturday buns', detail: 'Try our fresh cinnamon buns this Saturday.', plannedOn: null }
 const propose: Model = async () => call('propose_campaign_draft', draft)
 
 async function setup(model: Model = propose) {

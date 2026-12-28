@@ -6,12 +6,18 @@ import { planningCalendar } from '@/lib/trends/planner'
 import { ANALYTICS_RETENTION_DAYS } from '@/lib/workspace/analytics'
 import { dailyCapacityForLocation, reservedQuantity } from '@/lib/workspace/capacity'
 import { WorkspaceNotFoundError } from '@/lib/workspace/errors'
+import { byPlannedDate, planOf } from '@/lib/workspace/marketing'
 import { orderReference, ordersByReference } from '@/lib/workspace/orderReference'
 import { buildProductionList } from '@/lib/workspace/productionList'
 import { buildLocalBakeryReport } from '@/lib/workspace/reporting'
-import { roundQuantity, salePartlyWithin, saleWithin, sumQuantity } from '@/lib/workspace/sales'
+import { leftAfterCost } from '@/lib/workspace/productCost'
+import { roundQuantity } from '@/lib/workspace/sales'
+import { salePlace, salesPlaces } from '@/lib/workspace/salesLocations'
+import { dateSpan, salesDates, salesPeriodLabel, summarizeSales, type SalesDates } from '@/lib/workspace/salesReport'
 import { calendarDateInTimeZone, listBakeryAnalytics, listInvoices, listShopRequests } from '@/lib/workspace/service'
-import { INVOICE_STATUSES, REQUEST_STATUSES, type SalesRow } from '@/lib/workspace/types'
+import {
+  INVOICE_STATUSES, REQUEST_STATUSES, SALES_PERIODS, type CatalogItem, type SalesLine, type SalesRow, type SalesSummary,
+} from '@/lib/workspace/types'
 
 const query = nullable(text(80))
 const locationId = nullable(id)
@@ -48,14 +54,30 @@ async function orders({ store, actor, bakeryId }: Scope) {
   return own(bakeryId, await listShopRequests(store, actor, bakeryId))
 }
 
-function salesPeriod(sales: SalesRow[], startDate: string, endDate: string) {
-  const rows = sales.filter(row => saleWithin(row, startDate, endDate))
+// The same totals the Reports page shows, without the raw names from the file.
+function salesTotals({ startDate, endDate, quantity, revenueCents, rows, leftOut }: SalesSummary) {
   return {
-    startDate, endDate, rowCount: rows.length,
-    quantity: sumQuantity(rows),
-    revenueCents: rows.reduce((sum, row) => sum + row.revenueCents, 0),
-    // Totals for longer periods that only partly overlap; not included above.
-    excludedPeriodTotals: sales.filter(row => salePartlyWithin(row, startDate, endDate)).length,
+    datesCovered: startDate ? dateSpan(startDate, endDate) : 'No sales recorded', startDate, endDate, quantity, revenueCents, rowCount: rows,
+    // Imported totals for longer periods. None of it is in the numbers above.
+    notCounted: leftOut && { ...leftOut, reason: 'These totals cover more days than this period.' },
+  }
+}
+
+const lineTotals = (lines: SalesLine[]) => ({
+  quantity: roundQuantity(lines.reduce((sum, line) => sum + line.quantity, 0)), revenueCents: lines.reduce((sum, line) => sum + line.revenueCents, 0),
+})
+
+function salesBreakdown(sales: SalesRow[], catalog: CatalogItem[], dates: SalesDates | null) {
+  const summary = summarizeSales(sales, catalog, dates)
+  const of = (kind: SalesLine['kind']) => summary.lines.filter(line => line.kind === kind)
+  const products = of('product')
+  return {
+    ...salesTotals(summary),
+    products: products.slice(0, 10).map(({ name, quantity, revenueCents, averagePriceCents }) => ({ name: label(name), quantity, revenueCents, averagePriceCents })),
+    // With products, these add up to the totals above.
+    otherProducts: { count: Math.max(0, products.length - 10), ...lineTotals(products.slice(10)) },
+    namesNotInProducts: { count: of('other').length, ...lineTotals(of('other')) },
+    customAmounts: lineTotals(of('custom')),
   }
 }
 
@@ -88,7 +110,7 @@ export const reads = {
   ),
 
   list_catalog: read(
-    'Products, IDs, prices, costs, lead times and default daily capacity (0 = uncapped; get_capacity has each location); 15 per page, by name. Filter by name or null.',
+    'Products, IDs, prices, product costs, what is left after product cost, lead times and default daily capacity (0 = uncapped; get_capacity has each location); 15 per page, by name. Filter by name or null.',
     ['read-catalog'], { query, page },
     async ({ store, bakeryId }, args) => {
       const rows = own(bakeryId, await store.listCatalog(bakeryId)).filter(row => matches(row.name, args.query))
@@ -97,6 +119,7 @@ export const reads = {
         ...position,
         products: shown.map(row => ({
           catalogItemId: id.parse(row.id), name: label(row.name), priceCents: row.priceCents, costCents: row.costCents,
+          leftAfterProductCostCents: leftAfterCost(row.priceCents, row.costCents),
           dailyCapacity: row.dailyCapacity, leadTimeHours: row.leadTimeHours, fulfillment: row.fulfillment,
           listedOnShop: row.listedOnShop, seasonal: row.seasonal,
         })),
@@ -204,45 +227,47 @@ export const reads = {
   ),
 
   get_sales: read(
-    'Inclusive imported sales totals, net of refunds, and leading matched catalog products by revenue. Excludes shop requests.',
-    ['read-sales', 'read-catalog'], { startDate: date, endDate: date },
-    async ({ store, bakeryId }, { startDate, endDate }) => {
-      if (startDate > endDate) invalid('Start date must be on or before end date.')
-      const [sales, catalog] = await Promise.all([store.listSales(bakeryId), store.listCatalog(bakeryId)])
+    'Imported sales by product and by location, net of refunds. Choose a period, or null and exact start and end dates (both count). Null location = all. Excludes DoughForge orders.',
+    ['read-sales', 'read-catalog'], { period: nullable(choice(SALES_PERIODS)), startDate: nullable(date), endDate: nullable(date), locationId },
+    async (ctx, args) => {
+      const { store, bakery, bakeryId } = ctx
+      const exact = args.startDate && args.endDate ? { startDate: args.startDate, endDate: args.endDate } : null
+      if (args.period ? args.startDate || args.endDate : !exact) invalid('Choose a period, or both a start and an end date.')
+      if (exact && exact.startDate > exact.endDate) invalid('Start date must be on or before end date.')
+      const [sales, catalog, places] = await Promise.all([store.listSales(bakeryId), store.listCatalog(bakeryId), locations(ctx, args.locationId)])
       const rows = own(bakeryId, sales)
-      const products = new Map(own(bakeryId, catalog).map(item =>
-        [item.name.trim().toLowerCase(), { name: label(item.name), quantity: 0, revenueCents: 0 }]))
-      for (const row of rows) {
-        if (!saleWithin(row, startDate, endDate)) continue
-        const item = products.get(row.itemName.trim().toLowerCase())
-        if (!item) continue
-        item.quantity = roundQuantity(item.quantity + row.quantity)
-        item.revenueCents += row.revenueCents
-      }
+      const products = own(bakeryId, catalog)
+      const dates = args.period ? salesDates(args.period, calendarDateInTimeZone(new Date(), bakery.timezone)) : exact
+      const at = (place: string) => rows.filter(row => salePlace(row, places) === place)
       return {
-        ...salesPeriod(rows, startDate, endDate),
-        topMatchedProducts: [...products.values()].filter(item => item.quantity > 0)
-          .sort((a, b) => b.revenueCents - a.revenueCents).slice(0, 10),
+        period: args.period ? salesPeriodLabel(args.period) : 'Exact dates',
+        location: args.locationId ? label(places.find(({ id }) => id === args.locationId)?.name ?? '') : 'All locations',
+        ...salesBreakdown(args.locationId ? at(args.locationId) : rows, products, dates),
+        byLocation: args.locationId ? [] : salesPlaces(rows, places).slice(0, 12).map(({ id, name }) => {
+          const { quantity, revenueCents } = summarizeSales(at(id), products, dates)
+          return { name: label(name), quantity, revenueCents }
+        }),
       }
     },
   ),
 
   get_report: read(
-    'All-time local report: completed orders, imported revenue, contribution, repeat/lost orders, recorded ad spend and estimated time saved.',
+    'Everything recorded so far, not one week or month: completed orders, imported sales, what is left after product cost, repeat/lost orders, recorded ad spend and estimated time saved, with the dates each covers.',
     ['read-reports', 'read-catalog', 'read-sales', 'read-requests', 'read-campaigns', 'read-ads'], {},
     async ctx => {
       const { store, bakeryId, bakery } = ctx
       const [catalog, sales, requests, campaigns, ads] = await Promise.all([
         store.listCatalog(bakeryId), store.listSales(bakeryId), orders(ctx), store.listCampaigns(bakeryId), store.listAdSpend(bakeryId),
       ])
-      const { profit, repeatSales, lostOrders, hoursSaved, adSpend } = buildLocalBakeryReport(
+      const { covers, profit, repeatSales, lostOrders, hoursSaved, adSpend } = buildLocalBakeryReport(
         bakery, own(bakeryId, catalog), own(bakeryId, sales), requests, own(bakeryId, campaigns), new Date(), own(bakeryId, ads),
       )
       return {
+        period: 'Everything recorded so far', datesCovered: covers,
         completedOrders: hoursSaved.completedOrders, completedRequestItemRevenueCents: profit.completedRequestItemRevenueCents,
         deliveryFeeCents: profit.completedRequestDeliveryFeeCents, importedSalesRevenueCents: profit.importedSalesRevenueCents,
-        itemRevenueCents: profit.itemRevenueCents, contributionCents: profit.contributionCents,
-        knownContributionCents: profit.knownContributionCents, contributionStatus: profit.contributionStatus,
+        itemRevenueCents: profit.itemRevenueCents, leftAfterProductCostCents: profit.knownContributionCents,
+        salesWithNoProductCostSavedCents: profit.uncostedRevenueCents,
         repeatCustomerCount: repeatSales.repeatCustomerCount, repeatOrderCount: repeatSales.repeatOrderCount,
         declinedCount: lostOrders.declinedCount, waitlistedCount: lostOrders.waitlistedNeverConfirmedCount,
         estimatedHoursSaved: hoursSaved.estimatedHoursSaved, recordedAdSpendCents: adSpend.cents,
@@ -251,15 +276,18 @@ export const reads = {
   ),
 
   list_campaigns: read(
-    'Campaign counts and recent draft titles and statuses. Does not expose draft contents.',
+    'Campaign counts, recent draft titles and statuses, and what is planned on the calendar from today. Does not expose draft contents.',
     ['read-campaigns'], {},
-    async ({ store, bakeryId }) => {
+    async ({ store, bakery, bakeryId }) => {
       const rows = own(bakeryId, await store.listCampaigns(bakeryId))
+      const today = calendarDateInTimeZone(new Date(), bakery.timezone)
       return {
         total: rows.length, drafts: rows.filter(row => row.status === 'draft').length,
         recent: rows.slice(0, 12).map(row => ({
           title: label(row.title), status: row.status, updatedOnUTC: date.parse(row.updatedAt.slice(0, 10)),
         })),
+        planned: rows.filter(row => planOf(row).plannedOn >= today).sort(byPlannedDate).slice(0, 20)
+          .map(row => ({ title: label(row.title), status: row.status, plannedOn: planOf(row).plannedOn })),
       }
     },
   ),
@@ -287,8 +315,8 @@ export const reads = {
       const sales = own(bakeryId, await store.listSales(bakeryId))
       return {
         importedSales: {
-          current: salesPeriod(sales, addCalendarDays(today, -6), today),
-          previous: salesPeriod(sales, addCalendarDays(today, -13), addCalendarDays(today, -7)),
+          current: salesTotals(summarizeSales(sales, [], salesDates('7-days', today))),
+          previous: salesTotals(summarizeSales(sales, [], salesDates('7-days', addCalendarDays(today, -7)))),
         },
         seasonalCalendar: events.slice(0, 6).map(({ name, date, planFrom }) => ({ name, date, planFrom })),
       }

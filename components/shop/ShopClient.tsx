@@ -118,7 +118,7 @@ export function ShopClient({
     >
       {storefront.bakery.storefront.banner ? <div className="banner">{storefront.bakery.storefront.banner}</div> : null}
       <main id="main-content">
-        <p className="shop-kicker">{storefront.bakery.name} · Shop</p>
+        <p className="shop-kicker">{storefront.bakery.logoId && slug ? <img src={`/api/storefront/${slug}/photos/${storefront.bakery.logoId}`} alt="" /> : null}{storefront.bakery.name} · Shop</p>
         <h1>{storefront.bakery.storefront.headline}</h1>
         <p>{storefront.bakery.storefront.intro}</p>
         <p>{storefront.bakery.storefront.pickupNote} {storefront.bakery.storefront.deliveryNote}</p>
@@ -162,7 +162,7 @@ export function ShopClient({
           </div>
           <form className="request" onSubmit={onSubmit} aria-labelledby="shop-request-heading">
             <h2 id="shop-request-heading">Your request</h2>
-            {cart.length === 0 ? <p>No items in cart</p> : (
+            {cart.length === 0 ? <p>Nothing added yet.</p> : (
               <ul className="cart-lines">
                 {cart.map((line) => (
                   <li key={line.item.id}>
@@ -203,7 +203,7 @@ export function ShopClient({
               <p className="muted">Location: {storefront.bakery.locations[0].name} · {storefront.bakery.locations[0].city}, {storefront.bakery.locations[0].region}</p>
             ) : null}
             <label htmlFor="shop-request-date">Preferred date<input id="shop-request-date" type="date" value={preferredDate} min={storefront.bakery.storefront.earliestRequestDate || undefined} onChange={(event) => setPreferredDate(event.target.value)} required /></label>
-            <label htmlFor="shop-request-notes">Notes<textarea id="shop-request-notes" value={notes} onChange={(event) => setNotes(event.target.value)} placeholder="Notes, event details, dietary requests..." /></label>
+            <label htmlFor="shop-request-notes">Flavor, colors, message and size<textarea id="shop-request-notes" value={notes} onChange={(event) => setNotes(event.target.value)} placeholder="Chocolate, pink and white, “Happy birthday Sam”, serves 12. Add any allergies." /></label>
             {error ? <p className="error" role="alert">{error}</p> : null}
             {success ? <p className="ok" role="status">{success}</p> : null}
             <button type="submit" disabled={pending || cart.length === 0}>{pending ? 'Sending…' : 'Request this order'}</button>

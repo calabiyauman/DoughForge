@@ -3,20 +3,19 @@ import { categories, productNames, unrestricted, validateSpecialties } from './p
 /** @typedef {ReturnType<typeof unrestricted>} Preferences */
 
 /**
- * One form for both settings surfaces. Only static markup and preset labels
+ * Only static markup and preset labels
  * enter HTML; bakery-specific strings are assigned through DOM properties.
  * @param {HTMLElement} host
  * @param {Preferences} initial
  * @param {(prefs: Preferences) => Promise<void>} save
- * @param {boolean} demo
  */
-export function mountEditor(host, initial, save, demo) {
+export function mountEditor(host, initial, save) {
   const options = (name, labels) => labels.map(label =>
     `<label><input type="checkbox" name="${name}" value="${label}">${label}</label>`).join('')
   host.innerHTML = `<form class="bk-specialties">
     <h2>Bakery specialties</h2>
-    <p>${demo ? 'Studio demo · saved in this browser only.' : 'Applies to all locations in this bakery.'}
-      Personalize ${demo ? 'Radar and ' : ''}holiday topics without changing event listings.</p>
+    <p>Applies to all locations in this bakery.
+      Personalize holiday topics without changing event listings.</p>
     <fieldset>
       <legend>Whole categories</legend>
       <p>Choose any that fit. For a narrower selection, skip the category and pick individual products.</p>
@@ -76,7 +75,7 @@ export function mountEditor(host, initial, save, demo) {
       status.textContent = 'Saving specialties…'
       await save(prefs)
       populate(prefs)
-      status.textContent = demo ? 'Specialties saved in this browser.' : 'Bakery specialties saved.'
+      status.textContent = 'Bakery specialties saved.'
     } catch (error) {
       status.textContent = error instanceof Error ? error.message : 'Could not save specialties. Try again.'
     } finally {

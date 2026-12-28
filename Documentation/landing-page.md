@@ -4,17 +4,19 @@
 
 `app/page.tsx` renders `/` with the existing navigation, footer, skip-link target and first-party page-view beacon. `app/landing.module.css` scopes the layout and navigation refinements to this page. The home page does not load bakery records or call posting, order or planner APIs.
 
-- **Try the demo** opens the sample workspace at `/demo`, and **Request early access** goes to the form lower on the page. See [Public demo and early access](public-demo-and-early-access.md). A smaller link opens the marketing Studio (`/studio.html`), whose changes stay in the browser. The home page’s three sample drafts are static examples; native radio controls switch between Instagram, Facebook and email without publishing or saving anything.
-- **Plan for holidays and events** links directly to Studio → Trends → Planner (`/studio.html#planner`). The Valentine’s cake is an example idea, not an upcoming deadline or live product. See [Bakery trends](bakery-trends.md#holiday-and-event-planner) for the week/month views, campaign dates and vendor guide.
-- Links to `/studio.html#trends`, `/studio.html#photos` and `/shop` let visitors try each part of the workflow. Sign-in and `/cutter` remain available. The early access section replaced the **Set up your bakery** button on December 27, 2026. `/sign-up` itself is unchanged.
+- **Try the demo** opens the sample workspace at `/demo`, and **Request early access** goes to the form lower on the page. See [Public demo and early access](public-demo-and-early-access.md). The home page’s three sample drafts are static examples; native radio controls switch between Instagram, Facebook and email without publishing or saving anything.
+- **Plan for holidays and events** opens Events and holidays in the demo (`/demo#planner`). The Valentine’s cake is an example idea, not an upcoming deadline or live product. See [Bakery trends](bakery-trends.md#holiday-and-event-planner) for the week/month views, campaign dates and vendor guide.
+- Links to `/demo#popular`, `/demo#photos` and `/shop` let visitors try each part of the workflow. Sign-in and `/cutter` remain available. The early access section replaced the **Set up your bakery** button on December 27, 2026. `/sign-up` itself is unchanged.
+- The header has **Demo** and **Trends** (`/demo#popular`). Until December 27, 2026 these opened the Studio, which is now part of the workspace and demo. See [Where the Studio went](workspace-layout.md#where-the-studio-went).
 
 The two local WebP assets in `public/landing/` are optimized copies of the existing Kay & Rose Bakery demo photos: [buttercream cupcakes](https://www.kayandrose.com/Cakes/cupcakeBox.jpg) and [strawberry bow cakes](https://www.kayandrose.com/featured/strawberry-bow-cakes.jpg). Keep the footer credit when reusing them.
 
 ## December 27, 2026: Privacy and terms
 
-The shared footer links to `/privacy` and `/terms` on every page that uses it, including the home page. The static Studio page has its own layout and no footer links.
+The shared footer links to `/privacy` and `/terms` on every page that uses it, including the home page.
 
-- Both pages are **drafts**. They show a draft notice and tell search engines not to index them until `LEGAL` in `lib/legal.ts` has a business name, contact email and effective date. Have a lawyer review the text before filling those in.
+- Both pages are **drafts**. They show a draft notice and tell search engines not to index them until nothing is missing from `LEGAL` in `lib/legal.ts`: a business name with `businessNameApproved: true` (only once the state has approved it), a contact email, an effective date, and `reviewed: true` (only once a lawyer has read both pages). The notice lists only what is still missing. The contact email shows as soon as it is valid.
+- The page says Facebook and Instagram aren't connected and posts are copied and shared by hand. It names Wikipedia and Mastodon as the trend sources. Change this only when a connection really works.
 - The privacy page describes what the code does. Change it together with any new stored data, outside service or retention period. Assistant and analytics periods are read from the code.
 - Google's section lists only plans and limits, because nothing connects to Google yet. Check it against Google's current rules before asking Google for access.
 - Data deletion is at `/privacy#delete`. There is no self-serve way to delete a sign-in account, so the page asks people to email. Someone has to handle those requests.
@@ -36,7 +38,7 @@ What changed:
 - **Early access** (home page and demo) now says "Keep your products, orders, stock and sales in one place."
 - **Sign-in and sign-up:** removed the note about browser records and the mentions of workspace configuration. Sign-up says that anything made in the demo won't carry over.
 - **Public shops and sites:** closed and unavailable pages no longer show setting names, storage or deploy notes. Bakery sites no longer tell visitors that details were imported.
-- **Studio, cookie cutter, sample shop and videos:** shorter text about where changes are saved, and no mention of API keys or SMS connections.
+- **Cookie cutter, sample shop, videos and the former Studio:** shorter text about where changes are saved, and no mention of API keys or SMS connections.
 - **Paused features** (`lib/workspace/killSwitch.ts`) say what is paused, not which switch did it. The `/admin` inbox message is unchanged.
 - **Reports, invoices, drafts and website import:** notes no longer describe how records are stored or generated. Invoices and drafts saved earlier keep their old notes.
 - **Workspace:** a missing setting now shows "Your workspace isn't available right now. Please try again later." and its name goes only to the server log. Form errors use the names on the form ("Enter a price."), not field names. The site, setup, Square, ads tracking, bakery notes and campaign pages lost notes that only reassured. An empty public shop says there's nothing to order yet.

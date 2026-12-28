@@ -1,4 +1,4 @@
-// Shared by Studio, the authenticated editor and server validation. Holiday
+// Shared by the settings form and server validation. Holiday
 // readings don't carry categories, so list the known product pairings here.
 export const products = {
   Bread: ['Bagels', 'Sourdough', 'Easter bread', 'Hot cross bun'],

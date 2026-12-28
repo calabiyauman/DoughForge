@@ -24,7 +24,7 @@ async function menuBakery(userId: string) {
     const store = await getMongoWorkspaceStore()
     const [membership] = await store.findMembershipsByUser(userId)
     const bakery = membership && await store.getBakery(membership.bakeryId)
-    return bakery?.onboardingComplete ? { name: bakery.name, role: membership.role } : null
+    return bakery?.onboardingComplete ? { name: bakery.name, logoId: bakery.logoId, role: membership.role } : null
   } catch {
     return null
   }
@@ -37,7 +37,7 @@ export default async function WorkspaceLayout({ children }: { children: React.Re
         <main id="main-content">
           <h1>Workspace unavailable</h1>
           <p>Your workspace isn’t available right now. Please try again later.</p>
-          <p><a href="/studio.html">Open the bakery studio</a> · <a href="/shop">Visit the sample shop</a></p>
+          <p><a href="/demo">Try the demo</a> · <a href="/shop">Visit the sample shop</a></p>
         </main>
       </AppChrome>
     )

@@ -11,7 +11,7 @@ export default async function RecipesPage() {
   return (
     <main id="main-content">
       <h1>Recipes</h1>
-      <p>What goes into each product. Want to scale or cost a new idea first? <a href="/recipe-lab">Open the Recipe Lab</a></p>
+      <p>What goes into each product. Want to scale or cost a new idea first? <a href="/workspace/kitchen/recipe-lab">Open the Recipe Lab</a></p>
       <div className="card">
         <KitchenRecipes
           catalog={snapshot.catalog} ingredients={snapshot.ingredients} recipes={snapshot.recipes} canWrite={roleAllows(role, 'write-inventory')}

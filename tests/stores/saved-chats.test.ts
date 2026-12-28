@@ -144,7 +144,7 @@ for (const [name, create] of backends) {
   test(`${name}: an old proposal can't be confirmed after it expires, is replaced or is used`, async t => {
     const { me, answerWith, store, owner } = await setup(create)
     t.mock.timers.enable({ apis: ['Date'], now: new Date('2027-03-01T12:00:00Z') })
-    const propose = () => answerWith(async () => tool('propose_campaign_draft', { title: 'Buns', detail: 'Fresh buns.' }))
+    const propose = () => answerWith(async () => tool('propose_campaign_draft', { title: 'Buns', detail: 'Fresh buns.', plannedOn: null }))
     const pending = async (id: string) => (await (await me.post({ type: 'list', threadId: id }, 'actions')).json())
     const drafts = async () => (await store.listCampaigns(owner.bakery.id)).length
     propose()

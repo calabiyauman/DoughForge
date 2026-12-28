@@ -43,6 +43,18 @@ export function readList(input:string) {
   return lines.length?{lines,count}:null
 }
 
+// What someone wrote down while watching a video.
+export type VideoNotes={makes:string;ingredients:string;steps:string;oven:string}
+
+export const videoMethod=({steps,oven}:VideoNotes)=>[oven.trim()&&`Oven: ${oven.trim()}.`,steps.trim()].filter(Boolean).join(' ')
+
+export const videoNotesText=(name:string,notes:VideoNotes)=>[
+  name.trim(), notes.makes.trim()&&`Makes ${notes.makes.trim()}`,
+  notes.ingredients.trim()&&`Ingredients:\n${notes.ingredients.trim()}`,
+  notes.steps.trim()&&`Steps and times:\n${notes.steps.trim()}`,
+  notes.oven.trim()&&`Oven: ${notes.oven.trim()}`,
+].filter(Boolean).join('\n')
+
 export function readQuote(input:string){
   const match=input.trim().match(/^\$?(\d+(?:\.\d{1,2})?)\s*(?:for|per|\/)\s*(\d+(?:\.\d+)?)\s*(kg|g|lb|oz|ml|l|each|cup|tbsp|tsp)s?$/i)
   if(!match||!amount(match[1])||!amount(match[2]))return null

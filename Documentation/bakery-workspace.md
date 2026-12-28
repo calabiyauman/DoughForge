@@ -1,6 +1,6 @@
 # Bakery workspace (milestone 1)
 
-Authenticated multi-bakery workspace for DoughForge. The public marketing page, `/studio.html` demo, trends APIs, and `/cutter` remain available without sign-in. Workspace, sign-in, and fail-closed screens use the shared DoughForge chrome in `Documentation/design-system.md`.
+Authenticated multi-bakery workspace for DoughForge. The public marketing page, `/demo`, trends APIs, and `/cutter` remain available without sign-in. Workspace, sign-in, and fail-closed screens use the shared DoughForge chrome in `Documentation/design-system.md`.
 
 ## What this adds
 
@@ -10,7 +10,7 @@ Authenticated multi-bakery workspace for DoughForge. The public marketing page, 
 - Server-side tenant checks for owner, manager, and employee roles
 - Fail-closed behavior when workspace environment variables are missing
 
-Public IndexedDB demo records are never uploaded automatically.
+Work left in a browser by the former Studio is copied only when an owner or manager agrees. See [Where the Studio went](workspace-layout.md#where-the-studio-went).
 
 ## Environment names
 
@@ -22,7 +22,7 @@ Set these in local `.env.local` or the host environment. Do not commit values.
 - `BETTER_AUTH_URL` (local example: `http://localhost:3000`)
 - `DOUGHFORGE_KILL_SWITCH` (optional local launch gate; leave unset for the safe default)
 
-If any required name is missing, or `BETTER_AUTH_SECRET` is shorter than 32 characters, `/workspace` and `/api/auth/*` return an unavailable/fail-closed response. `/`, `/cutter`, and `/studio.html` keep working. The kill switch can close public bakery shops, branded sites, website import, AI context import, analytics intake, and/or new onboarding without a production deploy. See `Documentation/bakery-kill-switch-and-isolation.md`. If a local Mongo URI asks for the invalid write-concern mode `major`, DoughForge rewrites it to `majority` in memory and treats a successful local write-concern quirk as complete. See `Documentation/bakery-local-mongo-writes.md`.
+If any required name is missing, or `BETTER_AUTH_SECRET` is shorter than 32 characters, `/workspace` and `/api/auth/*` return an unavailable/fail-closed response. `/`, `/cutter`, and `/demo` keep working. The kill switch can close public bakery shops, branded sites, website import, AI context import, analytics intake, and/or new onboarding without a production deploy. See `Documentation/bakery-kill-switch-and-isolation.md`. If a local Mongo URI asks for the invalid write-concern mode `major`, DoughForge rewrites it to `majority` in memory and treats a successful local write-concern quirk as complete. See `Documentation/bakery-local-mongo-writes.md`.
 
 ## Local development
 
@@ -44,7 +44,7 @@ npm run build
 
 ## Pilot fixture
 
-Onboarding can fill sample values for Kay & Rose, Johnsonburg and Kane PA, `America/New_York`. That fixture is test data only. It does not read or change Kay & Rose production systems or customer records.
+"Fill in a sample bakery" during onboarding uses Sample Street Bakery, with Main Street and Market Hall in made-up Exampleville, MN (`lib/workspace/sampleOnboarding.ts`), the same bakery as the demo and sample shop. The Kay & Rose fixture in `lib/workspace/pilotFixture.ts` is test data only. It does not read or change Kay & Rose production systems or customer records.
 
 ## Routes
 

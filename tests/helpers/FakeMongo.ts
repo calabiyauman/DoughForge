@@ -188,6 +188,13 @@ class FakeCollection {
     return { acknowledged: true, matchedCount: doc && existed ? 1 : 0, modifiedCount: doc && existed ? 1 : 0 }
   }
 
+  async updateMany(filter: Doc, update: Doc) {
+    await yieldToOthers()
+    const found = this.docs.filter(doc => this.matches(doc, filter))
+    for (const doc of found) this.change(doc, update)
+    return { acknowledged: true, matchedCount: found.length, modifiedCount: found.length }
+  }
+
   async replaceOne(filter: Doc, next: Doc, { upsert = false } = {}) {
     await yieldToOthers()
     const index = this.docs.findIndex(entry => this.matches(entry, filter))

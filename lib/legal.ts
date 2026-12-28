@@ -4,22 +4,41 @@ import { isCalendarDate } from '@/lib/workspace/calendarDate'
 
 export interface LegalDetails {
   businessName: string
+  // True only once the state has approved the company under this exact name.
+  businessNameApproved: boolean
   contactEmail: string
   // The day the reviewed text takes effect, as YYYY-MM-DD.
   effectiveDate: string
+  // True only once a lawyer has reviewed both pages.
+  reviewed: boolean
 }
 
-// The one place to add these. /privacy and /terms are marked as drafts and hidden
-// from search engines until all three are valid. Add the date only after the state approves
-// the LLC under this exact name and a lawyer has reviewed the text.
+// The one place to change these. /privacy and /terms are marked as drafts, and hidden
+// from search engines, until nothing is missing.
 export const LEGAL: LegalDetails = {
   businessName: 'DoughForge LLC',
+  businessNameApproved: false,
   contactEmail: 'hello@doughforge.com',
   effectiveDate: '',
+  reviewed: false,
 }
 
-export function isLegalReady({ businessName, contactEmail, effectiveDate }: LegalDetails = LEGAL): boolean {
-  return !!businessName.trim() && isEmailAddress(contactEmail) && isCalendarDate(effectiveDate)
+export function missingLegalDetails({ businessName, businessNameApproved, contactEmail, effectiveDate, reviewed }: LegalDetails = LEGAL): string[] {
+  return [
+    ...(businessName.trim() && businessNameApproved ? [] : ['a confirmed business name']),
+    ...(isEmailAddress(contactEmail) ? [] : ['a contact email']),
+    ...(isCalendarDate(effectiveDate) ? [] : ['an effective date']),
+    ...(reviewed ? [] : ['a lawyer’s review']),
+  ]
+}
+
+// The address to show, or null when it isn't one people could write to.
+export function legalEmail({ contactEmail }: LegalDetails = LEGAL): string | null {
+  return isEmailAddress(contactEmail) ? contactEmail : null
+}
+
+export function isLegalReady(details: LegalDetails = LEGAL): boolean {
+  return missingLegalDetails(details).length === 0
 }
 
 export function legalMetadata(title: string, description: string, details: LegalDetails = LEGAL): Metadata {

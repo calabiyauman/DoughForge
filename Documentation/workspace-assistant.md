@@ -9,7 +9,7 @@ The assistant is the workspace's home page, `/workspace`. On every other signed-
 - **Who sees it.** Anyone with a workspace role, once the bakery's setup is finished. The button is hidden on Home, during onboarding and for people without a membership. `/workspace/assistant` redirects to Home.
 - **Shared check.** `lib/assistant/access.ts` decides access, scope and availability for both Home and the button. It reads one membership list and one bakery. If it fails, the error is logged and the page loads without the assistant.
 - **Starter questions.** `lib/assistant/suggestions.ts` offers up to four on Home and three in the panel, chosen by page. Each one names the tools it needs and is left out if the person's role doesn't have them.
-- **Studio.** `public/studio.html` has an **Ask DoughForge** button above its side menu, also in the phone menu. It opens a short explanation with links to `/workspace/assistant` and the example at `/demo#assistant`. It is not a chat and calls nothing.
+- **Campaign days.** `list_campaigns` says which campaigns have a day from today on. `propose_campaign_draft` can include a day (`plannedOn`), which shows on the review card. Past days are refused, and nothing is saved until someone confirms.
 - **Keyboard.** Focus moves into the panel and back to the button on closing. Escape closes it, except while the cursor is inside the chat, because ChatKit runs in a separate frame.
 
 ### When it isn't available
@@ -55,12 +55,13 @@ Each person's chats are saved per bakery in `assistantThreads`. The list sits be
 2. Put a working `OPENAI_API_KEY` in a git-ignored env file. A variable already set in Windows or the terminal takes precedence over every env file. Restart the dev server after changing it.
 3. Open `http://localhost:3000/workspace`, using the same host as `BETTER_AUTH_URL`. `127.0.0.1` is a different origin.
 4. Check which database `MONGODB_URI` points to before signing in. Signing in and chatting write sessions, chat threads and limit counters there, and confirmed changes write bakery records. Use a separate development database and a test bakery.
+5. Start the app before browser tests: `npm run dev -- --hostname 127.0.0.1 --port 3000`. Restart after changing `OPENAI_API_KEY` or `CHATKIT_DOMAIN_KEY`.
 
 An OpenAI HTTP 401 means the key was rejected. The chat tells an owner that the AI connection needs attention and tells everyone else to let the owner know. See [When it isn't available](#when-it-isnt-available).
 
 ## What it can do
 
-- Thirteen read tools cover hours, goals, storefront settings and locations; catalog, pricing and location capacity; inventory, recipes and production shortages; orders and waitlists; sales, local reports and ad-spend totals; draft titles and status; invoice totals; seasonal dates, local sales momentum and analytics counts. Trends are local calculations, not live external searches. Orders (10 per page), products and capacity (15), ingredients (20) and recipes (4) are paged.
+- Thirteen read tools cover hours, goals, storefront settings and locations; catalog, pricing and location capacity; inventory, recipes and production shortages; orders and waitlists; sales, local reports and ad-spend totals; draft titles and status; invoice totals; seasonal dates, local sales momentum and analytics counts. Sales answers use the same totals as Reports, state their dates and location, and never call what is left after product cost profit. Trends are local calculations, not live external searches. Orders (10 per page), products and capacity (15), ingredients (20) and recipes (4) are paged.
 - Eleven proposal tools, listed below. Owners and managers get nine. Employees get three: campaign drafts, waste, and marking a confirmed order ready. Object ownership and the existing workspace action permissions are checked independently of the tool menu.
 
 | Tool | What it can propose |
@@ -123,6 +124,8 @@ At those rates $10 covers roughly 6,000 to 9,000 typical messages, or about 1,00
 Run `npm run typecheck`, `npm test`, or just `npx tsx --conditions=import --test tests/workspace-assistant.test.ts tests/assistant-tools.test.ts tests/assistant-safety.test.ts` and `npx tsx --test tests/stores/*.test.ts`. The second command is separate because the `mongodb` package can't load under `--conditions=import`. The tests use synthetic actors, `MemoryWorkspaceStore`, a fake Responses provider and `tests/helpers/FakeMongo.ts`, an in-process stand-in that is not a real MongoDB server. They cover protocol shape, isolated reads, malicious input, role changes, invalid targets, concurrent approval, dismissal, expiry, replay, stale writes, export privacy and failure handling. Local Chromium smoke checks use a mock ChatKit element and mock same-origin API, not a real account.
 
 Local check on 2026-12-26: the real ChatKit CDN frame loaded with `local-dev` and completed a starter prompt, a follow-up, a proposal preview and a confirmed save against the actual handler, using an in-memory bakery and a fake model. This found that ChatKit sends `quoted_text: ""` on ordinary messages; the server accepts only that empty value and still rejects real quotes. Signed-out localhost requests returned 401 and cross-origin requests 403. A database ping succeeded without reading records. The live Responses call was rejected with HTTP 401, so live model replies and tool calls remain unverified, as do a signed-in session and assistant storage on the real database.
+
+**Local smoke on 2026-12-28** (synthetic in-memory bakery only): live Responses `answer()` with `get_bakery_profile` succeeded (`store:false`, two round-trips, correct weekly order goal). `/v1/models` returned 200 for the configured key. Dev server at `http://localhost:3000` redirected unsigned `/workspace/assistant` to sign-in (307); assistant POSTs returned 401 same-origin and 403 cross-origin with `Cache-Control: no-store`. Database `ping` only. `CHATKIT_DOMAIN_KEY` was a registered platform key (not `local-dev`); assistant config still enabled. Signed-in ChatKit in the browser was not re-run in this pass.
 
 Local check on 2026-12-27, with a made-up bakery, a scripted model and a fake email provider: an employee marked an order ready from the review card and sent its email, and a used-up monthly budget showed its message. One live call to `gpt-6-luna` was tried and rejected with HTTP 401 (`invalid_api_key`). The key was replaced later that day.
 

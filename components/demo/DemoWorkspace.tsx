@@ -1,34 +1,27 @@
 'use client'
 
-import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { EarlyAccess } from '@/components/early-access/EarlyAccess'
+import { PageTabs } from '@/components/workspace/shell/PageTabs'
 import { WorkspaceShell } from '@/components/workspace/shell/WorkspaceShell'
 import { WorkspaceBackendProvider, type WorkspaceBackend } from '@/components/workspace/backend'
-import { OtherConnections } from '@/components/workspace/OtherConnections'
-import { WorkspaceCampaignForm } from '@/components/workspace/WorkspaceCampaignForm'
-import { WorkspaceCatalogForm } from '@/components/workspace/WorkspaceCatalogForm'
-import { KitchenHistory, KitchenIngredients, KitchenRecipes } from '@/components/workspace/WorkspaceKitchenForm'
-import { BakeryReport, Recommendations, Today } from '@/components/workspace/WorkspaceOverview'
-import { WorkspaceProductionList } from '@/components/workspace/WorkspaceProductionList'
-import { WorkspaceRequestInbox } from '@/components/workspace/WorkspaceRequestInbox'
-import { WorkspaceSalesImport } from '@/components/workspace/WorkspaceSalesImport'
-
-import { createDemoAssistant, type DemoAssistant } from '@/lib/demo/assistant'
-import { createDemoWorld, demoRequest, readDemo, type DemoView, type DemoWorld } from '@/lib/demo/backend'
+import { createDemoAssistant } from '@/lib/demo/assistant'
+import { createDemoWorld, demoRequest, readDemo, type DemoView } from '@/lib/demo/backend'
 import type { EarlyAccessContact } from '@/lib/earlyAccess/contact'
-import { workspaceNavigation } from '@/lib/workspace/navigation'
-import { AssistantExample } from './AssistantExample'
-import { AREA_SECTION, demoNavigation, SECTIONS, sectionFromHash, TOUR, type Section } from './sections'
+import { currentGroup, workspaceNavigation } from '@/lib/workspace/navigation'
+import { DemoSection, type Demo } from './DemoSection'
+import { demoLink, demoNavigation, sectionFromHash, TOUR, type Section } from './sections'
 import styles from './demo.module.css'
 
 const GROUPS = demoNavigation(workspaceNavigation('owner'))
 
-type Demo = { id: number; world: DemoWorld; assistant: DemoAssistant; view: DemoView }
+// "visit" goes up with every link that carries details, so the section starts again with them.
+type Place = { section: Section; query: string; visit: number }
 
 export function DemoWorkspace({ earlyAccess }: { earlyAccess: EarlyAccessContact | null }) {
   const [demo, setDemo] = useState<Demo | null>(null)
   const [failed, setFailed] = useState(false)
-  const [section, setSection] = useState<Section>('overview')
+  const [{ section, query, visit }, setPlace] = useState<Place>({ section: 'overview', query: '', visit: 0 })
   const [revision, setRevision] = useState(0)
   const [step, setStep] = useState<number | null>(null)
   const [notice, setNotice] = useState('')
@@ -64,14 +57,18 @@ export function DemoWorkspace({ earlyAccess }: { earlyAccess: EarlyAccessContact
   useEffect(() => {
     const runs = started
     void start()
-    const follow = () => {
-      const next = sectionFromHash(window.location.hash)
-      if (!next) return
-      moved.current = true
-      setSection(next)
+    const open = () => {
+      const { hash } = window.location
+      const next = sectionFromHash(hash)
+      if (!next) return false
+      const details = hash.split('?')[1] ?? ''
+      setPlace((current) => ({ section: next, query: details, visit: current.visit + (details ? 1 : 0) }))
+      return true
     }
-    const first = sectionFromHash(window.location.hash)
-    if (first) setSection(first)
+    const follow = () => {
+      if (open()) moved.current = true
+    }
+    open()
     window.addEventListener('hashchange', follow)
     return () => {
       runs.current++
@@ -79,17 +76,16 @@ export function DemoWorkspace({ earlyAccess }: { earlyAccess: EarlyAccessContact
     }
   }, [start])
 
-  const focusSection = useCallback(() => {
+  // Only when the section changes. Links inside one, such as #manual-draft, are left to the browser.
+  useEffect(() => {
+    if (!moved.current) return
     const heading = content.current?.querySelector<HTMLElement>('h1')
-    heading?.scrollIntoView({ block: 'start' })
+    const part = window.location.hash.slice(1).split('?')[0]
+    const target = content.current?.querySelector(`#${CSS.escape(part)}`) ?? heading
+    target?.scrollIntoView({ block: 'start' })
     // The tour keeps focus in its own panel.
     if (!touring.current) heading?.focus({ preventScroll: true })
-  }, [])
-
-  // Links inside a section, such as #manual-draft, are left to the browser.
-  useEffect(() => {
-    if (moved.current) focusSection()
-  }, [section, focusSection])
+  }, [section, visit])
 
   useEffect(() => {
     if (step === null) return
@@ -109,6 +105,8 @@ export function DemoWorkspace({ earlyAccess }: { earlyAccess: EarlyAccessContact
       }
       return response
     },
+    link: demoLink,
+    photoSrc: (photoId) => world?.photos.get(photoId) ?? '',
     // The signed-in orders page reloads after a change. Here the lists start again instead.
     refresh: () => setRevision((value) => value + 1),
   }), [world, id, show])
@@ -138,9 +136,11 @@ export function DemoWorkspace({ earlyAccess }: { earlyAccess: EarlyAccessContact
     endTour()
   }
 
+  const page = section === 'assistant' ? '#overview' : `#${section}`
+  const group = currentGroup(GROUPS, page)
   return (
     <WorkspaceShell
-      groups={GROUPS} current={SECTIONS.find(({ id: name }) => name === section)?.group} bakery="Sample Street Bakery"
+      groups={GROUPS} current={group?.id} bakery="Sample Street Bakery"
       className={styles.demo}
       note="Sample Street Bakery is made up"
       foot={<><a href="/">About DoughForge</a><a href="#early-access">Get early access</a></>}
@@ -154,6 +154,7 @@ export function DemoWorkspace({ earlyAccess }: { earlyAccess: EarlyAccessContact
         </div>
       }
     >
+      <PageTabs group={group} current={page} />
       <main id="main-content" className={step === null ? undefined : styles.touring}>
         <noscript><p>This demo runs in your browser and needs JavaScript. You can still <a href="/">read about DoughForge</a>.</p></noscript>
         <p role="status" className={notice ? 'ok' : styles.empty}>{notice}</p>
@@ -161,7 +162,7 @@ export function DemoWorkspace({ earlyAccess }: { earlyAccess: EarlyAccessContact
         <div ref={content} key={demo?.id} className={styles.content}>
           {demo ? (
             <WorkspaceBackendProvider value={backend}>
-              <DemoSection section={section} demo={demo} revision={revision} />
+              <DemoSection key={`${section} ${visit}`} section={section} query={query} demo={demo} revision={revision} />
             </WorkspaceBackendProvider>
           ) : failed ? null : <><h1 tabIndex={-1}>Bakery workspace demo</h1><p>Setting up the sample bakery…</p></>}
         </div>
@@ -183,94 +184,4 @@ export function DemoWorkspace({ earlyAccess }: { earlyAccess: EarlyAccessContact
       )}
     </WorkspaceShell>
   )
-}
-
-function Heading({ children }: { children: ReactNode }) {
-  return <h1 tabIndex={-1}>{children}</h1>
-}
-
-function DemoSection({ section, demo: { world, view, assistant }, revision }: { section: Section; demo: Demo; revision: number }) {
-  const { snapshot, report, production, todo, emailResults } = view
-  switch (section) {
-    case 'overview':
-    case 'assistant': return <>
-      <Heading>Welcome to {snapshot.bakery.name}</Heading>
-      <Today items={todo.map((item) => ({ ...item, href: AREA_SECTION[item.area] }))} />
-      <AssistantExample assistant={assistant} />
-    </>
-    case 'orders': return <>
-      <Heading>Requests and pickups</Heading>
-      <p>Confirm an order or mark it ready to see the email a customer would get. Nothing is sent from this demo.</p>
-      <div className="card" id="requests">
-        <WorkspaceRequestInbox key={revision} requests={snapshot.requests} canWrite canMarkReady emailOn emailResults={emailResults} />
-      </div>
-    </>
-    case 'kitchen': return <>
-      <Heading>Kitchen</Heading>
-      <p>See what to make, and record deliveries and waste. Recording a delivery doesn’t pay or order from a supplier.</p>
-      <div className="card">
-        <h2>Ingredients</h2>
-        <KitchenIngredients ingredients={snapshot.ingredients} canWrite canRecordWaste today={world.today} />
-      </div>
-      <details>
-        <summary>What to make</summary>
-        <div className="card"><WorkspaceProductionList initial={production} locations={snapshot.locations} /></div>
-      </details>
-      <details>
-        <summary>Recipes</summary>
-        <div className="card">
-          <KitchenRecipes
-            catalog={snapshot.catalog} ingredients={snapshot.ingredients} recipes={snapshot.recipes} canWrite
-            productsHref="#catalog" ingredientsHref="#kitchen"
-          />
-        </div>
-      </details>
-      <details>
-        <summary>Stock history</summary>
-        <div className="card"><KitchenHistory events={snapshot.inventoryEvents} /></div>
-      </details>
-    </>
-    case 'catalog': return <>
-      <Heading>Products</Heading>
-      <p>Change a price, cost or daily limit for each location. Photo uploads are turned off in the demo.</p>
-      <div className="card">
-        <WorkspaceCatalogForm items={snapshot.catalog} locations={snapshot.locations} canWrite campaignsHref="#campaigns" />
-      </div>
-    </>
-    case 'campaigns': return <>
-      <Heading>Campaigns</Heading>
-      <p>Choose a product to fill in a draft from a template, or write your own. Nothing is sent or posted.</p>
-      <div className="card">
-        <WorkspaceCampaignForm campaigns={snapshot.campaigns} catalog={snapshot.catalog} canApprove productsHref="#catalog" />
-      </div>
-      <div className="card">
-        <h2>Ideas from your sales</h2>
-        <Recommendations recommendations={snapshot.recommendations} />
-      </div>
-    </>
-    case 'sales': return <>
-      <Heading>Sales and reports</Heading>
-      <BakeryReport report={report} />
-      <div className="card" id="sales-import">
-        <h2>Import sales</h2>
-        <p>Use the sample file to see how an import is checked before it’s saved. If you choose a file of your own, it’s read in this tab and isn’t uploaded.</p>
-        <WorkspaceSalesImport rows={snapshot.sales} canImport sample={world.sampleCsv} />
-      </div>
-    </>
-
-    case 'connections': return <>
-      <Heading>Connections</Heading>
-      <p>Bring in information from the other tools your bakery uses. This is where each one stands today.</p>
-      <section className="card" aria-label="Square">
-        <h2>Square</h2>
-        <p><strong>In testing</strong></p>
-        <p>We’re testing a connection that brings in sales from Square. You can’t connect an account from this demo.</p>
-      </section>
-      <OtherConnections links={{ sales: '#sales', campaigns: '#campaigns' }} />
-    </>
-    default: {
-      const exhaustive: never = section
-      return exhaustive
-    }
-  }
 }

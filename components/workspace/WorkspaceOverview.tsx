@@ -1,7 +1,10 @@
 import { AreaTag } from '@/components/workspace/Area'
+import { SalesLines } from '@/components/workspace/SalesReport'
 import type { TodayItem } from '@/lib/workspace/dailyWork'
+import { PRODUCT_COST_NOTE } from '@/lib/workspace/productCost'
 import { formatCents } from '@/lib/workspace/sales'
-import type { LocalBakeryReport, LocalRecommendations, LocalReportContributionStatus } from '@/lib/workspace/types'
+import { dateSpan } from '@/lib/workspace/salesReport'
+import type { DateSpan, LocalBakeryReport, LocalRecommendations } from '@/lib/workspace/types'
 
 // Read-only parts of the workspace, shared by the signed-in pages and the public demo.
 
@@ -19,94 +22,88 @@ export function Today({ items }: { items: TodayItem[] }) {
   )
 }
 
-export function Recommendations({ recommendations }: { recommendations: LocalRecommendations }) {
+export function Recommendations({ recommendations, reportsHref }: { recommendations: LocalRecommendations; reportsHref: string }) {
+  const { sales } = recommendations
+  const unsold = recommendations.items.filter(({ catalogItemId }) => !sales.lines.some((line) => line.catalogItemId === catalogItemId))
   return (
     <>
-      <p>{recommendations.goalNote}</p>
+      <p><strong>Last 7 days, {dateSpan(sales.startDate, sales.endDate)}</strong></p>
+      {recommendations.goalNotes.map((note) => <p key={note}>{note}</p>)}
       {recommendations.unavailable.map((note) => <p key={note} className="muted">{note}</p>)}
-      {recommendations.items.length ? (
+      {sales.rows ? (
         <>
-          <ul className="rows">
+          <SalesLines summary={sales} label="Imported sales in the last 7 days" />
+          {sales.lines.some(({ costCents }) => costCents !== null) ? <p className="muted">{PRODUCT_COST_NOTE}</p> : null}
+          {unsold.length ? <p className="muted">No sales in these dates: {unsold.map(({ name }) => name).join(', ')}.</p> : null}
+        </>
+      ) : <p>No imported sales in these dates.</p>}
+      <p><a href={reportsHref}>See other dates in Reports</a></p>
+      {recommendations.items.length ? (
+        <details className="quiet">
+          <summary>When to post</summary>
+          <ul>
             {recommendations.items.map((item) => (
-              <li key={`${item.catalogItemId ?? 'sales'}-${item.name}`}>
-                <strong>{item.name}</strong> · {item.salesQuantity} sold · {formatCents(item.salesRevenueCents)}
-                {' · '}
-                {item.marginStatus === 'ok' && item.unitMarginCents != null ? `$${(item.unitMarginCents / 100).toFixed(2)} profit each` : item.marginNote}
-              </li>
+              <li key={`${item.catalogItemId ?? 'sales'}-${item.name}`}><strong>{item.name}</strong>: {item.postingWindow}</li>
             ))}
           </ul>
-          <details className="quiet">
-            <summary>When to post</summary>
-            <ul>
-              {recommendations.items.map((item) => (
-                <li key={`${item.catalogItemId ?? 'sales'}-${item.name}`}><strong>{item.name}</strong>: {item.postingWindow} {item.sampleNote}</li>
-              ))}
-            </ul>
-          </details>
-        </>
+        </details>
       ) : null}
     </>
   )
 }
 
-function contributionLabel(status: LocalReportContributionStatus, contributionCents: number | null, knownContributionCents: number | null): string {
-  switch (status) {
-    case 'ok':
-      return `${formatCents(contributionCents ?? 0)} is left after what your products cost to make.`
-    case 'partial':
-      return `${formatCents(knownContributionCents ?? 0)} is left after costs, counting only products with a cost saved.`
-    case 'unavailable':
-      return 'Add what each product costs to make, and you’ll see what’s left after costs.'
-    default: {
-      const exhaustive: never = status
-      return exhaustive
-    }
-  }
-}
-
+const covering = (span: DateSpan | null) => span ? dateSpan(span.from, span.to) : 'none yet'
 export function BakeryReport({ report }: { report: LocalBakeryReport }) {
+  const { covers, profit, repeatSales, lostOrders, adSpend, hoursSaved } = report
   return (
     <div className="card">
       <h2>How your bakery is doing</h2>
+      <p>These cover everything recorded here so far.</p>
       <dl className="numbers">
-        <div><dt>Sales</dt><dd>{formatCents(report.profit.itemRevenueCents)}</dd></div>
-        <div><dt>Repeat customers</dt><dd>{report.repeatSales.repeatCustomerCount}</dd></div>
-        <div><dt>Orders you missed</dt><dd>{report.lostOrders.lostOrderCount}</dd></div>
-        <div><dt>Ad spend</dt><dd>${((report.adSpend.cents ?? 0) / 100).toFixed(2)}</dd></div>
+        <div><dt>Sales, all dates</dt><dd>{formatCents(profit.itemRevenueCents)}</dd></div>
+        <div><dt>Repeat customers, all orders</dt><dd>{repeatSales.repeatCustomerCount}</dd></div>
+        <div><dt>Orders you missed, all dates</dt><dd>{lostOrders.lostOrderCount}</dd></div>
+        <div><dt>Ad spend, all dates</dt><dd>{formatCents(adSpend.cents ?? 0)}</dd></div>
       </dl>
-      <p>{contributionLabel(report.profit.contributionStatus, report.profit.contributionCents, report.profit.knownContributionCents)}</p>
+      <ul>
+        <li>Imported sales: {formatCents(profit.importedSalesRevenueCents)} ({covering(covers.importedSales)})</li>
+        <li>Completed DoughForge orders: {formatCents(profit.completedRequestItemRevenueCents)} ({covering(covers.completedOrders)})</li>
+      </ul>
+      {covers.importedSales && covers.completedOrders ? <p>If you also ring up DoughForge orders on your register, they’re counted twice here.</p> : null}
+      {profit.completedRequestDeliveryFeeCents ? <p>{formatCents(profit.completedRequestDeliveryFeeCents)} in delivery fees isn’t included.</p> : null}
+      <p>{profit.contributionNote}</p>
+      {profit.knownContributionCents === null ? null : <p className="muted">This uses what each sale brought in and the product cost saved now. {PRODUCT_COST_NOTE}</p>}
       <details className="quiet">
-      <summary>Repeat customers and how these are worked out</summary>
-      <p className="muted">These are estimates from the products, sales, orders and drafts saved here.</p>
-      <p className="muted">{report.profit.contributionNote} {report.adSpend.note}</p>
-      <p>
-        Repeat orders {report.repeatSales.repeatOrderCount}
-        {' · '}
-        Declined {report.lostOrders.declinedCount}
-        {' · '}
-        Waitlisted and never confirmed {report.lostOrders.waitlistedNeverConfirmedCount}
-      </p>
-      <p className="muted">{report.lostOrders.note} {report.repeatSales.importedSalesNote}</p>
-      {report.repeatSales.customers.length > 0 ? (
-        <ul>
-          {report.repeatSales.customers.map((customer) => (
-            <li key={customer.email}>
-              {customer.customerNames.join(', ') || 'Repeat customer'} · {customer.email} · {customer.orderCount} confirmed or completed orders
-            </li>
-          ))}
-        </ul>
-      ) : <p className="muted">No repeat customers on confirmed or completed requests yet.</p>}
-      <p>
-        Estimated hours saved {report.hoursSaved.estimatedHoursSaved}
-        {' · '}
-        Drafts {report.hoursSaved.campaignDraftsSaved}
-        {' · '}
-        Production-list dates {report.hoursSaved.productionListDates}
-        {' · '}
-        Completed orders {report.hoursSaved.completedOrders}
-      </p>
-      <p className="muted">{report.hoursSaved.formula} {report.hoursSaved.note}</p>
-      {report.unavailable.map((note) => <p key={note} className="muted">{note}</p>)}
+        <summary>Repeat customers and how these are worked out</summary>
+        <p className="muted">{adSpend.note} Dates: {covering(covers.adSpend)}.</p>
+        <p>
+          Repeat orders {repeatSales.repeatOrderCount}
+          {' · '}
+          Declined {lostOrders.declinedCount}
+          {' · '}
+          Waitlisted and never confirmed {lostOrders.waitlistedNeverConfirmedCount}
+        </p>
+        <p className="muted">{lostOrders.note} {repeatSales.importedSalesNote}</p>
+        {repeatSales.customers.length > 0 ? (
+          <ul>
+            {repeatSales.customers.map((customer) => (
+              <li key={customer.email}>
+                {customer.customerNames.join(', ') || 'Repeat customer'} · {customer.email} · {customer.orderCount} confirmed or completed orders
+              </li>
+            ))}
+          </ul>
+        ) : <p className="muted">No one has ordered twice yet.</p>}
+        <p>
+          Estimated hours saved {hoursSaved.estimatedHoursSaved}
+          {' · '}
+          Drafts {hoursSaved.campaignDraftsSaved}
+          {' · '}
+          Days with orders {hoursSaved.productionListDates}
+          {' · '}
+          Completed orders {hoursSaved.completedOrders}
+        </p>
+        <p className="muted">{hoursSaved.formula} {hoursSaved.note}</p>
+        {report.unavailable.map((note) => <p key={note} className="muted">{note}</p>)}
       </details>
     </div>
   )

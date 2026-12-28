@@ -4,16 +4,21 @@
 
 ### Workspace demo (`/demo`)
 
-Visitors try the signed-in workspace with a made-up bakery, Sample Street Bakery. No account is needed.
+Visitors try the signed-in workspace with a made-up bakery, Sample Street Bakery. No account is needed. It is the only demo: the Studio closed on December 27, 2026, and its links lead here. See [Where the Studio went](workspace-layout.md#where-the-studio-went).
 
-- **Same screens and rules.** `components/demo/DemoWorkspace.tsx` shows the real order, kitchen, product, campaign, report and sales-import components. They run on `lib/workspace/service.ts` with the in-memory store, all inside the visitor's tab.
-- **Temporary.** Changes last until the page is reloaded, closed or reset. Nothing is saved in the browser.
-- **Try it:** confirm an order and see the email, mark it ready, record waste, change a price, read a report, check a sample sales file, or confirm an example assistant change.
+- **Same screens and rules.** `components/demo/DemoWorkspace.tsx` uses the same menu, tabs and page names as the workspace, and shows the real order, kitchen, product, cookie cutter, Recipe Lab, campaign, calendar, photo, trends, report and sales-import components. They run on `lib/workspace/service.ts` with the in-memory store, all inside the visitor's tab.
+- **Temporary.** Changes last until the page is reloaded, closed or reset. Nothing is saved in the browser. Photos a visitor adds stay in the tab.
+- **Links.** `#campaigns`, `#calendar`, `#reminders`, `#photos`, `#popular`, `#videos`, `#planner`, `#ideas`, `#cutter`, `#recipe-lab` and the other sections in `components/demo/sections.ts` open directly.
+- **Trends, events and videos** show real public readings from the same public addresses as before. An event search sends the ZIP code and distance the visitor typed.
+- **Not in the demo:** Bakery site, most Settings pages and bakery specialties. The pictures in `public/demo/` were drawn for it.
+- **Try it:** confirm an order and see the email, mark it ready, record waste, change a price, add a photo, plan a post, read a report for either of the two made-up locations, check a sample sales file, or confirm an example assistant change.
 - **Assistant.** The questions and replies are written in advance and labelled as an example. No AI runs. The proposal and review card use the same code as the real assistant.
+- **Campaigns** says Facebook and Instagram aren't connected, so posts are copied and shared by hand. The signed-in Campaigns page says the same.
+- **One demo bakery.** `/demo` and `/shop` both use Sample Street Bakery in Exampleville. `tests/plain-claims.test.ts` fails if they drift apart.
 - **Connections** shows where each one stands: Square in testing, Toast by file upload, and Google, Facebook and Instagram not available yet. Update `components/demo/DemoWorkspace.tsx` and `components/workspace/OtherConnections.tsx` when that changes.
-- **Tour.** Five optional steps. Escape closes it and returns to the button that opened it.
+- **Tour.** Six optional steps. Escape closes it and returns to the button that opened it.
 
-**How it is kept separate.** Workspace components call `useWorkspaceBackend()` (`components/workspace/backend.tsx`) instead of `fetch`. The signed-in pages use the normal routes. The demo supplies `lib/demo/backend.ts`, which answers in the tab and returns "This isn't part of the demo" for anything it doesn't know. There is no demo account and no exception in workspace sign-in. The page still sends a page view, and the early access form sends a request when someone submits it.
+**How it is kept separate.** Workspace components call `useWorkspaceBackend()` (`components/workspace/backend.tsx`) instead of `fetch`. The signed-in pages use the normal routes. The demo supplies `lib/demo/backend.ts`, which answers in the tab and returns "This isn't part of the demo" for anything it doesn't know. There is no demo account and no exception in workspace sign-in. The page still sends a page view, reads the public trend feeds, asks for a drawing if someone uses **Generate with AI** in the cookie cutter, and sends the early access form when someone submits it.
 
 `next.config.js` gives browser bundles small stand-ins for the Node modules that `lib/` uses (`lib/demo/browser/`). Servers keep the real modules.
 
@@ -32,7 +37,7 @@ Until it opens, visitors see "Opening soon" and no form. It opens only when all 
 
 Pages read these when the site is built, so redeploy after a change. The server checks again on every request. Both use `openEarlyAccess()` in `lib/earlyAccess/gate.ts`.
 
-The form doesn't wait for the company or the legal review. It has its own notice (`components/early-access/EarlyAccessNotice.tsx`), folded under "How we use your details" below the button: who collects the details, what and why, the marketing choice, how long they are kept, and the address to email for removal. While `LEGAL` in `lib/legal.ts` has no effective date, the notice calls the privacy page a draft. Update the notice if the form or its storage changes.
+The form doesn't wait for the company or the legal review. The owner had the "How we use your details" section removed from the form on December 27 to keep it short. The same facts are on `/privacy`, linked in the footer, which is still marked as a draft. Update that page if the form or its storage changes.
 
 **Confirmation email.** Joining sends one short email from `AUTH_EMAIL_FROM`, with replies to hello@doughforge.com. It's built in `lib/earlyAccess/welcome.ts`:
 
@@ -75,7 +80,7 @@ The form doesn't wait for the company or the legal review. It has its own notice
 | --- | --- |
 | Storage | `earlyAccessRequests`, one record per lower-cased email. It is site-wide, so it isn't part of any bakery's export or deletion. |
 | Repeat requests | The first answers stay, because emails aren't verified and a stranger could otherwise change them. A repeat can only add marketing agreement, never undo an opt-out. The reply is the same for new and known emails. |
-| Kept for | 24 months (`RETENTION_MONTHS`), then MongoDB deletes it. This was 12, which could have ended soon after launch. The form and privacy page read the same number. |
+| Kept for | 24 months (`RETENTION_MONTHS`), then MongoDB deletes it. This was 12, which could have ended soon after launch. The privacy page reads the same number. |
 | Limits | 5 an hour per connection and 500 a day in total, counted in the database so all servers share them. IP addresses are stored only as a keyed code. |
 | Failure | The visitor is told it couldn't be confirmed. We never say a request was saved unless the database returned it. If the database doesn’t answer, the reply comes within about 8 seconds, before Vercel’s limit. |
 | Emails | One confirmation, described above. The record keeps when it was last tried and how it went. Booking a demo sends its own. |
@@ -114,8 +119,8 @@ Better Auth has a similar option, `callbackURL`. Our pages don't send it, and Be
 
 ## Tests
 
-- `tests/public-demo.test.ts`: demo actions with the network blocked, what the demo code can import, the browser stand-ins, and that workspace routes still check who is signed in.
-- `tests/stores/early-access.test.ts`: the opening rules, the notice, consent versions, unsubscribing, validation, limits across servers, repeat requests, storage failures, owner access and what the export includes.
+- `tests/public-demo.test.ts`: demo actions with the network blocked, including campaigns, photos, ideas and reminders, what the demo code can import, the browser stand-ins, and that workspace routes still check who is signed in.
+- `tests/stores/early-access.test.ts`: the opening rules, consent wording and versions, unsubscribing, validation, limits across servers, repeat requests, storage failures, owner access and what the export includes.
 - `tests/stores/early-access-confirmation.test.ts`: the exact email, sending once, trying again, failures and the switches, each limit, the same reply and timing for everyone, and the emailed demo link. `tests/stores/admin.test.ts` covers **Send again**.
 - `tests/stores/demo-booking.test.ts`: see [Demo booking](demo-booking.md).
 - `tests/sign-up-by-invitation.test.ts`: what the sign-up and sign-in pages say with invite-only and early access on or off.

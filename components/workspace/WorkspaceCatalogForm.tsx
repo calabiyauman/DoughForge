@@ -4,6 +4,9 @@ import { useRouter } from 'next/navigation'
 import { FormEvent, useEffect, useState } from 'react'
 import { useWorkspaceBackend } from '@/components/workspace/backend'
 import { FormHeading } from '@/components/workspace/FormHeading'
+import { PHOTO_TYPES, usePhotoUpload } from '@/components/workspace/marketing/usePhotoUpload'
+import { LEFT_AFTER_COST, PRODUCT_COST_NOTE } from '@/lib/workspace/productCost'
+import { formatCents } from '@/lib/workspace/sales'
 import type { CatalogItem, ItemFulfillment, Location } from '@/lib/workspace/types'
 import { typedCents, typedNumber } from '@/lib/workspace/typedNumber'
 
@@ -50,7 +53,8 @@ export function WorkspaceCatalogForm({
   campaignsHref: string
 }) {
   const router = useRouter()
-  const { request, refresh = router.refresh } = useWorkspaceBackend()
+  const { request, refresh = router.refresh, photoSrc } = useWorkspaceBackend()
+  const upload = usePhotoUpload()
   const [saved, setSaved] = useState('')
   const [catalog, setCatalog] = useState(items)
   const [open, setOpen] = useState(false)
@@ -104,16 +108,14 @@ export function WorkspaceCatalogForm({
     if (!file) return
     setPending(true)
     setError('')
-    const form = new FormData()
-    form.set('file', file)
-    const response = await request('/api/workspace/photos', { method: 'POST', body: form })
-    const payload = await response.json()
-    setPending(false)
-    if (!response.ok) {
-      setError(payload.error || 'Could not upload the photo.')
-      return
+    try {
+      const photo = await upload(file)
+      setDraft((current) => ({ ...current, photoId: photo.id }))
+    } catch (problem) {
+      setError((problem as Error).message)
+    } finally {
+      setPending(false)
     }
-    setDraft((current) => ({ ...current, photoId: payload.photo.id }))
   }
 
   async function onSubmit(event: FormEvent) {
@@ -209,8 +211,8 @@ export function WorkspaceCatalogForm({
               />
             </label>
           )}
-          <label className="file">Photo<input type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => void uploadPhoto(event.target.files?.[0])} /></label>
-          {draft.photoId ? <img className="thumb" src={`/api/workspace/photos/${draft.photoId}`} alt="Product photo preview" /> : null}
+          <label className="file">Photo<input type="file" accept={PHOTO_TYPES} onChange={(event) => void uploadPhoto(event.target.files?.[0])} /></label>
+          {draft.photoId ? <img className="thumb" src={photoSrc(draft.photoId)} alt="Product photo preview" /> : null}
           <label>Description for customers<textarea value={draft.description} onChange={(event) => setDraft((current) => ({ ...current, description: event.target.value }))} rows={3} /></label>
           <label className="agree">
             <input type="checkbox" checked={draft.listedOnShop} onChange={(event) => setDraft((current) => ({ ...current, listedOnShop: event.target.checked }))} />
@@ -272,14 +274,15 @@ export function WorkspaceCatalogForm({
           <p>{canWrite ? 'Add your first one. A name and a price are enough to start, and you can fill in the rest later.' : 'They’ll show up here once an owner or manager adds them.'}</p>
         </div>
       ) : null}
+      {catalog.some(({ costCents }) => costCents != null) ? <p className="muted">{PRODUCT_COST_NOTE}</p> : null}
       <ul className="rows">
         {catalog.map((item) => (
           <li key={item.id} className="entry">
-            {item.photoId ? <img className="thumb" src={`/api/workspace/photos/${item.photoId}`} alt="" /> : null}
+            {item.photoId ? <img className="thumb" src={photoSrc(item.photoId)} alt="" /> : null}
             <div>
               <strong>{item.name}</strong> · ${(item.priceCents / 100).toFixed(2)}
               <small>
-                {item.listedOnShop ? 'On your shop' : 'Not on your shop'}{item.seasonal ? ' · seasonal' : ''} · {capacitySummary(item)} · {item.leadTimeHours} hours’ notice{item.costCents == null ? '' : ` · costs $${(item.costCents / 100).toFixed(2)} to make`}
+                {item.listedOnShop ? 'On your shop' : 'Not on your shop'}{item.seasonal ? ' · seasonal' : ''} · {capacitySummary(item)} · {item.leadTimeHours} hours’ notice{item.costCents == null ? '' : ` · costs ${formatCents(item.costCents)} to make, ${formatCents(item.priceCents - item.costCents)} ${LEFT_AFTER_COST}`}
               </small>
             </div>
             {canWrite ? <div className="buttons"><button type="button" className="secondary" aria-label={`Edit ${item.name}`} onClick={() => startEdit(item)}>Edit</button></div> : null}

@@ -15,9 +15,9 @@ const groups = [
  * @param {HTMLElement} host
  * @param {ReturnType<typeof validateProfile>} initial
  * @param {(profile: ReturnType<typeof validateProfile>, form: HTMLFormElement|null) => Promise<void>} save No form when an import is being saved.
- * @param {{sources?: import('./panel.js').ImportSource[], preferences?: HTMLElement|null}} [options]
+ * @param {{sources?: import('./panel.js').ImportSource[]}} [options]
  */
-export function mountEditor(host, initial, save, { sources = [], preferences = null } = {}) {
+export function mountEditor(host, initial, save, { sources = [] } = {}) {
   const editor = node('div', '', 'bs-editor bs-stack')
   const form = node('form', '', 'bs-form')
   form.autocomplete = 'off'
@@ -31,7 +31,7 @@ export function mountEditor(host, initial, save, { sources = [], preferences = n
   const message = status()
   const notice = status()
   notice.className = 'bs-ok'
-  const submit = action(preferences ? 'Save preferences' : 'Save business settings', true)
+  const submit = action('Save business settings', true)
   submit.type = 'submit'
   const showDirty = () => { message.textContent = 'Unsaved changes'; message.className = '' }
   form.oninput = () => { showDirty(); notice.textContent = '' }
@@ -45,7 +45,7 @@ export function mountEditor(host, initial, save, { sources = [], preferences = n
       const input = fieldInput(key)
       input.name = key
       input.value = initial.values[key] || ''
-      input.required = key === 'name' || (key === 'contact' && !!preferences)
+      input.required = key === 'name'
       input.placeholder = String(placeholder || (linkFields.includes(key) ? 'https://' : ''))
       const origin = node('small', attribution[key] ? `From ${attribution[key]}` : '')
       input.oninput = () => { delete attribution[key]; origin.textContent = '' }
@@ -55,7 +55,6 @@ export function mountEditor(host, initial, save, { sources = [], preferences = n
     }
     body.append(section)
   }
-  if (preferences) body.append(preferences)
   const bar = node('div', '', 'bs-actions bs-save')
   bar.append(message, submit)
   body.append(bar)

@@ -111,33 +111,6 @@
   margin: 2px 0 0;
 }
 
-.notice {
-  padding-top: 16px;
-  border-top: 1px solid var(--rule);
-  color: var(--quiet);
-  font-size: 15px;
-  overflow-wrap: anywhere;
-}
-
-.notice summary {
-  padding: 10px 0;
-  color: var(--ink);
-  font: 650 15px/1.6 var(--face);
-  cursor: pointer;
-}
-
-.section .panel .notice ul {
-  display: grid;
-  gap: 6px;
-  margin: 8px 0 12px;
-  padding: 0;
-  list-style: none;
-}
-
-.notice strong {
-  color: var(--ink);
-}
-
 .trap {
   position: absolute;
   left: -9999px;

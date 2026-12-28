@@ -11,7 +11,7 @@ Experimental local event tracking for DoughForge and DoughForge-hosted bakery si
 - Order started
 - Order completed
 
-DoughForge homepage, demo, Studio, sign-up, sign-in, privacy, terms, cookie cutter, Recipe Lab, sample shop, sample site, and signed-in workspace page views are recorded as platform or bakery events. Live `/shop/[slug]` and `/site/[slug]` page views are tenant-scoped from the public slug.
+DoughForge homepage, demo, sign-up, sign-in, privacy, terms, cookie cutter, Recipe Lab, sample shop, sample site, and signed-in workspace page views are recorded as platform or bakery events. Live `/shop/[slug]` and `/site/[slug]` page views are tenant-scoped from the public slug.
 
 Sign-up is recorded after a successful local account creation. Onboarding complete, campaign draft saved, order started, and order completed are recorded by the workspace after those local flows succeed. Public intake accepts page views only.
 

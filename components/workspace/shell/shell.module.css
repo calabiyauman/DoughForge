@@ -52,6 +52,7 @@
 }
 
 .logo svg { flex: none; width: 34px; height: 34px; }
+.logo img { flex: none; width: 40px; height: 40px; object-fit: contain; background: white; border-radius: 10px; box-shadow: 0 0 0 1px var(--rule); }
 .logo span { min-width: 0; }
 
 .logo small {

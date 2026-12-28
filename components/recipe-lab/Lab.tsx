@@ -1,12 +1,14 @@
 'use client'
 
 import { useState } from 'react'
+import { useWorkspaceBackend } from '@/components/workspace/backend'
 import { INGREDIENT_UNITS, type IngredientUnit as Unit } from '@/lib/workspace/types'
 import { amount, batchCost, convert, lineCost, parseDraft, wholePacks } from '@/lib/workspace/recipeLab'
 
-import { matchLine, blank, readList, readQuote, type Stock, type Row } from '@/lib/workspace/labAssistant'
+import { matchLine, blank, readList, readQuote, videoMethod, videoNotesText, type Stock, type Row, type VideoNotes } from '@/lib/workspace/labAssistant'
 type Product={id:string;name:string;priceCents:number;exists:boolean}
-type Props={topic:string;video:string;bakeryId?:string;ai:boolean;stock:Stock[];catalog:Product[]}
+// "bakeryId" is set when this person can save recipes, and "signedIn" when they have an account.
+type Props={topic:string;video:string;bakeryId?:string;signedIn?:boolean;ai:boolean;stock:Stock[];catalog:Product[]}
 const money=(n:number|null|undefined)=>n==null?'—':n.toLocaleString('en-US',{style:'currency',currency:'USD'})
 
 async function frame(file:File) {
@@ -23,8 +25,11 @@ async function frame(file:File) {
   return result
 }
 
-export function Lab({topic,video,bakeryId,ai,stock,catalog}:Props) {
+export function Lab({topic,video,bakeryId,signedIn,ai,stock,catalog}:Props) {
+  const {request:send}=useWorkspaceBackend()
   const [notes,setNotes]=useState(topic), [image,setImage]=useState('')
+  // Filled in when someone starts from a video. "notes" is then just the name.
+  const [seen,setSeen]=useState<VideoNotes>({makes:'',ingredients:'',steps:'',oven:''})
   const [rows,setRows]=useState([blank()]), [method,setMethod]=useState('')
   const [units,setUnits]=useState('12'), [sale,setSale]=useState(''), [target,setTarget]=useState('50')
   const [minutes,setMinutes]=useState('0'), [rate,setRate]=useState('0'), [extras,setExtras]=useState('0')
@@ -66,6 +71,14 @@ export function Lab({topic,video,bakeryId,ai,stock,catalog}:Props) {
     setEditing(null)
     window.scrollTo(0,0)
   }
+  function costNotes() {
+    const parsed=readList((seen.makes.trim()?`Makes ${seen.makes.trim()}\n`:'')+seen.ingredients)
+    if (!parsed) return setMessage('Put each ingredient on its own line with an amount and unit, like 250 g flour or 2 each eggs. “How many it makes” should be a number.')
+    const steps=videoMethod(seen)
+    start(parsed.lines.map(line=>matchLine(line,stock)),parsed.count)
+    setMethod(steps)
+    if(steps.length>500)setMessage('Your steps are longer than 500 characters. Shorten them before you save.')
+  }
   function paste() {
     const parsed=readList(topic&&notes.startsWith(topic+'\n')?notes.slice(topic.length):notes)
     if (!parsed) return setMessage('Use one ingredient per line, like 250 g flour or 2 each eggs. Include Makes 12 for the yield. No lines were imported.')
@@ -92,9 +105,9 @@ export function Lab({topic,video,bakeryId,ai,stock,catalog}:Props) {
       const draft=action!=='save'
       const body=action==='revise'?{bakeryId,notes:change,image:'',current:{method,yieldQuantity:Number(units),
         ingredients:rows.map(({name,unit,quantity})=>({name,unit,quantity:Number(quantity)}))}}:
-        draft?{bakeryId,notes:notes.trim()||'Suggest a test recipe for this bakery photo.',image}:{bakeryId,catalogItemId:product,notes:method,yieldQuantity:Number(units),
+        draft?{bakeryId,notes:(video?videoNotesText(notes,seen):notes.trim())||'Suggest a test recipe for this bakery photo.',image}:{bakeryId,catalogItemId:product,notes:method,yieldQuantity:Number(units),
         ingredients:details.map(d=>({ingredientId:d.item?.id,quantity:d.quantity}))}
-      const response=await fetch('/api/workspace/'+(draft?'recipe-lab':'recipes'),{
+      const response=await send('/api/workspace/'+(draft?'recipe-lab':'recipes'),{
         method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
       const data=await response.json()
       if (!response.ok) return setMessage(data.error||'Check your inputs and try again.')
@@ -121,29 +134,40 @@ export function Lab({topic,video,bakeryId,ai,stock,catalog}:Props) {
   const status=(busy||message)&&<p className="lab-status" role="status">{busy?'Working…':message} <button disabled={busy} onClick={()=>setMessage('')}>Dismiss</button></p>
   if(!active)return <fieldset disabled={busy} className="lab-start">
     <span className="eyebrow">Recipe Lab</span>
-    <h1>What are you baking?</h1>
-    {video&&<a href={'https://www.youtube.com/watch?v='+video} target="_blank" rel="noreferrer">Rewatch the inspiration on YouTube ↗</a>}
+    <h1 tabIndex={-1}>{video?'Write down what you see':'What are you baking?'}</h1>
+    {video&&<>
+      <p>Watch the video and note what you see. {ai?'DoughForge drafts a recipe from your notes and picture.':'Then work out what a batch costs.'} DoughForge doesn’t watch the video.</p>
+      <a href={'https://www.youtube.com/watch?v='+video} target="_blank" rel="noreferrer">Open the video on YouTube ↗</a>
+    </>}
     <section className="composer">
-      <textarea aria-label="Baking idea or ingredients" rows={4} maxLength={3000} value={notes}
+      {video?<div className="lab-notes">
+        <label>What is it?<input value={notes} maxLength={200} onChange={e=>setNotes(e.target.value)}/></label>
+        <label>Ingredients and amounts<textarea rows={5} maxLength={1200} value={seen.ingredients} placeholder={'One on each line\n250 g flour\n2 each eggs'} onChange={e=>setSeen({...seen,ingredients:e.target.value})}/></label>
+        <label>Steps and times<textarea rows={4} maxLength={1200} value={seen.steps} placeholder="Cream butter and sugar 3 minutes. Chill 30 minutes. Bake 12 minutes." onChange={e=>setSeen({...seen,steps:e.target.value})}/></label>
+        <div className="lab-grid">
+          <label>Oven temperature<input value={seen.oven} maxLength={60} placeholder="350°F" onChange={e=>setSeen({...seen,oven:e.target.value})}/></label>
+          <label>How many it makes<input value={seen.makes} maxLength={5} inputMode="numeric" placeholder="12" onChange={e=>setSeen({...seen,makes:e.target.value})}/></label>
+        </div>
+      </div>:<textarea aria-label="Baking idea or ingredients" rows={4} maxLength={3000} value={notes}
         onChange={e=>setNotes(e.target.value)}
-        placeholder={ai?'Try “Make 24 cinnamon rolls with a maple glaze” or paste a recipe.':'Paste ingredients, one per line.\nMakes 12\n250 g flour\n2 each eggs'}/>
+        placeholder={ai?'Try “Make 24 cinnamon rolls with a maple glaze” or paste a recipe.':'Paste ingredients, one per line.\nMakes 12\n250 g flour\n2 each eggs'}/>}
       <div className="lab-actions">
         {ai&&<label key={String(!!image)} className="attach">{image?'Change photo':'+ Add photo'}<input type="file" accept="image/jpeg,image/png,image/webp" onChange={async e=>{
           const input=e.target, file=input.files?.[0]
           setImage('')
           if(!file)return
           setBusy(true)
-          try {setImage(await frame(file));setMessage('Frame ready.')}
+          try {setImage(await frame(file));setMessage('Photo added.')}
           catch {input.value='';setMessage('Select a smaller JPG, PNG or WebP under 10 MB.')}
           finally {setBusy(false)}
         }}/></label>}
         {image&&<button className="quiet" onClick={()=>{setImage('');setMessage('')}}>Remove photo</button>}
-        <button className={ai?'quiet':''} onClick={paste}>Use ingredient list</button>
-        {ai&&<button disabled={!notes.trim()&&!image} onClick={()=>request('draft')}>Draft my recipe →</button>}
+        <button className={ai?'quiet':''} onClick={video?costNotes:paste}>{video?'Work out the cost':'Use ingredient list'}</button>
+        {ai&&<button disabled={!(video?seen.ingredients.trim()||seen.steps.trim():notes.trim())&&!image} onClick={()=>request('draft')}>Draft my recipe →</button>}
       </div>
     </section>
-    {ai?<p>Drafting sends your text and optional photo to OpenAI. Use a photo you can share. API charges may apply.</p>:
-      <p>{bakeryId?'AI is unavailable here.':<a href={'/sign-in?next='+encodeURIComponent(next)}>Sign in for AI drafts from an idea or photo</a>} · Paste a list to calculate costs here.</p>}
+    {ai?<p>Drafting sends your text and optional photo to OpenAI. Use a photo you can share.</p>:
+      <p>{!bakeryId&&!signedIn&&<><a href={'/sign-in?next='+encodeURIComponent(next)}>Sign in for AI drafts from your notes or a photo</a> · </>}You type in what you pay for each ingredient.</p>}
     <div className="lab-actions">
       <button className="quiet" onClick={example}>Try a cookie example</button>
       <button className="quiet" onClick={()=>{start([blank()],'');setEditing(0)}}>Start from scratch</button>
@@ -153,19 +177,19 @@ export function Lab({topic,video,bakeryId,ai,stock,catalog}:Props) {
 
   return <>
     <fieldset disabled={busy}>
-      <div className="lab-actions"><span className="eyebrow">{sample?'Example · Illustrative prices':'Recipe Lab · Test batch'}</span>
+      <div className="lab-actions"><span className="eyebrow">{sample?'Example · Made-up prices':'Recipe Lab · Test batch'}</span>
       <button className="quiet" onClick={()=>{if(confirm('Discard this worksheet and start again?'))window.location.reload()}}>Start over</button></div>
       <h1>{sample?'Peanut butter cookies':chosen?.name||(readList(notes)?'Your test batch':'')||notes.split('\n')[0].slice(0,64)||'Your test batch'}</h1>
-      {video&&!sample&&<a target="_blank" rel="noreferrer" href={'https://www.youtube.com/watch?v='+video}>Watch source ↗</a>}
+      {video&&!sample&&<a target="_blank" rel="noreferrer" href={'https://www.youtube.com/watch?v='+video}>Open the video on YouTube ↗</a>}
       <div className="lab-grid">
         {field('Sellable units',units,setUnits)}{field('Price per unit ($)',sale,setSale)}
       </div>
       {totals?<><dl className="lab-grid">
         <div><dt>Cost per unit</dt><dd>{money(totals.each)}</dd></div>
         <div><dt>Price for {target}% margin</dt><dd>{money(totals.suggested)}</dd></div>
-        <div><dt>Batch contribution</dt><dd>{money(totals.contribution)}</dd></div>
+        <div><dt>Left after batch costs</dt><dd>{money(totals.contribution)}</dd></div>
       </dl>
-      <p>{money(totals.total)} per batch · {money(cash)} for whole packs{totals.margin!==null?' · '+totals.margin.toFixed(1)+'% margin':''}. Assumes all units sell.</p>
+      <p>{money(totals.total)} per batch · {money(cash)} for whole packs{totals.margin!==null?' · '+totals.margin.toFixed(1)+'% margin':''}. Assumes all units sell. Batch costs are the ingredients, labor and other costs you enter here.</p>
       {(!Number(minutes)||!Number(rate)||!Number(extras))&&<p>Includes {money(Number(minutes)*Number(rate)/60)} labor and {money(Number(extras))} other costs. Review before pricing.</p>}</>:null}
       {current&&editing===null&&<section className="lab-question" key={missing}>
         <span className="eyebrow">{countMissing} {countMissing===1?'ingredient needs':'ingredients need'} review</span>
@@ -200,6 +224,7 @@ export function Lab({topic,video,bakeryId,ai,stock,catalog}:Props) {
       {undo&&<button className="quiet" onClick={()=>{start(undo.rows,undo.units);setMethod(undo.method);setUndo(null)}}>Undo recipe revision</button>}
       <section>
         <h2>Ingredients · {money(totals?.ingredients)}</h2>
+        {!sample&&<p>Prices are what you type in{stock.length?', or what you’ve saved with your ingredients':''}.</p>}
         {rows.map((row,i)=>{
           const {item,previous,cost,quantity,packs,comparison,short}=details[i]
           return <article key={i} id={'line-'+i}>

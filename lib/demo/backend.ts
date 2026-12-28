@@ -5,16 +5,18 @@ import {
 import { EMAIL_KINDS, type EmailStatus } from '@/lib/orderEmail/types'
 import { todayItems } from '@/lib/workspace/dailyWork'
 import { WorkspaceError, WorkspaceNotFoundError, WorkspaceValidationError } from '@/lib/workspace/errors'
-import { parseSalesImportInput } from '@/lib/workspace/salesImport'
+import { parseIdeaInput, parseReminderAnswer } from '@/lib/workspace/marketing'
+import { parseSalesImportInput, parseSalesLocation } from '@/lib/workspace/salesImport'
 import {
-  addCatalogItem, addIngredient, approveCampaignDraft, confirmSalesImport, generateCampaignDraft, getBakeryReport, getProductionList,
-  getWorkspaceSnapshot, previewSalesImport, recordIngredientPurchase, recordIngredientWaste, saveCampaignDraft, saveRecipe,
-  updateCatalogItem, updateIngredient,
+  addCatalogItem, addIngredient, answerReminder, approveCampaignDraft, confirmSalesImport, deleteCampaign, deleteIdea, deletePhoto, describePhoto,
+  generateCampaignDraft, getBakeryReport, getProductionList, getWorkspaceSnapshot, previewSalesImport, recordIngredientPurchase, recordIngredientWaste,
+  saveCampaignDraft, saveIdea, saveRecipe, setSalesImportLocation, updateCatalogItem, updateIngredient, uploadCatalogPhoto,
 } from '@/lib/workspace/service'
 import {
-  parseCampaignDraftInput, parseCatalogItemInput, parseIngredientInput, parseInventoryEventInput, parseMarketingDraftInput,
+  parseCampaignDraftInput, parseCatalogItemInput, parseCatalogPhotoUpload, parseIngredientInput, parseInventoryEventInput, parseMarketingDraftInput, parsePhotoCaption,
   parseProductionDate, parseProductionLocationId, parseRecipeInput, parseRequestStatus, parseStockCorrection,
 } from '@/lib/workspace/validation'
+import { unrestricted } from '@/public/bakery-specialties/preferences.js'
 import { createSampleBakery, DEMO_ACTOR, DEMO_REPLY_TO, DEMO_SENDER, type SampleBakery } from './sample'
 
 // The public demo's whole backend. It runs in the visitor's tab, on the same rules as the
@@ -63,7 +65,7 @@ function parseKind(value: unknown) {
 }
 
 // Follows the routes in app/api/workspace that the demo's components use.
-async function answer({ store, emails }: DemoWorld, method: string, url: URL, body: Record<string, unknown>): Promise<unknown> {
+async function answer({ store, emails, photos, membership }: DemoWorld, method: string, url: URL, body: Record<string, unknown>): Promise<unknown> {
   const [area, id = '', action = ''] = url.pathname.replace('/api/workspace/', '').split('/')
   const actor = DEMO_ACTOR
   switch (`${method} ${area}`) {
@@ -96,12 +98,37 @@ async function answer({ store, emails }: DemoWorld, method: string, url: URL, bo
       const expected = typeof body.expectedUpdatedAt === 'string' ? { updatedAt: body.expectedUpdatedAt } : undefined
       return { item: await updateCatalogItem(store, actor, id, parseCatalogItemInput(body), undefined, expected) }
     }
-    case 'POST photos': throw new WorkspaceValidationError(['Photo uploads are turned off in the demo.'])
+    case 'POST photos': {
+      if (!(body.file instanceof Blob)) throw new WorkspaceValidationError(['Choose a photo file to upload.'])
+      const photo = await uploadCatalogPhoto(store, actor, parseCatalogPhotoUpload(body.file.type, new Uint8Array(await body.file.arrayBuffer()), body.caption))
+      photos.set(photo.id, URL.createObjectURL(body.file))
+      return { photo }
+    }
+    case 'PATCH photos': return { photo: await describePhoto(store, actor, id, parsePhotoCaption(body.caption)) }
+    case 'DELETE photos':
+      await deletePhoto(store, actor, id)
+      return { deleted: true }
     case 'POST campaigns':
       if (action === 'approve') return { campaign: await approveCampaignDraft(store, actor, id) }
       if (id === 'generate') return generateCampaignDraft(store, actor, parseMarketingDraftInput(body))
       if (!id) return { campaign: await saveCampaignDraft(store, actor, parseCampaignDraftInput(body)) }
       break
+    case 'PATCH campaigns': return { campaign: await saveCampaignDraft(store, actor, parseCampaignDraftInput(body), { campaignId: id }) }
+    case 'DELETE campaigns':
+      await deleteCampaign(store, actor, id)
+      return { deleted: true }
+    case 'POST ideas': return { idea: await saveIdea(store, actor, parseIdeaInput(body)) }
+    case 'PATCH ideas': return { idea: await saveIdea(store, actor, parseIdeaInput(body), { ideaId: id }) }
+    case 'DELETE ideas':
+      await deleteIdea(store, actor, id)
+      return { deleted: true }
+    case 'POST reminders': return { answer: await answerReminder(store, actor, parseReminderAnswer(body)) }
+    case 'GET settings':
+      if (id === 'specialties') return { bakeryId: membership.bakeryId, editable: false, revision: 0, preferences: unrestricted() }
+      break
+    case 'PATCH sales':
+      await setSalesImportLocation(store, actor, parseSalesLocation(body))
+      return { ok: true }
     case 'POST sales': {
       const input = parseSalesImportInput(body)
       if (id === 'preview') return { preview: await previewSalesImport(store, actor, input) }
@@ -119,7 +146,7 @@ function reply(payload: unknown, status = 200): Response {
 // Stands in for fetch in the workspace components. Nothing leaves the tab.
 export async function demoRequest(world: DemoWorld, url: string, init: RequestInit = {}): Promise<Response> {
   try {
-    const body: unknown = typeof init.body === 'string' ? JSON.parse(init.body) : {}
+    const body: unknown = init.body instanceof FormData ? Object.fromEntries(init.body) : typeof init.body === 'string' ? JSON.parse(init.body) : {}
     // Copied, so a component can't change a saved record by holding on to it.
     return reply(await answer(world, init.method ?? 'GET', new URL(url, 'https://demo.invalid'), body as Record<string, unknown>))
   } catch (error) {

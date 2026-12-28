@@ -5,7 +5,6 @@ import { DemoDialog } from '@/components/demo-booking/DemoDialog'
 import { CONSENT_TEXT, CONSENT_VERSION } from '@/lib/earlyAccess/consent'
 import type { EarlyAccessContact } from '@/lib/earlyAccess/contact'
 import { TRAP_FIELD } from '@/lib/earlyAccess/types'
-import { EarlyAccessNotice } from './EarlyAccessNotice'
 import styles from './early-access.module.css'
 
 type DemoOffer = 'none' | 'open' | 'closed' | 'finished'
@@ -87,7 +86,6 @@ export function EarlyAccess({ contact }: { contact: EarlyAccessContact | null })
               <span>{CONSENT_TEXT} (Optional. You can join without this.)</span>
             </label>
             <button type="submit" disabled={sending}>{sending ? 'Sending…' : 'Join the early access list'}</button>
-            <EarlyAccessNotice contact={contact} className={styles.notice} />
           </form>
         ) : (
           <div className={styles.panel}>

@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
+import { useWorkspaceBackend } from '@/components/workspace/backend'
 import type { bakerySpecialties } from '@/lib/bakery-specialties/service'
 import { mountEditor } from '@/public/bakery-specialties/editor.js'
 import { recommend, unrestricted } from '@/public/bakery-specialties/preferences.js'
@@ -10,11 +11,12 @@ type Settings = Awaited<ReturnType<typeof bakerySpecialties>>
 const url = '/api/workspace/settings/specialties'
 
 function useSettings() {
+  const { request } = useWorkspaceBackend()
   const [settings, setSettings] = useState<Settings>()
   const [error, setError] = useState('')
   useEffect(() => {
     const controller = new AbortController()
-    fetch(url, { cache: 'no-store', signal: controller.signal })
+    request(url, { cache: 'no-store', signal: controller.signal })
       .then(async response => {
         const data = await response.json()
         if (controller.signal.aborted) return
@@ -23,11 +25,12 @@ function useSettings() {
       })
       .catch(() => { if (!controller.signal.aborted) setError('Unable to load specialties. Check your connection.') })
     return () => controller.abort()
-  }, [])
+  }, [request])
   return { settings, error }
 }
 
 export default function BakerySpecialties({ bakeryId }: { bakeryId: string }) {
+  const { request } = useWorkspaceBackend()
   const { settings: saved, error } = useSettings()
   const settings = saved?.bakeryId === bakeryId ? saved : undefined
   const host = useRef<HTMLDivElement>(null)
@@ -35,15 +38,15 @@ export default function BakerySpecialties({ bakeryId }: { bakeryId: string }) {
     if (!settings?.editable || !host.current) return
     let revision = settings.revision
     mountEditor(host.current, settings.preferences, async preferences => {
-      const response = await fetch(url, {
+      const response = await request(url, {
         method: 'PUT', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ bakeryId, revision, preferences }),
       })
       const data = await response.json()
       if (!response.ok) throw Error(data.error || 'Could not save specialties.')
       revision = data.revision
-    }, false)
-  }, [settings, bakeryId])
+    })
+  }, [settings, bakeryId, request])
   return <section id="bakery-specialties">
     {error || (saved && !settings) ? <p role="alert">{error || 'Workspace changed.'} Reload to try again.</p> :
       !settings ? <p role="status">Loading specialties…</p> :

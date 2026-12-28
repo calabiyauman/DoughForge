@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { MemoryWorkspaceStore } from '../lib/workspace/memoryStore'
 import { KAY_AND_ROSE_PILOT_FIXTURE } from '../lib/workspace/pilotFixture'
+import { addCalendarDays } from '../lib/trends/dates'
 import { buildLocalRecommendations } from '../lib/workspace/recommendations'
 import {
   addCatalogItem,
@@ -24,7 +25,7 @@ test('local recommendations use bakery sales, costs, and posting windows', async
   assert.ok(rolls)
 
   const empty = await getWorkspaceSnapshot(store, owner)
-  assert.equal(empty?.recommendations.items.some((item) => item.marginStatus === 'unavailable'), true)
+  assert.equal(empty?.recommendations.items.every((item) => item.salesQuantity === 0), true)
   assert.equal(empty?.recommendations.unavailable.some((note) => note.includes('No imported sales')), true)
 
   await updateCatalogItem(store, owner, rolls.id, {
@@ -41,17 +42,21 @@ test('local recommendations use bakery sales, costs, and posting windows', async
     listedOnShop: rolls.listedOnShop,
     ctaLabel: rolls.ctaLabel,
   })
-  await importSalesCsv(store, owner, parseSalesCsv('item,quantity,revenue,date\nCinnamon rolls,12,48.00,2026-12-20\nMystery tart,2,18.00,2026-12-21'))
+  const today = empty?.recommendations.generatedForDate ?? ''
+  const [recent, older] = [addCalendarDays(today, -1), addCalendarDays(today, -7)]
+  await importSalesCsv(store, owner, parseSalesCsv(`item,quantity,revenue,date\nCinnamon rolls,12,48.00,${recent}\nMystery tart,2,18.00,${recent}\nCinnamon rolls,5,20.00,${older}`))
 
   const loaded = await getWorkspaceSnapshot(store, owner)
   const rollsRec = loaded?.recommendations.items.find((item) => item.name === 'Cinnamon rolls')
   const tartRec = loaded?.recommendations.items.find((item) => item.name === 'Mystery tart')
+  // The sales from seven days ago are outside the last 7 days, on the rows as well as in the total.
   assert.equal(rollsRec?.salesQuantity, 12)
-  assert.equal(rollsRec?.unitMarginCents, 250)
-  assert.equal(rollsRec?.marginStatus, 'ok')
+  assert.equal(loaded?.recommendations.sales.quantity, 14)
+  const rollsLine = loaded?.recommendations.sales.lines.find((line) => line.name === 'Cinnamon rolls')
+  assert.deepEqual([rollsLine?.priceCents, rollsLine?.costCents, rollsLine?.averagePriceCents], [400, 150, 400])
   assert.match(rollsRec?.postingWindow ?? '', /America\/New_York/)
   assert.equal(tartRec?.catalogItemId, null)
-  assert.equal(tartRec?.marginStatus, 'unavailable')
+  assert.equal(tartRec?.salesQuantity, 2)
 
   const other = await completeOnboarding(store, otherOwner, { ...KAY_AND_ROSE_PILOT_FIXTURE, name: 'Other Bakery' })
   const otherView = await getWorkspaceSnapshot(store, otherOwner)
@@ -163,6 +168,6 @@ test('recommendation helper stays honest when sales dates fall outside the last 
     soldOn: '2026-12-01',
     importedAt: '',
   }], new Date('2026-12-25T17:00:00Z'))
-  assert.equal(recommendations.lastSevenDaysQuantity, 0)
-  assert.equal(recommendations.items[0]?.salesQuantity, 4)
+  assert.equal(recommendations.sales.quantity, 0)
+  assert.deepEqual(recommendations.items, [])
 })

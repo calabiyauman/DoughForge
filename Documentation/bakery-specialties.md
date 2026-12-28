@@ -27,11 +27,8 @@ business listing. Imported profile text never changes these choices.
 
 - Shared matching and form: `public/bakery-specialties/`. Keep the preset mapping
   aligned with `lib/trends/topics.ts` and the holiday extras in `lib/trends/planner.ts`.
-- Studio: `public/studio.html` mounts `demo-bakery-specialties` beside business
-  settings and applies preferences in `readings()` after search and sort.
-  `public/trend-planner.js` applies them in `comparison()` and keeps original
-  campaign row indices. The demo uses only the browser's
-  `doughforge.studio-demo.specialties.v1` local storage key, never private settings.
+- The demo doesn't include specialties. The browser-only copy closed with the Studio
+  on December 27, 2026.
 - Private workspace: `app/workspace/settings/page.tsx` mounts `BakerySpecialties`;
   `app/workspace/trends/page.tsx` uses `useSpecialtyTopics` for holiday readings.
   Specialty values are never sent to public trend endpoints. If settings fail to
@@ -51,10 +48,10 @@ business listing. Imported profile text never changes these choices.
 
 `tests/bakery-specialties.test.ts` covers sorting, filtering, name validation,
 topic coverage, unavailable readings, authorization, tenant isolation and stale
-writes using fixtures. Run alongside the trend-planner, workspace-trends and
+writes using fixtures. Run alongside the trend planner, workspace-trends and
 trends-intelligence tests. Typecheck with `npm run typecheck -- --incremental false`.
 
-Checked the Studio flow with isolated synthetic readings at 360px: saving,
+Before it closed, the Studio flow was checked with isolated synthetic readings at 360px: saving,
 returning to Settings, Radar filtering, Show all, a no-match holiday, the correct
 campaign draft after filtering, and clearing preferences. No live account or
 database was used. Before release, verify a signed-in save and reload against a

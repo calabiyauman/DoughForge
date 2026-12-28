@@ -15,7 +15,7 @@ const fail=(error:string,status:number)=>Response.json({error},{status})
 export async function POST(request:Request) {
   if (request.headers.get('content-type')?.split(';')[0]!=='application/json' ||
       request.headers.get('sec-fetch-site')==='cross-site') return fail('Use Recipe Lab to start a draft.',403)
-  if (Number(request.headers.get('content-length'))>1100000) return fail('Choose a smaller frame.',413)
+  if (Number(request.headers.get('content-length'))>1100000) return fail('Choose a smaller picture.',413)
   try {
     const actor=await requireWorkspaceActor()
     const body=await readJsonBody(request) as Record<string,unknown>|null
@@ -23,7 +23,7 @@ export async function POST(request:Request) {
     if (typeof bakeryId!=='string'||!bakeryId||typeof notes!=='string'||!notes.trim()||notes.length>3000||
         typeof image!=='string'||image.length>1000000||
         (image && !/^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]+=*$/.test(image))) {
-      return fail('Check the product notes and optional frame.',400)
+      return fail('Check your notes and picture.',400)
     }
     const current=body?.current==null?null:parseDraft(body.current)
     if (body?.current!=null&&!current) return fail('Check the recipe quantities and method before revising.',400)

@@ -3,7 +3,8 @@ import { analyticsEventIsRetained, analyticsRetentionCutoffIso, isAnalyticsEvent
 import { WorkspaceValidationError } from '@/lib/workspace/errors'
 import { normalizeBakery, normalizeCatalogItem, normalizeShopRequest } from '@/lib/workspace/profile'
 import { sanitizeBakeryAds } from '@/lib/workspace/ads'
-import { isCalendarDate } from '@/lib/workspace/validation'
+import { MAX_IDEAS, MAX_REMINDER_ANSWERS, parseCampaignPlan, parseIdeaInput } from '@/lib/workspace/marketing'
+import { isCalendarDate, PHOTO_TYPES } from '@/lib/workspace/validation'
 import { preferences } from '@/lib/trends/preferences'
 import {
   AD_SPEND_PLATFORMS,
@@ -37,6 +38,7 @@ import {
   type CampaignStatus,
   type CatalogItem,
   type CatalogPhoto,
+  type Idea,
   type Ingredient,
   type IngredientUnit,
   type InventoryEvent,
@@ -48,6 +50,7 @@ import {
   type Membership,
   type MembershipRole,
   type Recipe,
+  type ReminderAnswer,
   type RequestStatus,
   type SalesRow,
   type ShopRequest,
@@ -323,6 +326,7 @@ function parseBakery(value: unknown, expectedBakeryId: string): Bakery {
     defaultLeadTimeHours: typeof record.defaultLeadTimeHours === 'number' ? record.defaultLeadTimeHours : 24,
     storefront: parseStorefront(record.storefront, expectedBakeryId),
     ads: parseBakeryAds(record.ads),
+    logoId: typeof record.logoId === 'string' ? record.logoId : '',
     onboardingComplete: record.onboardingComplete !== false,
     createdAt: typeof record.createdAt === 'string' ? record.createdAt : new Date().toISOString(),
     updatedAt: typeof record.updatedAt === 'string' ? record.updatedAt : new Date().toISOString(),
@@ -372,7 +376,11 @@ function parseCampaign(value: unknown, expectedBakeryId: string, index: number):
   if (!isCampaignStatus(status)) {
     throw new WorkspaceValidationError([`campaigns[${index}].status is invalid.`])
   }
+  const issues: string[] = []
+  const plan = parseCampaignPlan(record, issues)
+  if (issues.length) throw new WorkspaceValidationError([`campaigns[${index}]: ${issues[0]}`])
   return {
+    ...plan,
     id: readString(record, 'id', `campaigns[${index}]`),
     bakeryId: expectedBakeryId,
     title: readString(record, 'title', `campaigns[${index}]`),
@@ -381,6 +389,34 @@ function parseCampaign(value: unknown, expectedBakeryId: string, index: number):
     createdBy: typeof record.createdBy === 'string' ? record.createdBy : '',
     createdAt: typeof record.createdAt === 'string' ? record.createdAt : new Date().toISOString(),
     updatedAt: typeof record.updatedAt === 'string' ? record.updatedAt : new Date().toISOString(),
+  }
+}
+
+function parseIdea(value: unknown, expectedBakeryId: string, index: number): Idea {
+  const record = asRecord(value, `ideas[${index}]`)
+  assertBakeryId(readString(record, 'bakeryId', `ideas[${index}]`), expectedBakeryId, `ideas[${index}]`)
+  return {
+    ...parseIdeaInput(record),
+    id: readString(record, 'id', `ideas[${index}]`),
+    bakeryId: expectedBakeryId,
+    createdBy: typeof record.createdBy === 'string' ? record.createdBy : '',
+    createdAt: typeof record.createdAt === 'string' ? record.createdAt : new Date().toISOString(),
+    updatedAt: typeof record.updatedAt === 'string' ? record.updatedAt : new Date().toISOString(),
+  }
+}
+
+function parseReminderAnswerRecord(value: unknown, expectedBakeryId: string, index: number): ReminderAnswer {
+  const label = `reminderAnswers[${index}]`
+  const record = asRecord(value, label)
+  assertBakeryId(readString(record, 'bakeryId', label), expectedBakeryId, label)
+  const until = readString(record, 'until', label)
+  if (!isCalendarDate(until)) throw new WorkspaceValidationError([`${label}.until must be a real calendar date in YYYY-MM-DD.`])
+  return {
+    id: readString(record, 'id', label),
+    bakeryId: expectedBakeryId,
+    key: readString(record, 'key', label),
+    until,
+    answeredAt: typeof record.answeredAt === 'string' ? record.answeredAt : new Date().toISOString(),
   }
 }
 
@@ -434,8 +470,11 @@ function parsePhoto(value: unknown, expectedBakeryId: string, index: number): Ca
   return {
     id: readString(record, 'id', `photos[${index}]`),
     bakeryId: expectedBakeryId,
-    contentType: typeof record.contentType === 'string' ? record.contentType : 'image/jpeg',
+    // Some photos are public, so an edited backup can't turn one into a web page.
+    contentType: typeof record.contentType === 'string' && PHOTO_TYPES.has(record.contentType) ? record.contentType : 'image/jpeg',
     byteSize: typeof record.byteSize === 'number' ? record.byteSize : 0,
+    ...(typeof record.caption === 'string' && record.caption && { caption: record.caption.slice(0, 120) }),
+    ...(typeof record.addedBy === 'string' && record.addedBy && { addedBy: record.addedBy }),
     createdAt: typeof record.createdAt === 'string' ? record.createdAt : new Date().toISOString(),
   }
 }
@@ -454,6 +493,7 @@ function parseSalesRow(value: unknown, expectedBakeryId: string, index: number):
     ...(typeof record.periodStart === 'string' && isCalendarDate(record.periodStart) && { periodStart: record.periodStart }),
     ...(typeof record.importKey === 'string' && { importKey: record.importKey }),
     ...(record.origin === 'square' && { origin: 'square' as const }),
+    ...(typeof record.locationId === 'string' && record.locationId && { locationId: record.locationId }),
     importedAt: typeof record.importedAt === 'string' ? record.importedAt : new Date().toISOString(),
   }
 }
@@ -685,6 +725,13 @@ export function buildBakeryRestoreSnapshot(
     item.photoId && !keptPhotoIds.has(item.photoId) ? { ...item, photoId: '' } : item
   ))
   const campaigns = asArray(record.campaigns ?? [], 'campaigns').map((entry, index) => parseCampaign(entry, expectedBakeryId, index))
+    .map((campaign) => campaign.photoId && !keptPhotoIds.has(campaign.photoId) ? { ...campaign, photoId: '' } : campaign)
+  // Backups made before December 27, 2026 don't have these.
+  const ideas = asArray(record.ideas ?? [], 'ideas').map((entry, index) => parseIdea(entry, expectedBakeryId, index))
+  const reminderAnswers = asArray(record.reminderAnswers ?? [], 'reminderAnswers').map((entry, index) => parseReminderAnswerRecord(entry, expectedBakeryId, index))
+  if (ideas.length > MAX_IDEAS || reminderAnswers.length > MAX_REMINDER_ANSWERS || new Set(reminderAnswers.map(({ key }) => key)).size !== reminderAnswers.length) {
+    throw new WorkspaceValidationError(['This backup has more saved ideas or reminders than a bakery can keep.'])
+  }
   const sales = asArray(record.sales ?? [], 'sales').map((entry, index) => parseSalesRow(entry, expectedBakeryId, index))
   const requests = asArray(record.requests, 'requests').map((entry, index) => parseRequest(entry, expectedBakeryId, index))
   const requestIds = new Set(requests.map((request) => request.id))
@@ -715,10 +762,12 @@ export function buildBakeryRestoreSnapshot(
   const analyticsEvents = parseAnalyticsEvents(record.analytics ?? { events: [] }, expectedBakeryId)
 
   const snapshot: BakeryTenantRestoreSnapshot = {
-    bakery,
+    bakery: bakery.logoId && !keptPhotoIds.has(bakery.logoId) ? { ...bakery, logoId: '' } : bakery,
     memberships,
     locations,
     campaigns,
+    ideas,
+    reminderAnswers,
     catalog: catalogWithPhotos,
     photos: keptPhotos,
     sales,
@@ -747,6 +796,8 @@ export function buildBakeryRestoreSnapshot(
         memberships: memberships.length,
         locations: locations.length,
         campaigns: campaigns.length,
+        ideas: ideas.length,
+        reminderAnswers: reminderAnswers.length,
         catalog: catalogWithPhotos.length,
         photos: photos.length,
         sales: sales.length,

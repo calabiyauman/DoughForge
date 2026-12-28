@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
-import { isLegalReady, LEGAL, legalMetadata } from '../lib/legal'
+import { isLegalReady, LEGAL, legalEmail, legalMetadata, missingLegalDetails } from '../lib/legal'
 
-const complete = { businessName: 'Example Bakery Tools', contactEmail: 'privacy@example.test', effectiveDate: '2027-02-01' }
+const complete = { businessName: 'Example Bakery Tools', businessNameApproved: true, contactEmail: 'privacy@example.test', effectiveDate: '2027-02-01', reviewed: true }
 
 test('legal pages stay drafts, hidden from search, until every detail is valid', () => {
   assert.equal(isLegalReady(complete), true)
-  for (const change of [{ businessName: ' ' }, { contactEmail: '' }, { contactEmail: 'not an email' }, { effectiveDate: '' }, { effectiveDate: '2027-02-31' }]) {
+  for (const change of [{ businessName: ' ' }, { businessNameApproved: false }, { reviewed: false }, { contactEmail: '' }, { contactEmail: 'not an email' }, { effectiveDate: '' }, { effectiveDate: '2027-02-31' }]) {
     const details = { ...complete, ...change }
     assert.equal(isLegalReady(details), false, JSON.stringify(change))
     assert.deepEqual(legalMetadata('Privacy', 'Text', details).robots, { index: false, follow: false })
@@ -15,8 +15,18 @@ test('legal pages stay drafts, hidden from search, until every detail is valid',
   assert.equal(legalMetadata('Privacy', 'Text', complete).robots, undefined)
 })
 
+test('the draft notice lists only what is missing, and the email shows without waiting for the rest', () => {
+  assert.deepEqual(missingLegalDetails(), ['a confirmed business name', 'an effective date', 'a lawyer’s review'])
+  assert.deepEqual(missingLegalDetails({ ...complete, contactEmail: '' }), ['a contact email'])
+  assert.equal(isLegalReady(), false)
+  assert.equal(legalEmail(), 'hello@doughforge.com')
+  assert.equal(legalEmail({ ...complete, contactEmail: 'nope' }), null)
+})
+
 test('no legal name, address or email has been invented', () => {
   assert.equal(LEGAL.effectiveDate, '')
+  assert.equal(LEGAL.businessNameApproved, false)
+  assert.equal(LEGAL.reviewed, false)
   for (const page of ['privacy', 'terms']) {
     const source = readFileSync(`app/${page}/page.tsx`, 'utf8')
     assert.doesNotMatch(source, /\b(?:LLC|Inc\.|Ltd|SOC ?2|GDPR|HIPAA|PCI|certified|compliant)\b|@[a-z]+\.[a-z]/i)

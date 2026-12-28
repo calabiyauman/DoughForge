@@ -23,6 +23,7 @@ export async function GET(_request: Request, { params }: { params: { slug: strin
         'Content-Type': stored.photo.contentType,
         'Cache-Control': 'public, max-age=300',
         'Content-Length': String(stored.photo.byteSize),
+        'X-Content-Type-Options': 'nosniff',
       },
     })
   } catch (error) {

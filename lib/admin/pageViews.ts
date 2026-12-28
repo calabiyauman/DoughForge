@@ -82,7 +82,8 @@ function areaOf({ path, surface }: EventGroup): string {
       switch (path) {
         case '/': return 'Home page'
         case '/demo': return 'Demo'
-        case '/studio.html': return 'Studio'
+        // Closed in December 2026. Its old links now open the demo or the workspace.
+        case '/studio.html': return 'Studio (closed)'
         case '/sign-up': return 'Sign-up'
         default: return 'Other DoughForge pages'
       }
@@ -137,7 +138,6 @@ export function pageViewReport(groups: EventGroup[], range: DateRange) {
       ({ source, medium, campaign }) => [source, medium, campaign].map(part => part || '–').join(' / '), 15
     ),
     devices: tally(views, ({ device }) => deviceLabel(device)),
-    studioViews: pageViews('/studio.html'),
     // How many times each step happened. Nothing links one step to the next person.
     funnel: [
       { label: 'Home page views', count: pageViews('/') },

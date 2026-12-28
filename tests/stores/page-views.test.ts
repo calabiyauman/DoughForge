@@ -2,7 +2,6 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import test from 'node:test'
-import { runInNewContext } from 'node:vm'
 import { daysIn, earliestDay, pageViewReport, parseRange } from '@/lib/admin/pageViews'
 import { visitDetails } from '@/lib/workspace/pageView'
 import { isBot, visitFrom } from '@/lib/workspace/pageVisit'
@@ -46,30 +45,9 @@ test('the browser never sends the full address a visitor came from', () => {
   assert.deepEqual(visitDetails('', ''), { referrer: '', source: undefined, medium: undefined, campaign: undefined })
 })
 
-test('the Studio script sends the same details as the rest of the site, and respects the owner’s mark', () => {
-  const run = (skip: string | null) => {
-    const sent: Array<{ url: string; options: { credentials: string; body: string } }> = []
-    runInNewContext(read('public/page-view.js'), {
-      URL, URLSearchParams, JSON,
-      document: { referrer: 'https://search.example/results?q=private' },
-      location: { pathname: '/studio.html', search: '?utm_source=news&x=1' },
-      localStorage: { getItem: () => skip },
-      fetch: async (url: string, options: { credentials: string; body: string }) => { sent.push({ url, options }) },
-    })
-    return sent
-  }
-  const [{ url, options }] = run(null)
-  assert.equal(url, '/api/analytics/events')
-  assert.equal(options.credentials, 'omit')
-  const body = JSON.parse(options.body)
-  assert.deepEqual(body.visit, JSON.parse(JSON.stringify(visitDetails('https://search.example/results?q=private', '?utm_source=news&x=1'))))
-  assert.equal(parsePublicAnalyticsIntake(body).path, '/studio.html')
-  assert.deepEqual(run('1'), [])
-  assert.throws(() => parsePublicAnalyticsIntake({ ...body, path: '/other.html' }))
-})
-
-test('Studio, privacy and terms each count one view', () => {
-  assert.equal(read('public/studio.html').split('<script src="/page-view.js" defer></script>').length, 2)
+test('privacy and terms each count one view, and old Studio links count none', () => {
+  assert.doesNotMatch(read('public/studio.html') + read('public/studio-forward.js'), /analytics/)
+  assert.throws(() => parsePublicAnalyticsIntake({ name: 'page_view', path: '/studio.html', surface: 'doughforge' }))
   for (const page of ['privacy', 'terms']) {
     assert.equal(read(`app/${page}/page.tsx`).split(`<FirstPartyAnalyticsBeacon path="/${page}" surface="doughforge" />`).length, 2)
     assert.equal(parsePublicAnalyticsIntake({ name: 'page_view', path: `/${page}`, surface: 'doughforge' }).path, `/${page}`)

@@ -1,7 +1,9 @@
 import { addCalendarDays } from '@/lib/trends/dates'
 import { MemoryWorkspaceStore } from '@/lib/workspace/memoryStore'
+import { planOf, writePosts } from '@/lib/workspace/marketing'
 import {
-  calendarDateInTimeZone, generateCampaignDraft, recordIngredientPurchase, recordIngredientWaste, saveRecipe, updateShopRequestStatus,
+  approveCampaignDraft, calendarDateInTimeZone, generateCampaignDraft, recordIngredientPurchase, recordIngredientWaste, saveCampaignDraft, saveIdea, saveRecipe,
+  updateShopRequestStatus,
 } from '@/lib/workspace/service'
 import type { RequestStatus, WorkspaceActor } from '@/lib/workspace/types'
 import { defaultHours } from '@/lib/workspace/validation'
@@ -35,6 +37,22 @@ const RECIPES: { product: ProductName; yields: number; notes: string; lines: [In
   { product: 'Sourdough loaf', yields: 20, notes: 'Mix the evening before.', lines: [['Bread flour', 10]] },
   { product: 'Cinnamon roll', yields: 24, notes: '', lines: [['Bread flour', 3], ['Butter', 1], ['Sugar', 1], ['Eggs', 6]] },
   { product: 'Celebration cake', yields: 1, notes: 'Two layers. Chill before finishing.', lines: [['Bread flour', 1], ['Butter', 1], ['Sugar', 1], ['Eggs', 8]] },
+]
+
+// Drawn for the demo, in public/demo.
+const PHOTOS: { file: string; caption: string; product: ProductName }[] = [
+  { file: 'loaf', caption: 'Sourdough on the board', product: 'Sourdough loaf' },
+  { file: 'croissants', caption: 'Croissants, fresh out', product: 'Butter croissant' },
+  { file: 'cinnamon-rolls', caption: 'Iced cinnamon rolls', product: 'Cinnamon roll' },
+  { file: 'cookies', caption: 'Cookies by the dozen', product: 'Chocolate chip cookie' },
+  { file: 'cake', caption: 'Birthday cake with candles', product: 'Celebration cake' },
+]
+
+const POSTS: { title: string; detail: string; days: number; time: string; photo: number; price: string; approved?: boolean }[] = [
+  { title: 'Fresh croissants this morning', detail: 'Butter croissants are out of the oven. Come early, they go fast.', days: 0, time: '08:00', photo: 1, price: '$4.25 each', approved: true },
+  { title: 'Cookie dozens for the weekend', detail: 'A dozen chocolate chip cookies, boxed and ready to share.', days: 3, time: '09:30', photo: 3, price: '$30 a dozen' },
+  // No price yet, so there's a reminder to show.
+  { title: 'Celebration cakes made to order', detail: 'Two layers, any message. Give us two days.', days: 5, time: '', photo: 4, price: '' },
 ]
 
 // Days from today. The reference customers see is the first eight characters of the ID.
@@ -96,8 +114,15 @@ export async function createSampleBakery(now = new Date()) {
     goals: { weeklyOrders: 40, weeklyRevenueCents: 400_000 }, voiceSample: '', defaultLeadTimeHours: 24,
   }, created)
 
+  const photos = new Map<string, string>()
+  const pictures = []
+  for (const { file, caption, product } of PHOTOS) {
+    const { id } = await store.createPhoto(bakery.id, { contentType: 'image/jpeg', bytes: new Uint8Array(1), caption }, created)
+    photos.set(id, `/demo/${file}.jpg`)
+    pictures.push({ id, name: product })
+  }
   for (const { sold: _sold, ...product } of PRODUCTS) {
-    await store.createCatalogItem(bakery.id, { ...product, photoUrl: '', photoId: '', fulfillment: 'both', listedOnShop: true }, created)
+    await store.createCatalogItem(bakery.id, { ...product, photoUrl: '', photoId: row(pictures, product.name).id, fulfillment: 'both', listedOnShop: true }, created)
   }
   const catalog = await store.listCatalog(bakery.id)
 
@@ -130,18 +155,37 @@ export async function createSampleBakery(now = new Date()) {
     for (const step of stepsTo(status)) await updateShopRequestStatus(store, DEMO_ACTOR, id, step)
   }
 
-  // Two weeks of daily totals, ending the day before the sample file starts.
-  await store.importSales(bakery.id, Array.from({ length: 14 }, (_, index) => index + 2).flatMap((ago) =>
+  // Two weeks of daily totals, ending the day before the sample file starts. Each location's
+  // sales are their own import, as they would be from two registers.
+  const sales = Array.from({ length: 14 }, (_, index) => index + 2).flatMap((ago) =>
     PRODUCTS.map(({ name, priceCents, sold }, position) => {
-      const quantity = Math.max(1, sold + (ago * 7 + position * 3) % 9 - 4)
-      return { itemName: name, quantity, revenueCents: quantity * priceCents, soldOn: day(-ago) }
-    })), created)
+      const total = Math.max(2, sold + (ago * 7 + position * 3) % 9 - 4)
+      const main = Math.round(total * 0.6)
+      return { itemName: name, priceCents, soldOn: day(-ago), split: [main, total - main] }
+    }))
+  for (const [index, location] of locations.entries()) {
+    await store.importSales(bakery.id, sales.map(({ itemName, priceCents, soldOn, split }) => (
+      { itemName, quantity: split[index], revenueCents: split[index] * priceCents, soldOn, locationId: location.id }
+    )), new Date(now.getTime() - (locations.length - index) * 60_000).toISOString())
+  }
 
   await generateCampaignDraft(store, DEMO_ACTOR, {
     catalogItemId: row(catalog, 'Cinnamon roll').id, ownerNote: 'Baked every Saturday morning.',
   })
 
-  return { store, membership, today, sampleCsv: sampleCsv(day(-1)) }
+  for (const { title, detail, days, time, photo, price, approved } of POSTS) {
+    const plan = planOf({
+      plannedOn: day(days), plannedTime: time, photoId: pictures[photo].id, price, pickup: 'Main Street, until we sell out', channels: ['facebook', 'instagram'],
+    })
+    const { id } = await saveCampaignDraft(store, DEMO_ACTOR, { title, detail, ...plan, posts: writePosts({ title, detail, plan, bakery: bakery.name }) })
+    if (approved) await approveCampaignDraft(store, DEMO_ACTOR, id)
+  }
+  await saveIdea(store, DEMO_ACTOR, {
+    name: 'Brown butter cookies', topic: 'Cookies', url: '', notes: 'Try browning half the butter and compare.', date: '',
+    test: { price: 3, a: { change: 'All plain butter', cost: 19.2, made: 24 }, b: { change: 'Half browned butter', cost: 22.8, made: 24 }, notes: 'B had more flavor and spread a little less.', pick: 'b' },
+  })
+
+  return { store, membership, today, photos, sampleCsv: sampleCsv(day(-1)) }
 }
 
 export type SampleBakery = Awaited<ReturnType<typeof createSampleBakery>>

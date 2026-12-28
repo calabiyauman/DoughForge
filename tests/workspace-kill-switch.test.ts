@@ -171,7 +171,7 @@ test('kill switch closes covered writes and public reads while workspace export 
 test('public marketing pages and demo shop stay available in source when the kill switch is unset', () => {
   const root = path.join(__dirname, '..')
   const home = readFileSync(path.join(root, 'app/page.tsx'), 'utf8')
-  const cutter = readFileSync(path.join(root, 'app/cutter/page.tsx'), 'utf8')
+  const cutter = readFileSync(path.join(root, 'components/cutter/CutterTool.tsx'), 'utf8')
   const shop = readFileSync(path.join(root, 'app/shop/page.tsx'), 'utf8')
   const liveShop = readFileSync(path.join(root, 'app/shop/[slug]/page.tsx'), 'utf8')
   const liveSite = readFileSync(path.join(root, 'app/site/[slug]/page.tsx'), 'utf8')

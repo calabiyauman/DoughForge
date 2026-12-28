@@ -20,6 +20,7 @@ body:has(.shop){margin:0;background:#fbfaf6;color:#202435}
 .shop .ok{color:#1d6b45}
 .shop .muted{color:#515665}
 .shop .shop-kicker{color:#354edb;font-weight:700;margin:0 0 8px}
+.shop .shop-kicker img{display:inline-block;width:48px;height:48px;margin-right:12px;object-fit:contain;vertical-align:middle;background:white;border-radius:12px;box-shadow:0 0 0 1px #e4e2d8}
 .shop .cart-lines{list-style:none;padding:0;margin:0;display:grid;gap:8px}
 .shop{overflow-x:clip;max-width:100%}
 .shop button{min-height:44px}

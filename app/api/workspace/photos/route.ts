@@ -16,7 +16,7 @@ export async function POST(request: Request) {
     if (!(file instanceof File)) {
       throw new WorkspaceValidationError(['Choose a photo file to upload.'])
     }
-    const upload = parseCatalogPhotoUpload(file.type, new Uint8Array(await file.arrayBuffer()))
+    const upload = parseCatalogPhotoUpload(file.type, new Uint8Array(await file.arrayBuffer()), form.get('caption'))
     const bakeryId = parseBakeryId(form.get('bakeryId'))
     const store = await getMongoWorkspaceStore()
     const photo = await uploadCatalogPhoto(store, actor, upload, bakeryId)

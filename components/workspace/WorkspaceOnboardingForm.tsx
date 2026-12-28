@@ -2,7 +2,7 @@
 
 import { FormEvent, useEffect, useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { KAY_AND_ROSE_PILOT_FIXTURE } from '@/lib/workspace/pilotFixture'
+import { SAMPLE_ONBOARDING } from '@/lib/workspace/sampleOnboarding'
 import { typedCents, typedNumber } from '@/lib/workspace/typedNumber'
 import { defaultHours } from '@/lib/workspace/validation'
 import { preferences, stateCodes, usRegion } from '@/lib/trends/preferences'
@@ -53,17 +53,17 @@ export function WorkspaceOnboardingForm({ initial }: { initial: WorkspaceSnapsho
     setHours(current => current.map((item, i) => i === index ? { ...item, ...patch } : item))
   }
 
-  function applyPilotFixture() {
-    setName('Sample Bakery')
-    setTimezone(KAY_AND_ROSE_PILOT_FIXTURE.timezone)
-    setTone(KAY_AND_ROSE_PILOT_FIXTURE.tone)
-    setPrimaryColor(KAY_AND_ROSE_PILOT_FIXTURE.branding.primaryColor)
-    setHours(KAY_AND_ROSE_PILOT_FIXTURE.hours)
-    setLocations(KAY_AND_ROSE_PILOT_FIXTURE.locations.map(locationForm))
-    setWeeklyOrders(String(KAY_AND_ROSE_PILOT_FIXTURE.goals.weeklyOrders))
-    setWeeklyRevenue(String((KAY_AND_ROSE_PILOT_FIXTURE.goals.weeklyRevenueCents / 100).toFixed(2)))
-    setVoiceSample(KAY_AND_ROSE_PILOT_FIXTURE.voiceSample)
-    setDefaultLeadTimeHours(String(KAY_AND_ROSE_PILOT_FIXTURE.defaultLeadTimeHours))
+  function applySample() {
+    setName(SAMPLE_ONBOARDING.name)
+    setTimezone(SAMPLE_ONBOARDING.timezone)
+    setTone(SAMPLE_ONBOARDING.tone)
+    setPrimaryColor(SAMPLE_ONBOARDING.branding.primaryColor)
+    setHours(SAMPLE_ONBOARDING.hours)
+    setLocations(SAMPLE_ONBOARDING.locations.map(locationForm))
+    setWeeklyOrders(String(SAMPLE_ONBOARDING.goals.weeklyOrders))
+    setWeeklyRevenue(String((SAMPLE_ONBOARDING.goals.weeklyRevenueCents / 100).toFixed(2)))
+    setVoiceSample(SAMPLE_ONBOARDING.voiceSample)
+    setDefaultLeadTimeHours(String(SAMPLE_ONBOARDING.defaultLeadTimeHours))
     setSeedSampleCatalog(false)
   }
 
@@ -222,7 +222,7 @@ export function WorkspaceOnboardingForm({ initial }: { initial: WorkspaceSnapsho
           {step < STEPS.length - 1 ? 'Continue' : pending ? 'Saving…' : 'Save bakery profile'}
         </button>
       </div>
-      {!initial && step === 0 ? <button type="button" className="secondary" onClick={applyPilotFixture}>Just looking? Fill in a sample bakery</button> : null}
+      {!initial && step === 0 ? <button type="button" className="secondary" onClick={applySample}>Just looking? Fill in a sample bakery</button> : null}
     </form>
   )
 }

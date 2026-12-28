@@ -5,13 +5,14 @@ import { assistantTools, executeProposal, runTool, type Proposal, type ToolConte
 import { WorkspaceForbiddenError, WorkspaceNotFoundError, WorkspaceValidationError } from '@/lib/workspace/errors'
 import { buildInvoiceFromRequest } from '@/lib/workspace/invoices'
 import { MemoryWorkspaceStore } from '@/lib/workspace/memoryStore'
+import { calendarDateInTimeZone } from '@/lib/workspace/service'
 import type { ShopRequest } from '@/lib/workspace/types'
 import { defaultHours } from '@/lib/workspace/validation'
 
 const now = '2026-05-01T00:00:00.000Z'
 const day = '2026-05-02'
 const actor = { userId: 'owner', name: 'PRIVATE Owner', email: 'owner@example.test' }
-const draft = { title: 'Saturday pastries', detail: 'Fresh from the oven!\nAvailable this weekend.' }
+const draft = { title: 'Saturday pastries', detail: 'Fresh from the oven!\nAvailable this weekend.', plannedOn: null }
 const stock = { name: 'Flour', unit: 'g' as const, onHandQuantity: 20, costPerUnitCents: null }
 const product = { name: 'Bun', priceCents: 325, costCents: 100, dailyCapacity: 10, leadTimeHours: 12 }
 
@@ -78,7 +79,7 @@ test('only allowed strict schemas are advertised; unknown tools and malformed or
   for (const detail of ['a@example.test', '617-555-1234', 'api key: not-a-key', 'x'.repeat(801)]) {
     await assert.rejects(runTool(ctx, 'propose_campaign_draft', { ...draft, detail }), WorkspaceValidationError)
   }
-  await assert.rejects(runTool(ctx, 'get_sales', { startDate: '2026-02-30', endDate: day }), WorkspaceValidationError)
+  await assert.rejects(runTool(ctx, 'get_sales', { period: null, startDate: '2026-02-30', endDate: day, locationId: null }), WorkspaceValidationError)
   await assert.rejects(runTool(ctx, 'get_bakery_profile', { bakeryId: 'x' }), WorkspaceValidationError)
 })
 
@@ -208,6 +209,34 @@ test('names are found in singular or plural and in any word order, without match
   for (const query of ['cinnamon buns', 'pies and rolls', '--']) assert.deepEqual(await find(query), [], query)
 })
 
+test('sales answers name their dates and location, and their parts add up without raw names', async () => {
+  const { ctx, store, bakery, locationId } = await seeded()
+  const { locations } = await store.updateBakery(bakery.id, {
+    ...bakery, locations: [{ name: 'Main', city: 'Boston', region: 'MA' }, { name: 'Harbor', city: 'Boston', region: 'MA' }],
+  }, now)
+  const harbor = locations.find(({ name }) => name === 'Harbor')!.id
+  const today = calendarDateInTimeZone(new Date(), bakery.timezone)
+  await store.importSales(bakery.id, [
+    { itemName: 'Bun', quantity: 2, revenueCents: 600, soldOn: today, locationId },
+    { itemName: 'PRIVATE imported row', quantity: 1, revenueCents: 100, soldOn: today, locationId: harbor },
+    { itemName: 'Bun', quantity: 50, revenueCents: 15000, soldOn: today, periodStart: '2026-01-01', locationId: harbor },
+  ], now)
+  type Answer = Record<string, any>
+  const ask = async (args: Answer) => (await runTool(ctx, 'get_sales', { period: null, startDate: null, endDate: null, locationId: null, ...args })).data as Answer
+  const week = await ask({ period: '7-days' })
+  assert.deepEqual([week.period, week.location, week.endDate, week.revenueCents, week.notCounted.revenueCents], ['Last 7 days', 'All locations', today, 700, 15000])
+  assert.equal(week.products[0].revenueCents + week.otherProducts.revenueCents + week.namesNotInProducts.revenueCents + week.customAmounts.revenueCents, week.revenueCents)
+  assert.deepEqual(week.products.map((row: Answer) => [row.name, row.averagePriceCents]), [['Bun', 300]])
+  assert.deepEqual(week.byLocation, [{ name: 'Main', quantity: 2, revenueCents: 600 }, { name: 'Harbor', quantity: 1, revenueCents: 100 }])
+  assert.doesNotMatch(JSON.stringify(week), /PRIVATE/)
+  const one = await ask({ period: 'all', locationId: harbor })
+  assert.deepEqual([one.location, one.revenueCents, one.startDate], ['Harbor', 15100, '2026-01-01'])
+  assert.match(one.datesCovered, /Jan 1/)
+  assert.equal(((await runTool(ctx, 'get_trends', {})).data as Answer).importedSales.current.revenueCents, week.revenueCents)
+  for (const args of [{}, { startDate: today }, { period: 'all', startDate: today, endDate: today }]) await assert.rejects(ask(args), WorkspaceValidationError)
+  await assert.rejects(ask({ period: 'all', locationId: 'foreign' }), WorkspaceNotFoundError)
+})
+
 test('all reads use bounded projections; no contact, tracking, import or free-text fields reach the model', async () => {
   const { ctx, store, bakery, locationId, order, recipe } = await seeded()
   await executeProposal(ctx, await propose(ctx, 'propose_recipe', recipe))
@@ -225,7 +254,7 @@ test('all reads use bounded projections; no contact, tracking, import or free-te
   const args: Record<string, unknown> = {
     get_bakery_profile: {}, list_catalog: { query: null, page: 1 }, get_capacity: { date: day, locationId, query: null, page: 1 },
     list_inventory: { query: null, page: 1 }, list_recipes: { query: null, page: 1 }, list_orders: { customer: null, reference: null, date: day, status: null, item: null, locationId, page: 1 },
-    get_production: { date: day, locationId }, get_sales: { startDate: day, endDate: day }, get_report: {},
+    get_production: { date: day, locationId }, get_sales: { period: null, startDate: day, endDate: day, locationId: null }, get_report: {},
     list_campaigns: {}, get_invoices: {}, get_trends: {}, get_analytics: {},
   }
   for (const { name } of assistantTools(ctx).filter(tool => !tool.name.startsWith('propose_'))) {

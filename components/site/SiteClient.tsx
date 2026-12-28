@@ -34,7 +34,7 @@ export function SiteClient({
     >
       {site.bakery.storefront.banner ? <div className="banner">{site.bakery.storefront.banner}</div> : null}
       <main id="main-content">
-        <p className="site-kicker">{site.bakery.name} · Bakery site</p>
+        <p className="site-kicker">{site.bakery.logoId && slug ? <img src={`/api/site/${slug}/photos/${site.bakery.logoId}`} alt="" /> : null}{site.bakery.name} · Bakery site</p>
         <h1>{site.bakery.storefront.headline}</h1>
         <p>{site.bakery.storefront.about || site.bakery.storefront.intro}</p>
         <p>{site.bakery.storefront.pickupNote} {site.bakery.storefront.deliveryNote}</p>
