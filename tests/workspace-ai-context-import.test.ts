@@ -4,7 +4,7 @@ import path from 'node:path'
 import test from 'node:test'
 import { deflateRawSync } from 'node:zlib'
 import { MemoryWorkspaceStore } from '../lib/workspace/memoryStore'
-import { KAY_AND_ROSE_PILOT_FIXTURE } from '../lib/workspace/pilotFixture'
+import { SAMPLE_PILOT_FIXTURE } from '../lib/workspace/pilotFixture'
 import { previewAiContextFromInput } from '../lib/workspace/aiContextImport'
 import { extractZipTextFiles } from '../lib/workspace/aiContextZip'
 import { roleAllows } from '../lib/workspace/authorization'
@@ -43,7 +43,7 @@ const CHATGPT_EXPORT = JSON.stringify([{
     },
     u1: {
       id: 'u1',
-      message: { author: { role: 'user' }, content: { content_type: 'text', parts: ['We sell cinnamon rolls for $4. Saturday 8:00-14:00 in Johnsonburg, PA. Flour and butter. SECRET CHAT'] } },
+      message: { author: { role: 'user' }, content: { content_type: 'text', parts: ['We sell cinnamon rolls for $4. Saturday 8:00-14:00 in Millford, MN. Flour and butter. SECRET CHAT'] } },
       parent: 'root',
       children: ['a1'],
     },
@@ -158,8 +158,8 @@ test('AI export parsers keep the visible ChatGPT branch and read Claude and Gemi
 
 test('imported AI context stays tenant-scoped and off the public shop', async () => {
   const store = new MemoryWorkspaceStore()
-  const first = await completeOnboarding(store, owner, KAY_AND_ROSE_PILOT_FIXTURE)
-  await completeOnboarding(store, otherOwner, { ...KAY_AND_ROSE_PILOT_FIXTURE, name: 'Other Bakery' })
+  const first = await completeOnboarding(store, owner, SAMPLE_PILOT_FIXTURE)
+  await completeOnboarding(store, otherOwner, { ...SAMPLE_PILOT_FIXTURE, name: 'Other Bakery' })
   store.seedMembership({
     id: 'membership-employee-context',
     bakeryId: first.bakery.id,
@@ -204,7 +204,7 @@ test('imported AI context stays tenant-scoped and off the public shop', async ()
 
 test('AI context import fails closed for empty files and the kill switch', async () => {
   const store = new MemoryWorkspaceStore()
-  await completeOnboarding(store, owner, KAY_AND_ROSE_PILOT_FIXTURE)
+  await completeOnboarding(store, owner, SAMPLE_PILOT_FIXTURE)
   assert.throws(() => parseAiContextImportInput({ text: '   ' }), WorkspaceValidationError)
   assert.throws(() => previewAiContextFromInput(parseAiContextImportInput({ text: '{not json', provider: 'chatgpt' })), WorkspaceValidationError)
   await assert.rejects(

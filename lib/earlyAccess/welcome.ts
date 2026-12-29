@@ -13,9 +13,9 @@ type Env = Record<string, string | undefined>
 // news or offers. It leaves out the name and bakery, because whoever typed them may not own the
 // address.
 export function welcomeEmail({ from, to, link, id }: { from: string; to: string; link: string | null; id: string }): EmailMessage {
-  return composeSiteEmail(from, to, 'You’re on the DoughForge early access list', [
+  return composeSiteEmail(from, to, 'Thank you for joining DoughForge early access', [
     'Hello,',
-    'You’re on the DoughForge early access list. We’ll email you when there’s a place for you.',
+    'Thank you for signing up. You’re on the DoughForge early access list, and we’ll email you when there’s a place for your bakery.',
     ...(link ? [
       `If you’d like to see DoughForge before then, you can book a demo. This link works for ${INVITATION_DAYS} days.`,
       { label: 'Book a demo', href: link },

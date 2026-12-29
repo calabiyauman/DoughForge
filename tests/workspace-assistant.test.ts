@@ -11,7 +11,7 @@ import { MemoryEmailLog } from '../lib/orderEmail/log'
 import type { EmailMessage } from '../lib/orderEmail/resend'
 import type { OrderEmails } from '../lib/orderEmail/service'
 import { MemoryWorkspaceStore } from '../lib/workspace/memoryStore'
-import { KAY_AND_ROSE_PILOT_FIXTURE } from '../lib/workspace/pilotFixture'
+import { SAMPLE_PILOT_FIXTURE } from '../lib/workspace/pilotFixture'
 import { completeOnboarding, exportBakeryBackup } from '../lib/workspace/service'
 import type { Membership } from '../lib/workspace/types'
 
@@ -41,10 +41,10 @@ const propose: Model = async () => call('propose_campaign_draft', draft)
 async function setup(model: Model = propose) {
   const workspace = new MemoryWorkspaceStore()
   const state = new FixtureState(workspace)
-  const { membership, bakery } = await completeOnboarding(workspace, owner, KAY_AND_ROSE_PILOT_FIXTURE)
+  const { membership, bakery } = await completeOnboarding(workspace, owner, SAMPLE_PILOT_FIXTURE)
   const colleague: Membership = { ...membership, id: 'second', userId: member.userId, role: 'manager' }
   workspace.seedMembership(colleague)
-  const foreign = await completeOnboarding(workspace, other, { ...KAY_AND_ROSE_PILOT_FIXTURE, name: 'Other bakery' })
+  const foreign = await completeOnboarding(workspace, other, { ...SAMPLE_PILOT_FIXTURE, name: 'Other bakery' })
   const sent: EmailMessage[] = []
   const emails: OrderEmails = {
     channel: { from: 'orders@example.test', dailyLimit: 5, provider: { async send(message) { sent.push(message); return { state: 'sent', messageId: 'm1' } } } },
@@ -219,11 +219,11 @@ test('ChatKit SSE → Responses function call → scoped read → text; history 
   const { post, membership, state, workspace } = await setup(async body => {
     bodies.push(body)
     if (bodies.length === 1) return call('get_bakery_profile', {})
-    return { status: 'completed', output: [], output_text: 'Your bakery is Kay & Rose.' }
+    return { status: 'completed', output: [], output_text: 'Your bakery is Harbor Loaf Bakery.' }
   })
   const response = await post({ ...turn('My bakery?'), metadata: { role: 'admin', previous_response_id: 'injected' } })
   const events = await response.text()
-  assert.match(events, /Your bakery is Kay & Rose/)
+  assert.match(events, /Your bakery is Harbor Loaf Bakery/)
   assert.doesNotMatch(events, /private-provider-id|function_call|injected/)
   assert.equal(bodies.length, 2)
   for (const body of bodies) {
@@ -234,7 +234,7 @@ test('ChatKit SSE → Responses function call → scoped read → text; history 
     assert.doesNotMatch(JSON.stringify(body), /Other bakery|private@example|Secret person|injected|private-provider-id|Warm neighborhood/)
     assert.ok(!JSON.stringify(body).includes(membership.bakeryId))
   }
-  assert.match(JSON.stringify(bodies[1].input), /function_call_output.*Kay & Rose/)
+  assert.match(JSON.stringify(bodies[1].input), /function_call_output.*Harbor Loaf Bakery/)
   const [threadId] = state.rows.keys()
   for (let i = 0; i < 5; i++) await (await post(turn(`More ${i}`, threadId))).text()
   const thread = await (await post({ type: 'threads.get_by_id', params: { thread_id: threadId } })).json()
@@ -246,7 +246,7 @@ test('ChatKit SSE → Responses function call → scoped read → text; history 
   const page = await (await post({ type: 'items.list', params: { thread_id: threadId, limit: 2 } })).json()
   assert.equal(page.data.length, 2)
   assert.equal(page.has_more, true)
-  assert.doesNotMatch(JSON.stringify(await exportBakeryBackup(workspace, owner)), /More 4|Your bakery is Kay/)
+  assert.doesNotMatch(JSON.stringify(await exportBakeryBackup(workspace, owner)), /More 4|Your bakery is Harbor/)
 })
 
 test('a colleague or another bakery cannot read, append, list or approve; a new role keeps the chat but not its proposal', async () => {

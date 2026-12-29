@@ -54,4 +54,4 @@ npm run typecheck
 
 ## Out of scope
 
-Automatic inventory deduction, supplier ordering, payments, SMS, live Kay & Rose stock, and production deploy.
+Automatic inventory deduction, supplier ordering, payments, SMS, live bakery stock, and production deploy.

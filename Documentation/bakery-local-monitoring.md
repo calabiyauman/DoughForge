@@ -52,4 +52,4 @@ Usage counts on the same view include catalog items, requests, and waitlists, pl
 
 ## Out of scope
 
-Paid monitoring vendors, Stripe allowances, admin billing, SMS, ad-platform account connections, custom domains, production deploy, and live Kay & Rose data. Tenant-isolated tracking IDs are in `Documentation/bakery-ads-tracking.md`.
+Paid monitoring vendors, Stripe allowances, admin billing, SMS, ad-platform account connections, custom domains, production deploy, and live bakery data. Tenant-isolated tracking IDs are in `Documentation/bakery-ads-tracking.md`.

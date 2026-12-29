@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { MemoryWorkspaceStore } from '../lib/workspace/memoryStore'
-import { KAY_AND_ROSE_PILOT_FIXTURE } from '../lib/workspace/pilotFixture'
+import { SAMPLE_PILOT_FIXTURE } from '../lib/workspace/pilotFixture'
 import { toPublicShopRequestReceipt } from '../lib/workspace/profile'
 import {
   addCatalogItem,
@@ -51,8 +51,8 @@ function requestBody(catalogItemId: string, quantity: number, locationId: string
 
 test('logged-out onboarding and private photos are denied', async () => {
   const store = new MemoryWorkspaceStore()
-  await assert.rejects(() => completeOnboarding(store, null, KAY_AND_ROSE_PILOT_FIXTURE), WorkspaceAuthError)
-  const snapshot = await completeOnboarding(store, owner, KAY_AND_ROSE_PILOT_FIXTURE)
+  await assert.rejects(() => completeOnboarding(store, null, SAMPLE_PILOT_FIXTURE), WorkspaceAuthError)
+  const snapshot = await completeOnboarding(store, owner, SAMPLE_PILOT_FIXTURE)
   const photo = await uploadCatalogPhoto(store, owner, parseCatalogPhotoUpload('image/png', new Uint8Array([1, 2, 3, 4])))
   await assert.rejects(() => getCatalogPhotoForActor(store, null, photo.id), WorkspaceAuthError)
   await assert.rejects(() => getWorkspaceSnapshot(store, null), WorkspaceAuthError)
@@ -61,16 +61,16 @@ test('logged-out onboarding and private photos are denied', async () => {
 
 test('onboarding goals and storefront settings persist after a later profile save', async () => {
   const store = new MemoryWorkspaceStore()
-  const first = await completeOnboarding(store, owner, KAY_AND_ROSE_PILOT_FIXTURE)
+  const first = await completeOnboarding(store, owner, SAMPLE_PILOT_FIXTURE)
   const slug = first.bakery.storefront.slug
   const updated = await completeOnboarding(store, owner, {
-    ...KAY_AND_ROSE_PILOT_FIXTURE,
-    name: 'Kay & Rose Updated',
+    ...SAMPLE_PILOT_FIXTURE,
+    name: 'Harbor Loaf Bakery Updated',
     goals: { weeklyOrders: 72, weeklyRevenueCents: 200000 },
     voiceSample: 'Updated sample voice.',
   })
   const reloaded = await getWorkspaceSnapshot(store, owner)
-  assert.equal(updated.bakery.name, 'Kay & Rose Updated')
+  assert.equal(updated.bakery.name, 'Harbor Loaf Bakery Updated')
   assert.equal(reloaded?.bakery.goals.weeklyOrders, 72)
   assert.equal(reloaded?.bakery.voiceSample, 'Updated sample voice.')
   assert.equal(reloaded?.bakery.storefront.slug, slug)
@@ -79,8 +79,8 @@ test('onboarding goals and storefront settings persist after a later profile sav
 
 test('sales, photos, and requests stay inside one bakery', async () => {
   const store = new MemoryWorkspaceStore()
-  const first = await completeOnboarding(store, owner, KAY_AND_ROSE_PILOT_FIXTURE, { seedSampleCatalog: true })
-  const second = await completeOnboarding(store, otherOwner, { ...KAY_AND_ROSE_PILOT_FIXTURE, name: 'Other Bakery' }, { seedSampleCatalog: true })
+  const first = await completeOnboarding(store, owner, SAMPLE_PILOT_FIXTURE, { seedSampleCatalog: true })
+  const second = await completeOnboarding(store, otherOwner, { ...SAMPLE_PILOT_FIXTURE, name: 'Other Bakery' }, { seedSampleCatalog: true })
   await importSalesCsv(store, owner, parseSalesCsv('item,quantity,revenue,date\nCookie box,2,36.00,2026-12-21'))
   const photo = await uploadCatalogPhoto(store, owner, parseCatalogPhotoUpload('image/png', new Uint8Array([7, 7, 7, 7])))
   const listed = await addCatalogItem(store, owner, {
@@ -111,7 +111,7 @@ test('sales, photos, and requests stay inside one bakery', async () => {
 
 test('employees add photos but cannot confirm requests; managers can', async () => {
   const store = new MemoryWorkspaceStore()
-  const snapshot = await completeOnboarding(store, owner, KAY_AND_ROSE_PILOT_FIXTURE, { seedSampleCatalog: true })
+  const snapshot = await completeOnboarding(store, owner, SAMPLE_PILOT_FIXTURE, { seedSampleCatalog: true })
   store.seedMembership({
     id: 'membership-employee',
     bakeryId: snapshot.bakery.id,
@@ -142,8 +142,8 @@ test('employees add photos but cannot confirm requests; managers can', async () 
 
 test('private and unlisted photos are not served on the public shop', async () => {
   const store = new MemoryWorkspaceStore()
-  const first = await completeOnboarding(store, owner, KAY_AND_ROSE_PILOT_FIXTURE)
-  const second = await completeOnboarding(store, otherOwner, { ...KAY_AND_ROSE_PILOT_FIXTURE, name: 'Other Bakery' })
+  const first = await completeOnboarding(store, owner, SAMPLE_PILOT_FIXTURE)
+  const second = await completeOnboarding(store, otherOwner, { ...SAMPLE_PILOT_FIXTURE, name: 'Other Bakery' })
   const privatePhoto = await uploadCatalogPhoto(store, owner, parseCatalogPhotoUpload('image/png', new Uint8Array([1, 1, 1, 1])))
   const hiddenPhoto = await uploadCatalogPhoto(store, owner, parseCatalogPhotoUpload('image/png', new Uint8Array([2, 2, 2, 2])))
   const listedPhoto = await uploadCatalogPhoto(store, owner, parseCatalogPhotoUpload('image/png', new Uint8Array([3, 3, 3, 3])))
@@ -175,7 +175,7 @@ test('private and unlisted photos are not served on the public shop', async () =
 
 test('public shop catalog omits tenant, capacity, and listing internals', async () => {
   const store = new MemoryWorkspaceStore()
-  const first = await completeOnboarding(store, owner, KAY_AND_ROSE_PILOT_FIXTURE, { seedSampleCatalog: true })
+  const first = await completeOnboarding(store, owner, SAMPLE_PILOT_FIXTURE, { seedSampleCatalog: true })
   await addCatalogItem(store, owner, {
     name: 'Hidden rolls',
     priceCents: 500,
@@ -229,7 +229,7 @@ test('shop requests reject impossible dates, waitlist split-line over-capacity, 
   }), WorkspaceValidationError)
 
   const store = new MemoryWorkspaceStore()
-  const first = await completeOnboarding(store, owner, KAY_AND_ROSE_PILOT_FIXTURE)
+  const first = await completeOnboarding(store, owner, SAMPLE_PILOT_FIXTURE)
   const item = await addCatalogItem(store, owner, {
     name: 'Capacity cake',
     priceCents: 1000,

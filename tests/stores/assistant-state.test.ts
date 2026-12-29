@@ -7,7 +7,7 @@ import { auditRecord, newThread, ownerOf, type AssistantState, type TurnResult }
 import type { Proposal } from '@/lib/assistant/tools'
 import { MemoryWorkspaceStore } from '@/lib/workspace/memoryStore'
 import { MongoWorkspaceStore } from '@/lib/workspace/mongoStore'
-import { KAY_AND_ROSE_PILOT_FIXTURE } from '@/lib/workspace/pilotFixture'
+import { SAMPLE_PILOT_FIXTURE } from '@/lib/workspace/pilotFixture'
 import { exportBakeryBackup, restoreBakeryFromBackup } from '@/lib/workspace/service'
 import type { WorkspaceStore } from '@/lib/workspace/store'
 import { TENANT_COLLECTIONS } from '@/lib/workspace/tenantCollections'
@@ -71,8 +71,8 @@ for (const [name, create] of setups) {
     const state = setup.state(10)
     const actors = ['first', 'second'].map(userId => ({ userId, name: '', email: `${userId}@example.test` }))
     const tenants = [
-      await store.createBakeryWithOwner('first', KAY_AND_ROSE_PILOT_FIXTURE, now),
-      await store.createBakeryWithOwner('second', { ...KAY_AND_ROSE_PILOT_FIXTURE, name: 'Other' }, now),
+      await store.createBakeryWithOwner('first', SAMPLE_PILOT_FIXTURE, now),
+      await store.createBakeryWithOwner('second', { ...SAMPLE_PILOT_FIXTURE, name: 'Other' }, now),
     ]
     const fill = async () => {
       for (const [index, { membership }] of tenants.entries()) {

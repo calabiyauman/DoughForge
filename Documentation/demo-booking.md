@@ -2,7 +2,7 @@
 
 ## December 27, 2026
 
-After someone joins the early access list, a window offers them a demo: "You're on the list. Want a quick demo?" They pick a day and time or choose **No thanks**. They are already on the list by then, so closing the window loses nothing, and a button lets them open it again. Their confirmation email also has a **Book a demo** link, which opens the same choices at `/book-a-demo` for 30 days. Scheduling is built in and uses no outside booking service.
+After someone joins the early access list, the page thanks them and plays a short confetti burst. Then a window offers them a demo: "Thank you. Want a quick demo?" They pick a day and time or choose **No thanks**. They are already on the list by then, so closing the window loses nothing, and a button lets them open it again. Their thank-you email also has a **Book a demo** link, which opens the same choices at `/book-a-demo` for 30 days. Scheduling is built in and uses no outside booking service.
 
 ## Setting your hours
 
@@ -62,7 +62,7 @@ The visitor's email leaves out the name and bakery, because anyone could have ty
 
 **Clock changes.** Hours are saved as local times with a time zone and turned into exact times for each date. Demos stay at your local time when clocks change, and a time that doesn't exist that day isn't offered.
 
-**Links.** All are signed with `BETTER_AUTH_SECRET` and made for one purpose. The booking window's token lasts 60 minutes and makes one demo. It holds only what that visitor typed. The link in the confirmation email lasts 30 days and also makes one demo. It holds a scrambled form of the email, not the email, name or bakery. The person is looked up when it's used, so it stops working if they're removed from the list. An expired, changed or removed link gives one message, which points back to the form. Tokens in links come after a `#`, so they don't reach server logs.
+**Links.** All are signed with `BETTER_AUTH_SECRET` and made for one purpose. The booking window's token lasts 60 minutes and makes one demo. It holds only what that visitor typed. The link in the thank-you email lasts 30 days and also makes one demo. It holds a scrambled form of the email, not the email, name or bakery. The person is looked up when it's used, so it stops working if they're removed from the list. An expired, changed or removed link gives one message, which points back to the form. Tokens in links come after a `#`, so they don't reach server logs.
 
 **Privacy.** Using someone else's email never shows their bookings or details. Limits:
 

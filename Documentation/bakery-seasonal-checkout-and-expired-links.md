@@ -1,6 +1,6 @@
 # Seasonal request checkout and expired public links
 
-Experimental local work for DoughForge-hosted bakery shops and sites. Customers still send a request. This page does not take payment, connect Stripe, or change kayandrose.com.
+Experimental local work for DoughForge-hosted bakery shops and sites. Customers still send a request. This page does not take payment, connect Stripe, or change a live bakery website.
 
 ## Seasonal checkout window
 
@@ -47,4 +47,4 @@ npm run typecheck
 
 ## Out of scope
 
-Card payments, custom domains, live Kay & Rose data, Meta or Google tags, and production deploy.
+Card payments, custom domains, live bakery data, Meta or Google tags, and production deploy.

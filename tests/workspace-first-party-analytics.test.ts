@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import test from 'node:test'
 import { MemoryWorkspaceStore } from '../lib/workspace/memoryStore'
-import { KAY_AND_ROSE_PILOT_FIXTURE } from '../lib/workspace/pilotFixture'
+import { SAMPLE_PILOT_FIXTURE } from '../lib/workspace/pilotFixture'
 import { PUBLIC_ANALYTICS_ACK, marketingPixelsEnabled, summarizeBakeryAnalytics } from '../lib/workspace/analytics'
 import {
   completeOnboarding,
@@ -49,8 +49,8 @@ function requestBody(catalogItemId: string, locationId: string) {
 
 test('first-party events stay local, bakery-scoped, and readable by bakery members', async () => {
   const store = new MemoryWorkspaceStore()
-  const first = await completeOnboarding(store, owner, KAY_AND_ROSE_PILOT_FIXTURE, { seedSampleCatalog: true })
-  const second = await completeOnboarding(store, otherOwner, { ...KAY_AND_ROSE_PILOT_FIXTURE, name: 'Other Bakery' })
+  const first = await completeOnboarding(store, owner, SAMPLE_PILOT_FIXTURE, { seedSampleCatalog: true })
+  const second = await completeOnboarding(store, otherOwner, { ...SAMPLE_PILOT_FIXTURE, name: 'Other Bakery' })
   store.seedMembership({
     id: 'membership-employee',
     bakeryId: first.bakery.id,
@@ -136,7 +136,7 @@ test('first-party events stay local, bakery-scoped, and readable by bakery membe
 
 test('public intake records page views and hides bakery internals', async () => {
   const store = new MemoryWorkspaceStore()
-  const snapshot = await completeOnboarding(store, owner, KAY_AND_ROSE_PILOT_FIXTURE)
+  const snapshot = await completeOnboarding(store, owner, SAMPLE_PILOT_FIXTURE)
   const input = parsePublicAnalyticsIntake({
     name: 'page_view',
     path: `/shop/${snapshot.bakery.storefront.slug}`,
@@ -168,8 +168,8 @@ test('public intake records page views and hides bakery internals', async () => 
 
 test('public intake cannot forge server events or leak tenant access', async () => {
   const store = new MemoryWorkspaceStore()
-  const first = await completeOnboarding(store, owner, KAY_AND_ROSE_PILOT_FIXTURE)
-  const second = await completeOnboarding(store, otherOwner, { ...KAY_AND_ROSE_PILOT_FIXTURE, name: 'Other Bakery' })
+  const first = await completeOnboarding(store, owner, SAMPLE_PILOT_FIXTURE)
+  const second = await completeOnboarding(store, otherOwner, { ...SAMPLE_PILOT_FIXTURE, name: 'Other Bakery' })
 
   await assert.rejects(() => listBakeryAnalytics(store, null), WorkspaceAuthError)
   await assert.rejects(() => listBakeryAnalytics(store, owner, second.bakery.id), WorkspaceForbiddenError)

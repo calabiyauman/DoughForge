@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import test from 'node:test'
 import { MemoryWorkspaceStore } from '../lib/workspace/memoryStore'
-import { KAY_AND_ROSE_PILOT_FIXTURE } from '../lib/workspace/pilotFixture'
+import { SAMPLE_PILOT_FIXTURE } from '../lib/workspace/pilotFixture'
 import { bakeryAdsTagsShouldLoad, sanitizeBakeryAds } from '../lib/workspace/ads'
 import { marketingPixelsEnabled } from '../lib/workspace/analytics'
 import { roleAllows } from '../lib/workspace/authorization'
@@ -34,8 +34,8 @@ const manager: WorkspaceActor = { userId: 'user-manager', email: 'manager@exampl
 
 test('bakery tracking IDs stay tenant-scoped and public shop JSON omits them', async () => {
   const store = new MemoryWorkspaceStore()
-  const first = await completeOnboarding(store, owner, KAY_AND_ROSE_PILOT_FIXTURE, { seedSampleCatalog: true })
-  const second = await completeOnboarding(store, otherOwner, { ...KAY_AND_ROSE_PILOT_FIXTURE, name: 'Other Bakery' })
+  const first = await completeOnboarding(store, owner, SAMPLE_PILOT_FIXTURE, { seedSampleCatalog: true })
+  const second = await completeOnboarding(store, otherOwner, { ...SAMPLE_PILOT_FIXTURE, name: 'Other Bakery' })
   store.seedMembership({
     id: 'membership-employee-ads',
     bakeryId: first.bakery.id,
@@ -99,8 +99,8 @@ test('bakery tracking IDs stay tenant-scoped and public shop JSON omits them', a
 
 test('local ad spend updates the bakery report and stays off the public shop', async () => {
   const store = new MemoryWorkspaceStore()
-  const first = await completeOnboarding(store, owner, KAY_AND_ROSE_PILOT_FIXTURE)
-  await completeOnboarding(store, otherOwner, { ...KAY_AND_ROSE_PILOT_FIXTURE, name: 'Other Bakery' })
+  const first = await completeOnboarding(store, owner, SAMPLE_PILOT_FIXTURE)
+  await completeOnboarding(store, otherOwner, { ...SAMPLE_PILOT_FIXTURE, name: 'Other Bakery' })
   store.seedMembership({
     id: 'membership-employee-spend',
     bakeryId: first.bakery.id,

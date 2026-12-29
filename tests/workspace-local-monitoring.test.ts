@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import test from 'node:test'
 import { MemoryWorkspaceStore } from '../lib/workspace/memoryStore'
-import { KAY_AND_ROSE_PILOT_FIXTURE } from '../lib/workspace/pilotFixture'
+import { SAMPLE_PILOT_FIXTURE } from '../lib/workspace/pilotFixture'
 import { roleAllows } from '../lib/workspace/authorization'
 import { ANALYTICS_RETENTION_DAYS } from '../lib/workspace/analytics'
 import {
@@ -124,8 +124,8 @@ test('workspace health reports local operational checks without printing secrets
 
 test('bakery support view lists local checks and tenant usage counts', async () => {
   const store = new MemoryWorkspaceStore()
-  const first = await completeOnboarding(store, owner, KAY_AND_ROSE_PILOT_FIXTURE)
-  const second = await completeOnboarding(store, otherOwner, { ...KAY_AND_ROSE_PILOT_FIXTURE, name: 'Other Bakery' })
+  const first = await completeOnboarding(store, owner, SAMPLE_PILOT_FIXTURE)
+  const second = await completeOnboarding(store, otherOwner, { ...SAMPLE_PILOT_FIXTURE, name: 'Other Bakery' })
   store.seedMembership({
     id: 'membership-manager-support',
     bakeryId: first.bakery.id,
@@ -163,7 +163,7 @@ test('bakery support view lists local checks and tenant usage counts', async () 
   assert.equal(roleAllows('owner', 'read-support'), true)
   assert.equal(roleAllows('manager', 'read-support'), true)
   assert.equal(roleAllows('employee', 'read-support'), true)
-  assert.equal(ownerView.bakeryName, 'Kay & Rose')
+  assert.equal(ownerView.bakeryName, 'Harbor Loaf Bakery')
   assert.equal(ownerView.counts.catalogItems, 1)
   assert.equal(ownerView.counts.requests, 2)
   assert.equal(ownerView.counts.waitlists, 1)
@@ -191,8 +191,8 @@ test('bakery support view lists local checks and tenant usage counts', async () 
 
 test('bakery support stays fail-closed for logged-out and cross-bakery reads', async () => {
   const store = new MemoryWorkspaceStore()
-  const first = await completeOnboarding(store, owner, KAY_AND_ROSE_PILOT_FIXTURE)
-  const second = await completeOnboarding(store, otherOwner, { ...KAY_AND_ROSE_PILOT_FIXTURE, name: 'Other Bakery' })
+  const first = await completeOnboarding(store, owner, SAMPLE_PILOT_FIXTURE)
+  const second = await completeOnboarding(store, otherOwner, { ...SAMPLE_PILOT_FIXTURE, name: 'Other Bakery' })
   const health = await healthyStore()
 
   await assert.rejects(() => getBakerySupportView(store, null, health), WorkspaceAuthError)
@@ -202,7 +202,7 @@ test('bakery support stays fail-closed for logged-out and cross-bakery reads', a
 
 test('support checks report kill switch, expired public links, and unavailable storage', async () => {
   const store = new MemoryWorkspaceStore()
-  const first = await completeOnboarding(store, owner, KAY_AND_ROSE_PILOT_FIXTURE)
+  const first = await completeOnboarding(store, owner, SAMPLE_PILOT_FIXTURE)
   await updateStorefrontSettings(store, owner, storefrontInput(first.bakery.storefront, {
     shopAvailableUntil: bakeryDate(-1),
   }))
@@ -248,7 +248,7 @@ test('support checks report kill switch, expired public links, and unavailable s
 
 test('support internals stay off public pages and health stays secret-free in source', async () => {
   const store = new MemoryWorkspaceStore()
-  const first = await completeOnboarding(store, owner, KAY_AND_ROSE_PILOT_FIXTURE)
+  const first = await completeOnboarding(store, owner, SAMPLE_PILOT_FIXTURE)
   const shop = await getPublicStorefront(store, first.bakery.storefront.slug)
   const shopPayload = JSON.stringify(shop)
   assert.equal(shopPayload.includes('waitlists'), false)

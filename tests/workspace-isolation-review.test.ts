@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { MemoryWorkspaceStore } from '../lib/workspace/memoryStore'
-import { KAY_AND_ROSE_PILOT_FIXTURE } from '../lib/workspace/pilotFixture'
+import { SAMPLE_PILOT_FIXTURE } from '../lib/workspace/pilotFixture'
 import {
   addCatalogItem,
   addIngredient,
@@ -76,7 +76,7 @@ function requestBody(catalogItemId: string, quantity: number, locationId: string
 
 test('logged-out callers cannot read or write tenant workspace records', async () => {
   const store = new MemoryWorkspaceStore()
-  const first = await completeOnboarding(store, owner, KAY_AND_ROSE_PILOT_FIXTURE)
+  const first = await completeOnboarding(store, owner, SAMPLE_PILOT_FIXTURE)
 
   await assert.rejects(() => getWorkspaceSnapshot(store, null), WorkspaceAuthError)
   await assert.rejects(() => exportBakeryBackup(store, null), WorkspaceAuthError)
@@ -117,8 +117,8 @@ test('logged-out callers cannot read or write tenant workspace records', async (
 
 test('isolation review holds across newer bakery slices', async () => {
   const store = new MemoryWorkspaceStore()
-  const first = await completeOnboarding(store, owner, KAY_AND_ROSE_PILOT_FIXTURE)
-  const second = await completeOnboarding(store, otherOwner, { ...KAY_AND_ROSE_PILOT_FIXTURE, name: 'Other Bakery' })
+  const first = await completeOnboarding(store, owner, SAMPLE_PILOT_FIXTURE)
+  const second = await completeOnboarding(store, otherOwner, { ...SAMPLE_PILOT_FIXTURE, name: 'Other Bakery' })
   store.seedMembership({
     id: 'membership-employee-isolation',
     bakeryId: first.bakery.id,
@@ -127,10 +127,10 @@ test('isolation review holds across newer bakery slices', async () => {
     createdAt: new Date().toISOString(),
   })
 
-  const johnsonburg = first.locations[0]
-  const kane = first.locations[1]
-  assert.ok(johnsonburg)
-  assert.ok(kane)
+  const millford = first.locations[0]
+  const lakeside = first.locations[1]
+  assert.ok(millford)
+  assert.ok(lakeside)
   const item = await addCatalogItem(store, owner, {
     name: 'Isolation cake',
     priceCents: 1200,
@@ -141,8 +141,8 @@ test('isolation review holds across newer bakery slices', async () => {
     listedOnShop: true,
   })
   await updateCatalogLocationCapacities(store, owner, item.id, {
-    [johnsonburg.id]: 2,
-    [kane.id]: 1,
+    [millford.id]: 2,
+    [lakeside.id]: 1,
   })
   const flour = await addIngredient(store, owner, parseIngredientInput({
     name: 'SECRET FLOUR',
@@ -169,12 +169,12 @@ test('isolation review holds across newer bakery slices', async () => {
   const reserved = await createPublicShopRequest(
     store,
     first.bakery.storefront.slug,
-    requestBody(item.id, 2, johnsonburg.id, 'hold@example.test', preferredDate)
+    requestBody(item.id, 2, millford.id, 'hold@example.test', preferredDate)
   )
   const waitlisted = await createPublicShopRequest(
     store,
     first.bakery.storefront.slug,
-    requestBody(item.id, 1, johnsonburg.id, 'wait@example.test', preferredDate)
+    requestBody(item.id, 1, millford.id, 'wait@example.test', preferredDate)
   )
   await updateShopRequestStatus(store, owner, reserved.id, 'confirmed')
   await recordPublicAnalyticsEvent(store, parsePublicAnalyticsIntake({
@@ -269,7 +269,7 @@ test('isolation review holds across newer bakery slices', async () => {
   })
   const ownerSupport = await getBakerySupportView(store, owner, health)
   const otherSupport = await getBakerySupportView(store, otherOwner, health)
-  assert.equal(ownerSupport.bakeryName, 'Kay & Rose')
+  assert.equal(ownerSupport.bakeryName, 'Harbor Loaf Bakery')
   assert.equal(otherSupport.bakeryName, 'Other Bakery')
   assert.equal(JSON.stringify(otherSupport).includes('Isolation cake'), false)
   assert.equal(JSON.stringify(ownerSupport).includes(first.bakery.id), false)
@@ -281,11 +281,11 @@ test('isolation review holds across newer bakery slices', async () => {
   )
   await assert.rejects(() => listLocationCapacities(store, otherOwner, first.bakery.id), WorkspaceForbiddenError)
   await assert.rejects(
-    () => updateCatalogLocationCapacities(store, otherOwner, item.id, { [johnsonburg.id]: 9 }),
+    () => updateCatalogLocationCapacities(store, otherOwner, item.id, { [millford.id]: 9 }),
     WorkspaceNotFoundError
   )
   await assert.rejects(
-    () => updateCatalogLocationCapacities(store, owner, 'forged-item-id', { [johnsonburg.id]: 1 }),
+    () => updateCatalogLocationCapacities(store, owner, 'forged-item-id', { [millford.id]: 1 }),
     WorkspaceNotFoundError
   )
   await assert.rejects(
@@ -307,7 +307,7 @@ test('isolation review holds across newer bakery slices', async () => {
     () => createPublicShopRequest(
       store,
       first.bakery.storefront.slug,
-      requestBody(otherItem.id, 1, johnsonburg.id, 'foreign@example.test', preferredDate)
+      requestBody(otherItem.id, 1, millford.id, 'foreign@example.test', preferredDate)
     ),
     WorkspaceValidationError
   )
@@ -315,8 +315,8 @@ test('isolation review holds across newer bakery slices', async () => {
 
 test('bakery deletion stays tenant-scoped and leaves the other bakery readable', async () => {
   const store = new MemoryWorkspaceStore()
-  const first = await completeOnboarding(store, owner, KAY_AND_ROSE_PILOT_FIXTURE)
-  const second = await completeOnboarding(store, otherOwner, { ...KAY_AND_ROSE_PILOT_FIXTURE, name: 'Other Bakery' })
+  const first = await completeOnboarding(store, owner, SAMPLE_PILOT_FIXTURE)
+  const second = await completeOnboarding(store, otherOwner, { ...SAMPLE_PILOT_FIXTURE, name: 'Other Bakery' })
   await addCatalogItem(store, otherOwner, {
     name: 'Kept loaf',
     priceCents: 700,

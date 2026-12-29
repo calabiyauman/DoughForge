@@ -1,6 +1,6 @@
 # Bakery kill switch and isolation review
 
-Experimental local launch-gate work. This does not deploy, change Kay & Rose production systems, or require new credentials.
+Experimental local launch-gate work. This does not deploy, change live bakery production systems, or require new credentials.
 
 ## Kill switch
 
@@ -70,4 +70,4 @@ npm run typecheck
 
 ## Out of scope
 
-Sender verification, paid monitoring, production deploy, Stripe, SMS, ad-platform account connections, custom domains, and live Kay & Rose data. Tenant-isolated tracking IDs are in `Documentation/bakery-ads-tracking.md`. Experimental mobile accessibility and the local recovery drill are in `Documentation/bakery-mobile-accessibility-and-recovery.md`.
+Sender verification, paid monitoring, production deploy, Stripe, SMS, ad-platform account connections, custom domains, and live bakery data. Tenant-isolated tracking IDs are in `Documentation/bakery-ads-tracking.md`. Experimental mobile accessibility and the local recovery drill are in `Documentation/bakery-mobile-accessibility-and-recovery.md`.

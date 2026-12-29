@@ -19,7 +19,7 @@ import {
   siteLinkState,
 } from '@/lib/workspace/publicAvailability'
 import { assertMembershipAction, roleAllows, type WorkspaceAction } from '@/lib/workspace/authorization'
-import { KAY_AND_ROSE_SAMPLE_CATALOG } from '@/lib/workspace/pilotFixture'
+import { SAMPLE_PILOT_CATALOG } from '@/lib/workspace/pilotFixture'
 import { sanitizeBakeryAds } from '@/lib/workspace/ads'
 import { buildAiContextPack, previewAiContextFromInput } from '@/lib/workspace/aiContextImport'
 import { PRODUCT_CHANGED, toPublicCatalogItem } from '@/lib/workspace/profile'
@@ -292,7 +292,7 @@ function locationCapacityRows(catalog: CatalogItem[], locations: Location[]): Lo
 async function seedSampleCatalogIfEmpty(store: WorkspaceStore, bakeryId: string, now: string) {
   const existing = await store.listCatalog(bakeryId)
   if (existing.length > 0) return
-  for (const item of KAY_AND_ROSE_SAMPLE_CATALOG) {
+  for (const item of SAMPLE_PILOT_CATALOG) {
     await store.createCatalogItem(bakeryId, await catalogInputForBakery(store, bakeryId, item), now)
   }
 }

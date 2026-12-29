@@ -22,7 +22,7 @@ Experimental DoughForge-hosted bakery pages. This does not take over another hos
 - Items without a parsed price stay unlisted until the bakery confirms them
 - Import does not change the other website or its hosting
 - Private, local, and non-https URLs are rejected, and so are addresses with a port number
-- Kay & Rose live pages are not imported automatically
+- Live bakery pages are not imported automatically
 
 ### How the page is read
 
@@ -53,4 +53,4 @@ npm run typecheck
 
 ## Out of scope
 
-Custom domains, card payments, ads tracking, live Kay & Rose hosting changes, and production deploy. Seasonal request checkout stays local and does not take payment.
+Custom domains, card payments, ads tracking, live bakery hosting changes, and production deploy. Seasonal request checkout stays local and does not take payment.

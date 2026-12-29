@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import test from 'node:test'
 import { MemoryWorkspaceStore } from '../lib/workspace/memoryStore'
-import { KAY_AND_ROSE_PILOT_FIXTURE } from '../lib/workspace/pilotFixture'
+import { SAMPLE_PILOT_FIXTURE } from '../lib/workspace/pilotFixture'
 import { WorkspaceKillSwitchError } from '../lib/workspace/errors'
 import { getWorkspaceHealth } from '../lib/workspace/health'
 import {
@@ -88,7 +88,7 @@ test('workspace health reports the local kill switch without changing fail-close
 
 test('kill switch closes covered writes and public reads while workspace export stays available', async () => {
   const store = new MemoryWorkspaceStore()
-  const snapshot = await completeOnboarding(store, owner, KAY_AND_ROSE_PILOT_FIXTURE, { seedSampleCatalog: true })
+  const snapshot = await completeOnboarding(store, owner, SAMPLE_PILOT_FIXTURE, { seedSampleCatalog: true })
   const item = snapshot.catalog[0]
   assert.ok(item)
   const requestBody = parseShopRequestInput({
@@ -137,15 +137,15 @@ test('kill switch closes covered writes and public reads while workspace export 
     WorkspaceKillSwitchError
   )
   await assert.rejects(
-    () => completeOnboarding(store, newOwner, KAY_AND_ROSE_PILOT_FIXTURE, { env: envWith('new-onboarding') }),
+    () => completeOnboarding(store, newOwner, SAMPLE_PILOT_FIXTURE, { env: envWith('new-onboarding') }),
     WorkspaceKillSwitchError
   )
 
   const reloaded = await getWorkspaceSnapshot(store, owner)
   const backup = await exportBakeryBackup(store, owner)
   const updated = await completeOnboarding(store, owner, {
-    ...KAY_AND_ROSE_PILOT_FIXTURE,
-    name: 'Kay & Rose Updated',
+    ...SAMPLE_PILOT_FIXTURE,
+    name: 'Harbor Loaf Bakery Updated',
   }, { env: envWith('new-onboarding') })
   const draft = await saveCampaignDraft(store, owner, { title: 'Still local', detail: 'Kill switch does not block drafts.' })
   await addCatalogItem(store, owner, {
@@ -157,15 +157,15 @@ test('kill switch closes covered writes and public reads while workspace export 
     leadTimeHours: 12,
   })
 
-  assert.equal(reloaded?.bakery.name, 'Kay & Rose')
+  assert.equal(reloaded?.bakery.name, 'Harbor Loaf Bakery')
   assert.equal(backup.catalog.length > 0, true)
-  assert.equal(updated.bakery.name, 'Kay & Rose Updated')
+  assert.equal(updated.bakery.name, 'Harbor Loaf Bakery Updated')
   assert.equal(draft.title, 'Still local')
 
   const shop = await getPublicStorefront(store, snapshot.bakery.storefront.slug, envWith(undefined))
   const site = await getPublicBakerySite(store, snapshot.bakery.storefront.slug, envWith(undefined))
-  assert.equal(shop.bakery.name, 'Kay & Rose Updated')
-  assert.equal(site.bakery.name, 'Kay & Rose Updated')
+  assert.equal(shop.bakery.name, 'Harbor Loaf Bakery Updated')
+  assert.equal(site.bakery.name, 'Harbor Loaf Bakery Updated')
 })
 
 test('public marketing pages and demo shop stay available in source when the kill switch is unset', () => {

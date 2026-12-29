@@ -147,7 +147,7 @@ export function LandingMetaPixel() {
         <section className={styles.panel} aria-label="Optional ad measurement">
           <div>
             <strong>Allow optional ad measurement?</strong>
-            <p>Help us understand which ads lead to early access. We use Meta Pixel only if you allow it. <a href="/privacy">Privacy details</a></p>
+            <p>Help us understand which ads lead to early access. Ad measurement stays off unless you allow it. <a href="/privacy">Privacy details</a></p>
           </div>
           <div className={styles.actions}>
             <button type="button" onClick={() => choose('decline')}>Decline</button>

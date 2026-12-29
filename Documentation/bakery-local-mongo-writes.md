@@ -1,6 +1,6 @@
 # Bakery local Mongo writes
 
-Experimental local storage fix for DoughForge workspace writes. This does not change Kay & Rose production systems, print environment values, or deploy.
+Experimental local storage fix for DoughForge workspace writes. This does not change live bakery production systems, print environment values, or deploy.
 
 ## Problem
 
@@ -25,4 +25,4 @@ npm run typecheck
 
 ## Out of scope
 
-Changing `.env` values, Atlas provisioning, production deploy, and live Kay & Rose data.
+Changing `.env` values, Atlas provisioning, production deploy, and live bakery data.

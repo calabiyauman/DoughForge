@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { MemoryWorkspaceStore } from '../lib/workspace/memoryStore'
-import { KAY_AND_ROSE_PILOT_FIXTURE } from '../lib/workspace/pilotFixture'
+import { SAMPLE_PILOT_FIXTURE } from '../lib/workspace/pilotFixture'
 import { depositDueCents } from '../lib/workspace/invoices'
 import {
   addCatalogItem,
@@ -62,7 +62,7 @@ function requestBody(catalogItemId: string, quantity: number, email: string, pre
 
 test('over-capacity shop requests waitlist without reserving daily capacity', async () => {
   const store = new MemoryWorkspaceStore()
-  const first = await completeOnboarding(store, owner, KAY_AND_ROSE_PILOT_FIXTURE)
+  const first = await completeOnboarding(store, owner, SAMPLE_PILOT_FIXTURE)
   const item = await addCatalogItem(store, owner, {
     name: 'Waitlist cake',
     priceCents: 2000,
@@ -101,7 +101,7 @@ test('over-capacity shop requests waitlist without reserving daily capacity', as
 
 test('confirming a request creates a local invoice and recording a deposit does not charge', async () => {
   const store = new MemoryWorkspaceStore()
-  const first = await completeOnboarding(store, owner, KAY_AND_ROSE_PILOT_FIXTURE)
+  const first = await completeOnboarding(store, owner, SAMPLE_PILOT_FIXTURE)
   assert.equal(first.bakery.storefront.depositPercent, 0)
   assert.equal(first.invoices.length, 0)
 
@@ -119,7 +119,7 @@ test('confirming a request creates a local invoice and recording a deposit does 
     role: 'employee',
     createdAt: new Date().toISOString(),
   })
-  await completeOnboarding(store, otherOwner, { ...KAY_AND_ROSE_PILOT_FIXTURE, name: 'Other Bakery' })
+  await completeOnboarding(store, otherOwner, { ...SAMPLE_PILOT_FIXTURE, name: 'Other Bakery' })
 
   await updateStorefrontSettings(store, owner, storefrontInput(first.bakery.storefront, 50))
   const item = await addCatalogItem(store, owner, {

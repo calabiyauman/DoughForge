@@ -49,4 +49,4 @@ npm run typecheck
 
 ## Out of scope
 
-Server-side conversion APIs, ad-platform account connections, Stripe, SMS, custom domains, live Kay & Rose data, and production deploy. First-party events remain in `Documentation/bakery-first-party-analytics.md`. Local reporting remains in `Documentation/bakery-local-reporting.md`.
+Server-side conversion APIs, ad-platform account connections, Stripe, SMS, custom domains, live bakery data, and production deploy. First-party events remain in `Documentation/bakery-first-party-analytics.md`. Local reporting remains in `Documentation/bakery-local-reporting.md`.

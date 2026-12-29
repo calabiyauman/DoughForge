@@ -1,8 +1,8 @@
 # Bakery shop and reservations
 
-Public request shop modeled on a bakery site like Kay & Rose: customers browse listed catalog items, add them to a request, and send pickup or delivery details. Submitting a request does not take payment. The bakery confirms availability and pricing from the workspace.
+Public request shop for an independent bakery: customers browse listed catalog items, add them to a request, and send pickup or delivery details. Submitting a request does not take payment. The bakery confirms availability and pricing from the workspace.
 
-This work does not change kayandrose.com or Kay & Rose production systems. Sample shop copy and photos are demo data.
+This work does not change a live bakery website or live bakery production systems. Sample shop copy and photos are demo data.
 
 ## Customer pages
 
@@ -45,4 +45,4 @@ Employees can read requests, the production list, invoices, kitchen inventory, a
 
 ## Out of scope
 
-Card payments, Toast or Square checkout, custom domains, live Kay & Rose order data, and production deploy. Seasonal request windows stay local and do not take payment.
+Card payments, Toast or Square checkout, custom domains, live bakery order data, and production deploy. Seasonal request windows stay local and do not take payment.

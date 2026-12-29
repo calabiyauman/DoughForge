@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import test from 'node:test'
 import { MemoryWorkspaceStore } from '../lib/workspace/memoryStore'
-import { KAY_AND_ROSE_PILOT_FIXTURE } from '../lib/workspace/pilotFixture'
+import { SAMPLE_PILOT_FIXTURE } from '../lib/workspace/pilotFixture'
 import { DEMO_SHOP_STOREFRONT } from '../lib/workspace/demoShop'
 import {
   catalogItemIsPubliclyListed,
@@ -99,7 +99,7 @@ test('public link helpers use bakery calendar dates and keep demo shop data avai
 
 test('seasonal items stay off the public shop outside the window and can be requested inside it', async () => {
   const store = new MemoryWorkspaceStore()
-  const first = await completeOnboarding(store, owner, KAY_AND_ROSE_PILOT_FIXTURE)
+  const first = await completeOnboarding(store, owner, SAMPLE_PILOT_FIXTURE)
   const everyday = await addCatalogItem(store, owner, {
     name: 'Everyday loaf',
     priceCents: 800,
@@ -182,8 +182,8 @@ test('seasonal items stay off the public shop outside the window and can be requ
 
 test('expired shop and site links close after the bakery date and unknown slugs stay hidden', async () => {
   const store = new MemoryWorkspaceStore()
-  const first = await completeOnboarding(store, owner, KAY_AND_ROSE_PILOT_FIXTURE)
-  const second = await completeOnboarding(store, otherOwner, { ...KAY_AND_ROSE_PILOT_FIXTURE, name: 'Other Bakery' })
+  const first = await completeOnboarding(store, owner, SAMPLE_PILOT_FIXTURE)
+  const second = await completeOnboarding(store, otherOwner, { ...SAMPLE_PILOT_FIXTURE, name: 'Other Bakery' })
   store.seedMembership({
     id: 'membership-employee-seasonal',
     bakeryId: first.bakery.id,
@@ -250,13 +250,13 @@ test('expired shop and site links close after the bakery date and unknown slugs 
     about: 'Open again.',
     siteAvailableUntil: bakeryDate(2),
   })
-  assert.equal((await getPublicStorefront(store, first.bakery.storefront.slug)).bakery.name, 'Kay & Rose')
-  assert.equal((await getPublicBakerySite(store, first.bakery.storefront.slug)).bakery.name, 'Kay & Rose')
+  assert.equal((await getPublicStorefront(store, first.bakery.storefront.slug)).bakery.name, 'Harbor Loaf Bakery')
+  assert.equal((await getPublicBakerySite(store, first.bakery.storefront.slug)).bakery.name, 'Harbor Loaf Bakery')
 })
 
 test('duplicate pending orders stay rejected and kill switch still closes public shops', async () => {
   const store = new MemoryWorkspaceStore()
-  const first = await completeOnboarding(store, owner, KAY_AND_ROSE_PILOT_FIXTURE)
+  const first = await completeOnboarding(store, owner, SAMPLE_PILOT_FIXTURE)
   const item = await addCatalogItem(store, owner, {
     name: 'Pickup rolls',
     priceCents: 400,
@@ -281,7 +281,7 @@ test('duplicate pending orders stay rejected and kill switch still closes public
 
 test('privacy export and restore keep seasonal windows and availability dates', async () => {
   const store = new MemoryWorkspaceStore()
-  const first = await completeOnboarding(store, owner, KAY_AND_ROSE_PILOT_FIXTURE)
+  const first = await completeOnboarding(store, owner, SAMPLE_PILOT_FIXTURE)
   await addCatalogItem(store, owner, {
     name: 'Yule log',
     priceCents: 2800,

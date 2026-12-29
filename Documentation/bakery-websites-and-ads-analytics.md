@@ -11,7 +11,7 @@ Let each bakery either keep an existing website or get a DoughForge-created site
 - **Import:** the bakery supplies an existing public URL. DoughForge reads public pages for name, photos, hours, locations, and menu cues. Import does not change the bakery’s current host unless they ask.
 - **Create:** if the bakery has no site, DoughForge publishes a branded page for specials, pickup details, and later checkout.
 - Custom domains and seasonal checkout stay in the same milestone.
-- Kay & Rose workflows are generalized only with permission.
+- Bakery workflows are generalized only with permission.
 
 ## Tracking (milestone 7)
 

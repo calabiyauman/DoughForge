@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { MemoryWorkspaceStore } from '../lib/workspace/memoryStore'
-import { KAY_AND_ROSE_PILOT_FIXTURE } from '../lib/workspace/pilotFixture'
+import { SAMPLE_PILOT_FIXTURE } from '../lib/workspace/pilotFixture'
 import { buildMarketingDrafts } from '../lib/workspace/marketingDrafts'
 import {
   addCatalogItem,
@@ -20,7 +20,7 @@ const employee: WorkspaceActor = { userId: 'user-employee', email: 'employee@exa
 
 test('generated drafts stay factual, tenant-scoped, and off the public shop', async () => {
   const store = new MemoryWorkspaceStore()
-  const snapshot = await completeOnboarding(store, owner, KAY_AND_ROSE_PILOT_FIXTURE, { seedSampleCatalog: true })
+  const snapshot = await completeOnboarding(store, owner, SAMPLE_PILOT_FIXTURE, { seedSampleCatalog: true })
   const rolls = snapshot.catalog.find((item) => item.name === 'Cinnamon rolls')
   assert.ok(rolls)
 
@@ -33,10 +33,10 @@ test('generated drafts stay factual, tenant-scoped, and off the public shop', as
   const instagram = generated.channels.find((channel) => channel.channel === 'instagram')
   const email = generated.channels.find((channel) => channel.channel === 'email')
   assert.ok(facebook && instagram && email)
-  assert.match(facebook.body, /Kay & Rose/)
+  assert.match(facebook.body, /Harbor Loaf Bakery/)
   assert.match(facebook.body, /Cinnamon rolls/)
   assert.match(facebook.body, /\$4\.00/)
-  assert.match(facebook.body, /Johnsonburg/)
+  assert.match(facebook.body, /Millford/)
   assert.match(facebook.body, /Mention weekend pickup only/)
   assert.equal(facebook.body.includes('cost'), false)
   assert.equal(generated.photoReady, false)
@@ -56,7 +56,7 @@ test('generated drafts stay factual, tenant-scoped, and off the public shop', as
   assert.equal(shopJson.includes('Mention weekend pickup only'), false)
   assert.equal(shopJson.includes('costCents'), false)
 
-  await completeOnboarding(store, otherOwner, { ...KAY_AND_ROSE_PILOT_FIXTURE, name: 'Other Bakery' })
+  await completeOnboarding(store, otherOwner, { ...SAMPLE_PILOT_FIXTURE, name: 'Other Bakery' })
   await assert.rejects(
     () => generateCampaignDraft(store, otherOwner, { catalogItemId: rolls.id, ownerNote: '' }),
     WorkspaceNotFoundError
@@ -67,7 +67,7 @@ test('generated drafts stay factual, tenant-scoped, and off the public shop', as
 
 test('employees can generate drafts, and missing catalog IDs are rejected', async () => {
   const store = new MemoryWorkspaceStore()
-  const snapshot = await completeOnboarding(store, owner, KAY_AND_ROSE_PILOT_FIXTURE, { seedSampleCatalog: true })
+  const snapshot = await completeOnboarding(store, owner, SAMPLE_PILOT_FIXTURE, { seedSampleCatalog: true })
   store.seedMembership({
     id: 'membership-employee',
     bakeryId: snapshot.bakery.id,
@@ -85,12 +85,12 @@ test('employees can generate drafts, and missing catalog IDs are rejected', asyn
 test('draft helper asks for a photo when none is stored and uses a catalog https photo when present', () => {
   const bakery = {
     id: 'bakery-1',
-    name: 'Kay & Rose',
+    name: 'Harbor Loaf Bakery',
     timezone: 'America/New_York',
     tone: 'Direct' as const,
     branding: { primaryColor: '#354edb' },
-    hours: KAY_AND_ROSE_PILOT_FIXTURE.hours,
-    goals: KAY_AND_ROSE_PILOT_FIXTURE.goals,
+    hours: SAMPLE_PILOT_FIXTURE.hours,
+    goals: SAMPLE_PILOT_FIXTURE.goals,
     voiceSample: '',
     defaultLeadTimeHours: 24,
     storefront: {
@@ -121,7 +121,7 @@ test('draft helper asks for a photo when none is stored and uses a catalog https
     createdAt: '',
     updatedAt: '',
   }
-  const locations = [{ id: 'loc-1', bakeryId: 'bakery-1', name: 'Johnsonburg', city: 'Johnsonburg', region: 'PA', createdAt: '', updatedAt: '' }]
+  const locations = [{ id: 'loc-1', bakeryId: 'bakery-1', name: 'Millford', city: 'Millford', region: 'MN', createdAt: '', updatedAt: '' }]
   const withoutPhoto = buildMarketingDrafts({
     bakery,
     locations,
@@ -180,12 +180,12 @@ test('draft helper asks for a photo when none is stored and uses a catalog https
     },
   })
   assert.equal(withPhoto.photoReady, true)
-  assert.match(withPhoto.channels[0]?.body ?? '', /Cookie box is ready at Kay & Rose/)
+  assert.match(withPhoto.channels[0]?.body ?? '', /Cookie box is ready at Harbor Loaf Bakery/)
 })
 
 test('unlisted items omit the public shop path from generated copy', async () => {
   const store = new MemoryWorkspaceStore()
-  await completeOnboarding(store, owner, KAY_AND_ROSE_PILOT_FIXTURE)
+  await completeOnboarding(store, owner, SAMPLE_PILOT_FIXTURE)
   const item = await addCatalogItem(store, owner, parseCatalogItemInput({
     name: 'Private tart',
     priceCents: 1200,

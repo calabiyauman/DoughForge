@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import test from 'node:test'
 import { MemoryWorkspaceStore } from '../lib/workspace/memoryStore'
-import { KAY_AND_ROSE_PILOT_FIXTURE } from '../lib/workspace/pilotFixture'
+import { SAMPLE_PILOT_FIXTURE } from '../lib/workspace/pilotFixture'
 import { roleAllows } from '../lib/workspace/authorization'
 import {
   HOURS_SAVED_FORMULA,
@@ -70,8 +70,8 @@ async function completeRequest(store: MemoryWorkspaceStore, requestId: string) {
 
 test('local bakery report uses existing records and keeps missing cost unavailable', async () => {
   const store = new MemoryWorkspaceStore()
-  const first = await completeOnboarding(store, owner, KAY_AND_ROSE_PILOT_FIXTURE)
-  const second = await completeOnboarding(store, otherOwner, { ...KAY_AND_ROSE_PILOT_FIXTURE, name: 'Other Bakery' })
+  const first = await completeOnboarding(store, owner, SAMPLE_PILOT_FIXTURE)
+  const second = await completeOnboarding(store, otherOwner, { ...SAMPLE_PILOT_FIXTURE, name: 'Other Bakery' })
   store.seedMembership({
     id: 'membership-employee-report',
     bakeryId: first.bakery.id,
@@ -235,8 +235,8 @@ test('local bakery report uses existing records and keeps missing cost unavailab
 
 test('local bakery report stays fail-closed for logged-out and cross-bakery reads', async () => {
   const store = new MemoryWorkspaceStore()
-  const first = await completeOnboarding(store, owner, KAY_AND_ROSE_PILOT_FIXTURE)
-  const second = await completeOnboarding(store, otherOwner, { ...KAY_AND_ROSE_PILOT_FIXTURE, name: 'Other Bakery' })
+  const first = await completeOnboarding(store, owner, SAMPLE_PILOT_FIXTURE)
+  const second = await completeOnboarding(store, otherOwner, { ...SAMPLE_PILOT_FIXTURE, name: 'Other Bakery' })
 
   await assert.rejects(() => getBakeryReport(store, null), WorkspaceAuthError)
   await assert.rejects(() => getBakeryReport(store, owner, second.bakery.id), WorkspaceForbiddenError)

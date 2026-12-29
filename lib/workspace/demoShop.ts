@@ -9,7 +9,7 @@ const SAMPLE_ITEMS: CatalogItem[] = [
     ...completeCatalogInput({
       name: 'Celebration cake',
       priceCents: 4500,
-      photoUrl: 'https://www.kayandrose.com/featured/strawberry-bow-cakes.jpg',
+      photoUrl: '/landing/strawberry-bow-cakes.webp',
       photoId: '',
       dailyCapacity: 4,
       leadTimeHours: 72,
@@ -31,7 +31,7 @@ const SAMPLE_ITEMS: CatalogItem[] = [
     ...completeCatalogInput({
       name: 'Cupcake box',
       priceCents: 3000,
-      photoUrl: 'https://www.kayandrose.com/Cakes/cupcakeBox.jpg',
+      photoUrl: '/landing/buttercream-cupcakes.webp',
       photoId: '',
       dailyCapacity: 8,
       leadTimeHours: 24,
@@ -53,7 +53,7 @@ const SAMPLE_ITEMS: CatalogItem[] = [
     ...completeCatalogInput({
       name: 'Cookie gifting tray',
       priceCents: 4000,
-      photoUrl: 'https://www.kayandrose.com/featured/bakery-gifting-cookie-tray.jpg',
+      photoUrl: '/landing/cookie-tray.jpg',
       photoId: '',
       dailyCapacity: 6,
       leadTimeHours: 72,

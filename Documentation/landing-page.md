@@ -4,7 +4,7 @@
 
 PR #11 refreshed the cream and coral sourdough mark in `public/brand/doughforge-mark.png`, the shared logo lockup, and the browser icon. The home page copy now describes DoughForge’s intelligent growth mission. `/about` tells the founding story and links cottage bakers to early access.
 
-The landing page can load Meta Pixel `1676988853678523` only on the production hosts `doughforge.com` and `www.doughforge.com`, and only after the visitor allows ad measurement. It records PageView, SignupClick, and Lead after an accepted early-access response. Form fields are not sent to Meta. The ad-measurement choice is stored in the browser and is separate from marketing-email consent. Preview hosts do not load the pixel. Privacy wording is on `/privacy`.
+The landing page can load Meta Pixel `1676988853678523` only on the production hosts `doughforge.com` and `www.doughforge.com`, and only after the visitor allows ad measurement. It records PageView, SignupClick, and Lead after an accepted early-access response. Form fields are not sent to Meta. The ad-measurement choice is stored in the browser and is separate from marketing-email consent. Preview hosts do not load the pixel. The prompt on the home page says ad measurement stays off unless the visitor allows it, and it does not name the ad platform. Privacy wording on `/privacy` still describes what is sent if the visitor allows it.
 
 The home page still links to `/demo`, `/shop`, `/cutter` and `/about`. The hero button says **Try the workspace demo**. Campaign copy still says Facebook and Instagram aren’t connected. The marketing page has no chat.
 
@@ -17,16 +17,30 @@ The home page still links to `/demo`, `/shop`, `/cutter` and `/about`. The hero 
 - Links to `/demo#popular`, `/demo#photos` and `/shop` let visitors try each part of the workflow. Sign-in and `/cutter` remain available. The early access section replaced the **Set up your bakery** button on December 27, 2026. `/sign-up` itself is unchanged.
 - The header has **Demo** and **Trends** (`/demo#popular`). Until December 27, 2026 these opened the Studio, which is now part of the workspace and demo. See [Where the Studio went](workspace-layout.md#where-the-studio-went).
 
-The two local WebP assets in `public/landing/` are optimized copies of the existing Kay & Rose Bakery demo photos: [buttercream cupcakes](https://www.kayandrose.com/Cakes/cupcakeBox.jpg) and [strawberry bow cakes](https://www.kayandrose.com/featured/strawberry-bow-cakes.jpg). Keep the footer credit when reusing them.
+The home page, `/about` and the sample shop use the local bakery photos in `public/landing/`. Captions and alt text describe the food only.
+
+## December 28, 2026 — Public copy no longer names a specific bakery
+
+Home, `/about`, the sample shop, the test fixture and the launch notes now describe independent bakeries in general. The landing photos stay. Alt text, captions and the footer describe the food and the product, and they do not name a bakery, town or photographer. The sample shop still uses those photos from `public/landing/`, including `cookie-tray.jpg`. Test onboarding uses Harbor Loaf Bakery in Millford and Lakeside, MN. `tests/plain-claims.test.ts` still checks that the public sample shop does not include the earlier bakery name or towns.
+
+## December 28, 2026 — Ad measurement prompt
+
+The home-page ad measurement prompt no longer names a specific ad platform. It still asks before any optional measurement, and **Privacy details** still explains what is shared if someone allows it.
+
+## December 28, 2026 — Legal pages
+
+`/privacy` and `/terms` no longer show the draft notice. They still stay out of search results until the business name, effective date and lawyer review in `lib/legal.ts` are complete.
+
+The public pages are written for visitors. Privacy no longer describes Google access as a future plan, and it no longer hedges checkout, billing or Square as features that are not ready. Terms no longer lists topics still to be completed with a lawyer. Those details can be added later without putting unfinished wording on the page.
 
 ## December 27, 2026: Privacy and terms
 
 The shared footer links to `/privacy` and `/terms` on every page that uses it, including the home page.
 
-- Both pages are **drafts**. They show a draft notice and tell search engines not to index them until nothing is missing from `LEGAL` in `lib/legal.ts`: a business name with `businessNameApproved: true` (only once the state has approved it), a contact email, an effective date, and `reviewed: true` (only once a lawyer has read both pages). The notice lists only what is still missing. The contact email shows as soon as it is valid.
+- Both pages stay hidden from search engines until nothing is missing from `LEGAL` in `lib/legal.ts`: a business name with `businessNameApproved: true` (only once the state has approved it), a contact email, an effective date, and `reviewed: true` (only once a lawyer has read both pages). The contact email shows as soon as it is valid. The pages do not show a draft banner.
 - The page says Facebook and Instagram aren't connected and posts are copied and shared by hand. It names Wikipedia and Mastodon as the trend sources. Change this only when a connection really works.
 - The privacy page describes what the code does. Change it together with any new stored data, outside service or retention period. Assistant and analytics periods are read from the code.
-- Google's section lists only plans and limits, because nothing connects to Google yet. Check it against Google's current rules before asking Google for access.
+- Google's section says DoughForge does not connect to Google accounts. Update that section, and check it against Google's current rules, before offering a Google connection.
 - Data deletion is at `/privacy#delete`. There is no self-serve way to delete a sign-in account, so the page asks people to email. Someone has to handle those requests.
 
 ## December 27, 2026: Wording rule for customer-facing text

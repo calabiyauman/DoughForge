@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { MemoryWorkspaceStore } from '../lib/workspace/memoryStore'
-import { KAY_AND_ROSE_PILOT_FIXTURE } from '../lib/workspace/pilotFixture'
+import { SAMPLE_PILOT_FIXTURE } from '../lib/workspace/pilotFixture'
 import { addCalendarDays } from '../lib/trends/dates'
 import { buildLocalRecommendations } from '../lib/workspace/recommendations'
 import {
@@ -20,7 +20,7 @@ const otherOwner: WorkspaceActor = { userId: 'user-other', email: 'other@example
 
 test('local recommendations use bakery sales, costs, and posting windows', async () => {
   const store = new MemoryWorkspaceStore()
-  const snapshot = await completeOnboarding(store, owner, KAY_AND_ROSE_PILOT_FIXTURE, { seedSampleCatalog: true })
+  const snapshot = await completeOnboarding(store, owner, SAMPLE_PILOT_FIXTURE, { seedSampleCatalog: true })
   const rolls = snapshot.catalog.find((item) => item.name === 'Cinnamon rolls')
   assert.ok(rolls)
 
@@ -58,7 +58,7 @@ test('local recommendations use bakery sales, costs, and posting windows', async
   assert.equal(tartRec?.catalogItemId, null)
   assert.equal(tartRec?.salesQuantity, 2)
 
-  const other = await completeOnboarding(store, otherOwner, { ...KAY_AND_ROSE_PILOT_FIXTURE, name: 'Other Bakery' })
+  const other = await completeOnboarding(store, otherOwner, { ...SAMPLE_PILOT_FIXTURE, name: 'Other Bakery' })
   const otherView = await getWorkspaceSnapshot(store, otherOwner)
   assert.equal(otherView?.recommendations.items.some((item) => item.salesQuantity > 0), false)
   assert.equal(other.bakery.id === snapshot.bakery.id, false)
@@ -66,7 +66,7 @@ test('local recommendations use bakery sales, costs, and posting windows', async
 
 test('public shop catalog still omits recorded item cost', async () => {
   const store = new MemoryWorkspaceStore()
-  const first = await completeOnboarding(store, owner, KAY_AND_ROSE_PILOT_FIXTURE)
+  const first = await completeOnboarding(store, owner, SAMPLE_PILOT_FIXTURE)
   await addCatalogItem(store, owner, parseCatalogItemInput({
     name: 'Costed loaf',
     priceCents: 800,
@@ -84,7 +84,7 @@ test('public shop catalog still omits recorded item cost', async () => {
 
 test('catalog updates keep a recorded cost unless the payload clears it', async () => {
   const store = new MemoryWorkspaceStore()
-  await completeOnboarding(store, owner, KAY_AND_ROSE_PILOT_FIXTURE)
+  await completeOnboarding(store, owner, SAMPLE_PILOT_FIXTURE)
   const created = await addCatalogItem(store, owner, parseCatalogItemInput({
     name: 'Costed loaf',
     priceCents: 800,
@@ -123,12 +123,12 @@ test('catalog updates keep a recorded cost unless the payload clears it', async 
 test('recommendation helper stays honest when sales dates fall outside the last week', () => {
   const bakery = {
     id: 'bakery-1',
-    name: 'Kay & Rose',
+    name: 'Harbor Loaf Bakery',
     timezone: 'America/New_York',
     tone: 'Warm' as const,
     branding: { primaryColor: '#354edb' },
-    hours: KAY_AND_ROSE_PILOT_FIXTURE.hours,
-    goals: KAY_AND_ROSE_PILOT_FIXTURE.goals,
+    hours: SAMPLE_PILOT_FIXTURE.hours,
+    goals: SAMPLE_PILOT_FIXTURE.goals,
     voiceSample: '',
     defaultLeadTimeHours: 24,
     storefront: {

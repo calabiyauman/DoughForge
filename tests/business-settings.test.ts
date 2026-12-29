@@ -7,7 +7,7 @@ import { loadSettings, readSettingsRequest, saveSettings } from '../lib/business
 import { settingsStore, type BusinessSettings } from '../lib/business-settings/store'
 import { WorkspaceAuthError, WorkspaceForbiddenError, WorkspaceNotFoundError, WorkspaceValidationError } from '../lib/workspace/errors'
 import { MemoryWorkspaceStore } from '../lib/workspace/memoryStore'
-import { KAY_AND_ROSE_PILOT_FIXTURE } from '../lib/workspace/pilotFixture'
+import { SAMPLE_PILOT_FIXTURE } from '../lib/workspace/pilotFixture'
 import { previewProfile, maxBytes } from '../public/business-settings/import.js'
 import { normalizeField, validateProfile } from '../public/business-settings/profile.js'
 
@@ -85,8 +85,8 @@ test('authenticated writes accept only small JSON, including when the length hea
 test('owner/manager access, optimistic updates, privacy isolation, preservation and tenant deletion', async () => {
   const owner = { userId: 'owner', name: 'Owner', email: 'owner@example.com' }
   const workspace = new MemoryWorkspaceStore()
-  const { bakery } = await workspace.createBakeryWithOwner('owner', KAY_AND_ROSE_PILOT_FIXTURE, new Date().toISOString())
-  const other = await workspace.createBakeryWithOwner('other', KAY_AND_ROSE_PILOT_FIXTURE, new Date().toISOString())
+  const { bakery } = await workspace.createBakeryWithOwner('owner', SAMPLE_PILOT_FIXTURE, new Date().toISOString())
+  const other = await workspace.createBakeryWithOwner('other', SAMPLE_PILOT_FIXTURE, new Date().toISOString())
   for (const role of ['manager', 'employee'] as const) {
     workspace.seedMembership({ id: role, role, bakeryId: bakery.id, userId: role, createdAt: bakery.createdAt })
   }

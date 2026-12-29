@@ -13,8 +13,8 @@ export interface LegalDetails {
   reviewed: boolean
 }
 
-// The one place to change these. /privacy and /terms are marked as drafts, and hidden
-// from search engines, until nothing is missing.
+// The one place to change these. /privacy and /terms stay hidden from search
+// engines until nothing is missing.
 export const LEGAL: LegalDetails = {
   businessName: 'DoughForge LLC',
   businessNameApproved: false,

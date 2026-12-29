@@ -6,7 +6,7 @@ Experimental milestone 2 work for the signed-in bakery workspace. Public demo pa
 
 - Three-step onboarding for bakery details, locations and hours, then goals, lead time, and a voice sample
 - December 26, 2026: step 2 now supports private, opt-in US ZIP planning, usual one-way miles and an optional longer-trip cap at each location. Editing a saved location retains its ID. New profiles start with the browser timezone and no state preset. See [Trends & events](bakery-trends.md#business-locations-and-monthly-scans) for sources, consent, coverage and monthly queue setup.
-- Optional sample catalog items after onboarding. These are fixture values, not live Kay & Rose products
+- Optional sample catalog items after onboarding. These are fixture values, not live bakery products
 - Product catalog items with price, optional cost, https photo URL or private upload, daily capacity, per-location daily capacity, and lead time
 - Catalog item edits. Omitting cost on an update keeps the previously recorded cost. If the product changed after the form was opened, the save is refused so newer changes aren't overwritten. API callers opt in by sending `expectedUpdatedAt`
 - Workspace local recommendations from catalog, imported sales, optional cost, hours, and lead time. See `Documentation/bakery-local-recommendations.md`
@@ -36,4 +36,4 @@ The workspace shows record counts and estimated stored bytes. Dollar cost depend
 
 ## Out of scope
 
-Paid monitoring vendors, paid object storage, paid backup services, Stripe allowances, admin billing, live Kay & Rose sales files, ads tracking, and production deploy. Local support checks in `Documentation/bakery-local-monitoring.md` do not replace those later items.
+Paid monitoring vendors, paid object storage, paid backup services, Stripe allowances, admin billing, live bakery sales files, ads tracking, and production deploy. Local support checks in `Documentation/bakery-local-monitoring.md` do not replace those later items.

@@ -64,11 +64,11 @@ test('joining sends one short confirmation with nothing the visitor typed', asyn
   assert.equal(emails.length, 1)
   const [email] = emails
   assert.deepEqual([email.to, email.from, email.replyTo, email.subject], [
-    'alex@example.com', 'DoughForge <accounts@example.test>', 'hello@doughforge.com', 'You’re on the DoughForge early access list',
+    'alex@example.com', 'DoughForge <accounts@example.test>', 'hello@doughforge.com', 'Thank you for joining DoughForge early access',
   ])
   assert.equal(email.text, [
     'Hello,',
-    'You’re on the DoughForge early access list. We’ll email you when there’s a place for you.',
+    'Thank you for signing up. You’re on the DoughForge early access list, and we’ll email you when there’s a place for your bakery.',
     'If you’d like to see DoughForge before then, you can book a demo. This link works for 30 days.',
     `Book a demo:\n${linkIn(email)}`,
     'Didn’t ask for this? Reply to this email and we’ll remove you.',

@@ -63,7 +63,7 @@ function GrowthPreview() {
     <figure className={styles.preview}>
       <Image
         src="/landing/buttercream-cupcakes.webp"
-        alt="Cupcakes piped with pink, peach and yellow buttercream flowers by Kay & Rose Bakery"
+        alt="Cupcakes piped with pink, peach and yellow buttercream flowers"
         width={1080}
         height={1075}
         priority
@@ -88,7 +88,7 @@ export default function Home() {
     <AppChrome
       className={styles.home}
       styles={`.${styles.home} a{min-height:44px}`}
-      footerNote="Photography by Kay & Rose Bakery"
+      footerNote="DoughForge for independent bakeries"
     >
       <FirstPartyAnalyticsBeacon path="/" surface="doughforge" />
       <main id="main-content">
@@ -127,7 +127,7 @@ export default function Home() {
           <figure>
             <Image
               src="/landing/strawberry-bow-cakes.webp"
-              alt="Strawberry cakes decorated with pink gingham bows by Kay & Rose Bakery"
+              alt="Strawberry cakes decorated with pink gingham bows"
               width={1120}
               height={840}
               unoptimized
@@ -146,16 +146,16 @@ export default function Home() {
         </section>
 
         <section id="cottage-baker" className={styles.origin} aria-labelledby="origin-title">
-          <div className={styles.originMark} aria-label="From one location to two in two years">
+          <div className={styles.originMark} aria-label="From a first counter to a growing bakery">
             <div>1 <ArrowRight size={34} aria-hidden="true" /> 2</div>
-            <span>Kay &amp; Rose Bakery · Locations in two years</span>
+            <span>Independent bakeries · Room to grow</span>
           </div>
           <div>
             <span className={styles.kicker}>Small batches. Big ambitions.</span>
             <h2 id="origin-title">Go from Cottage Baker to Bakery Owner.</h2>
             <p><strong>You’ve mastered the baking. Now master the business.</strong></p>
             <p>Discover new products, price with confidence, attract more customers and take the next step toward your own storefront with DoughForge.</p>
-            <p>Kay &amp; Rose Bakery grew from one location to two in two years. The lessons behind that growth inspired DoughForge.</p>
+            <p>DoughForge is built for independent bakeries that want a clearer way to choose products, understand costs and learn from what sells.</p>
             <a href="/about">Read our story <ArrowRight size={18} aria-hidden="true" /></a>
           </div>
         </section>

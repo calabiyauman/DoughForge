@@ -1,6 +1,6 @@
 # Bakery mobile accessibility and local recovery drill
 
-Experimental local launch-gate work. This does not change Kay & Rose production systems, kayandrose.com, or live customer records. Nothing is deployed, sent, or billed.
+Experimental local launch-gate work. This does not change live bakery production systems, a live bakery website, or live customer records. Nothing is deployed, sent, or billed.
 
 ## Mobile accessibility pass
 
@@ -58,4 +58,4 @@ npm run typecheck
 
 ## Out of scope
 
-Sender verification, paid monitoring, production deploy, Stripe, SMS, ad-platform account connections, custom domains, and live Kay & Rose data. Privacy export and deletion remain in `Documentation/bakery-privacy-export-deletion.md`. The kill switch remains in `Documentation/bakery-kill-switch-and-isolation.md`. Tenant-isolated tracking IDs are in `Documentation/bakery-ads-tracking.md`.
+Sender verification, paid monitoring, production deploy, Stripe, SMS, ad-platform account connections, custom domains, and live bakery data. Privacy export and deletion remain in `Documentation/bakery-privacy-export-deletion.md`. The kill switch remains in `Documentation/bakery-kill-switch-and-isolation.md`. Tenant-isolated tracking IDs are in `Documentation/bakery-ads-tracking.md`.

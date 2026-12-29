@@ -52,13 +52,3 @@
 .page td {
   color: var(--df-muted);
 }
-
-.draft {
-  margin: 0 0 18px;
-  padding: 14px 18px;
-  border: 1px solid #d9a441;
-  border-radius: 12px;
-  background: #fff6e0;
-  color: #57400c;
-  line-height: 1.5;
-}

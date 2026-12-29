@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { MemoryWorkspaceStore } from '../lib/workspace/memoryStore'
-import { KAY_AND_ROSE_PILOT_FIXTURE } from '../lib/workspace/pilotFixture'
+import { SAMPLE_PILOT_FIXTURE } from '../lib/workspace/pilotFixture'
 import { scaledRecipeQuantity } from '../lib/workspace/inventory'
 import {
   addCatalogItem,
@@ -54,7 +54,7 @@ function catalogItem(name: string) {
 
 test('owners can stock ingredients, record purchases and waste, and save one recipe per catalog item', async () => {
   const store = new MemoryWorkspaceStore()
-  const snapshot = await completeOnboarding(store, owner, KAY_AND_ROSE_PILOT_FIXTURE)
+  const snapshot = await completeOnboarding(store, owner, SAMPLE_PILOT_FIXTURE)
   store.seedMembership({
     id: 'membership-manager-kitchen',
     bakeryId: snapshot.bakery.id,
@@ -135,7 +135,7 @@ test('owners can stock ingredients, record purchases and waste, and save one rec
 
 test('production lists scale recipes, show shortfalls, and confirming an order does not deduct stock', async () => {
   const store = new MemoryWorkspaceStore()
-  const first = await completeOnboarding(store, owner, KAY_AND_ROSE_PILOT_FIXTURE)
+  const first = await completeOnboarding(store, owner, SAMPLE_PILOT_FIXTURE)
   const cake = await addCatalogItem(store, owner, catalogItem('Scaled cake'))
   const tart = await addCatalogItem(store, owner, catalogItem('Unscaled tart'))
   const butter = await addIngredient(store, owner, parseIngredientInput({
@@ -189,8 +189,8 @@ test('production lists scale recipes, show shortfalls, and confirming an order d
 
 test('employees can read inventory and other bakeries cannot write it', async () => {
   const store = new MemoryWorkspaceStore()
-  const first = await completeOnboarding(store, owner, KAY_AND_ROSE_PILOT_FIXTURE)
-  await completeOnboarding(store, otherOwner, { ...KAY_AND_ROSE_PILOT_FIXTURE, name: 'Other Bakery' })
+  const first = await completeOnboarding(store, owner, SAMPLE_PILOT_FIXTURE)
+  await completeOnboarding(store, otherOwner, { ...SAMPLE_PILOT_FIXTURE, name: 'Other Bakery' })
   store.seedMembership({
     id: 'membership-employee-kitchen',
     bakeryId: first.bakery.id,

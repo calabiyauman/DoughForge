@@ -35,4 +35,4 @@ npm run typecheck
 
 ## Out of scope
 
-Paid search or social APIs, scraping behind logins, regional event listings, live Kay & Rose sales files, and production deploy. Public Trends still does not include local sales or margins.
+Paid search or social APIs, scraping behind logins, regional event listings, live bakery sales files, and production deploy. Public Trends still does not include local sales or margins.

@@ -1,6 +1,6 @@
 # Multi-location daily capacity
 
-Experimental local workspace support for bakeries with more than one location. This does not change Kay & Rose production systems or kayandrose.com.
+Experimental local workspace support for bakeries with more than one location. This does not change live bakery production systems or a live bakery website.
 
 ## What this adds
 
@@ -46,4 +46,4 @@ npm run typecheck
 
 ## Out of scope
 
-Payments, SMS, custom domains, live Kay & Rose order data, and production deploy.
+Payments, SMS, custom domains, live bakery order data, and production deploy.

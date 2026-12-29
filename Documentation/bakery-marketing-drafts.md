@@ -24,7 +24,7 @@ Recorded item cost stays out of the customer-facing copy. Unlisted items do not 
 
 ## Out of scope
 
-SMS/MMS, quiet hours, consent, sending, Meta publishing, paid copy APIs, live Kay & Rose customer lists, and production deploy.
+SMS/MMS, quiet hours, consent, sending, Meta publishing, paid copy APIs, live bakery customer lists, and production deploy.
 
 ## Tests
 

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { greeting, todayItems } from '../lib/workspace/dailyWork'
 import { MemoryWorkspaceStore } from '../lib/workspace/memoryStore'
-import { KAY_AND_ROSE_PILOT_FIXTURE, KAY_AND_ROSE_SAMPLE_CATALOG } from '../lib/workspace/pilotFixture'
+import { SAMPLE_PILOT_FIXTURE, SAMPLE_PILOT_CATALOG } from '../lib/workspace/pilotFixture'
 import type { Campaign } from '../lib/workspace/types'
 import { addCatalogItem, completeOnboarding, generateCampaignDraft, updateStorefrontSettings } from '../lib/workspace/service'
 
@@ -70,8 +70,8 @@ test('the greeting follows the bakery’s clock', () => {
 test('draft links follow seasonal and shop availability and honor delivery-only items', async () => {
   const store = new MemoryWorkspaceStore()
   const actor = {userId:'test', name:'Test baker', email:'test@example.invalid'}
-  const {bakery} = await completeOnboarding(store, actor, KAY_AND_ROSE_PILOT_FIXTURE)
-  const item = await addCatalogItem(store, actor, {...KAY_AND_ROSE_SAMPLE_CATALOG[0], seasonal:true, fulfillment:'local_delivery'})
+  const {bakery} = await completeOnboarding(store, actor, SAMPLE_PILOT_FIXTURE)
+  const item = await addCatalogItem(store, actor, {...SAMPLE_PILOT_CATALOG[0], seasonal:true, fulfillment:'local_delivery'})
   const generate = async () => (await generateCampaignDraft(store, actor, {catalogItemId:item.id, ownerNote:''})).channels.map(c=>c.body)
   for (const body of await generate()) {
     assert.doesNotMatch(body, /\/shop\/|Pickup in/)

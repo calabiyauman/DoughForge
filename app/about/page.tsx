@@ -6,7 +6,7 @@ import styles from './about.module.css'
 
 export const metadata = {
   title: 'Our story | DoughForge',
-  description: 'Why DoughForge is building AI-powered market intelligence, product development and business tools for independent bakeries, inspired by the growth of Kay & Rose Bakery.',
+  description: 'Why DoughForge is building AI-powered market intelligence, product development and business tools for independent bakeries.',
 }
 
 const principles = [
@@ -52,30 +52,30 @@ export default function AboutPage() {
           <figure className={styles.heroPhoto}>
             <Image
               src="/landing/buttercream-cupcakes.webp"
-              alt="Hand-decorated buttercream flower cupcakes made by Kay & Rose Bakery"
+              alt="Hand-decorated buttercream flower cupcakes"
               width={1080}
               height={1075}
               priority
               unoptimized
             />
-            <figcaption>Made at Kay &amp; Rose Bakery, Pennsylvania</figcaption>
+            <figcaption>Hand-decorated cupcakes</figcaption>
           </figure>
         </section>
 
         <section className={styles.story} aria-labelledby="why-title">
           <div className={styles.milestone}>
-            <p>Kay &amp; Rose Bakery</p>
-            <div className={styles.numbers} aria-label="From one location to two">
+            <p>Independent bakeries</p>
+            <div className={styles.numbers} aria-label="From one counter to a growing bakery">
               <span>1</span><ArrowRight aria-hidden="true" /><span>2</span>
             </div>
-            <strong>Locations in two years</strong>
+            <strong>Room to grow</strong>
           </div>
           <div className={styles.storyCopy}>
-            <h2 id="why-title">Built from real bakery experience.</h2>
-            <p>The idea behind DoughForge grew out of the experience of Kay &amp; Rose Bakery. In two years, the business expanded from one location to two.</p>
-            <p>Behind that growth was a repeatable process: identify what customers are interested in, develop the right products, understand their costs, bring them to market and learn from the results.</p>
+            <h2 id="why-title">Built for independent bakery decisions.</h2>
+            <p>DoughForge is for bakeries that want a clearer way to choose what to bake, understand what it costs and learn from what customers buy.</p>
+            <p>The useful process is repeatable: identify what customers are interested in, develop the right products, understand their costs, bring them to market and learn from the results.</p>
             <p>We started with a simple question: what if independent bakeries had access to that same way of thinking, without needing dedicated marketing, product development or business intelligence teams?</p>
-            <p className={styles.storyNote}>DoughForge is inspired by the strategies and lessons behind that growth. It is being built to make those tools and workflows more accessible to other bakeries.</p>
+            <p className={styles.storyNote}>DoughForge is being built to make those tools and workflows more accessible to independent bakeries.</p>
           </div>
         </section>
 
@@ -99,7 +99,7 @@ export default function AboutPage() {
           <figure>
             <Image
               src="/landing/strawberry-bow-cakes.webp"
-              alt="Handmade strawberry cakes with pink gingham bows by Kay & Rose Bakery"
+              alt="Handmade strawberry cakes with pink gingham bows"
               width={1120}
               height={840}
               unoptimized

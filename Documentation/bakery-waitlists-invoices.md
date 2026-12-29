@@ -56,4 +56,4 @@ npm run typecheck
 
 ## Out of scope
 
-Card charges, Stripe, sending invoices, SMS, live Kay & Rose order data, and production deploy.
+Card charges, Stripe, sending invoices, SMS, live bakery order data, and production deploy.

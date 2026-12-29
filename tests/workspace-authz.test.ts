@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { MemoryWorkspaceStore } from '../lib/workspace/memoryStore'
-import { KAY_AND_ROSE_PILOT_FIXTURE } from '../lib/workspace/pilotFixture'
+import { SAMPLE_PILOT_FIXTURE } from '../lib/workspace/pilotFixture'
 import {
   addCatalogItem,
   completeOnboarding,
@@ -40,17 +40,17 @@ test('logged-out workspace access is denied', async () => {
 
 test('first owner onboarding persists bakery profile and campaign draft', async () => {
   const store = new MemoryWorkspaceStore()
-  const snapshot = await completeOnboarding(store, owner, KAY_AND_ROSE_PILOT_FIXTURE)
-  assert.equal(snapshot.bakery.name, 'Kay & Rose')
+  const snapshot = await completeOnboarding(store, owner, SAMPLE_PILOT_FIXTURE)
+  assert.equal(snapshot.bakery.name, 'Harbor Loaf Bakery')
   assert.equal(snapshot.bakery.timezone, 'America/New_York')
-  assert.deepEqual(snapshot.locations.map((location) => location.city), ['Johnsonburg', 'Kane'])
+  assert.deepEqual(snapshot.locations.map((location) => location.city), ['Millford', 'Lakeside'])
   assert.equal(snapshot.bakery.goals.weeklyOrders, 60)
   assert.equal(snapshot.bakery.defaultLeadTimeHours, 24)
   assert.equal(snapshot.membership.role, 'owner')
 
   const draft = await saveCampaignDraft(store, owner, {
     title: 'Saturday cinnamon rolls',
-    detail: 'Pickup in Johnsonburg after 9.',
+    detail: 'Pickup in Millford after 9.',
   })
 
   const reloaded = await getWorkspaceSnapshot(store, owner)
@@ -60,9 +60,9 @@ test('first owner onboarding persists bakery profile and campaign draft', async 
 
 test('forged bakery and campaign IDs cannot cross tenant boundaries', async () => {
   const store = new MemoryWorkspaceStore()
-  const first = await completeOnboarding(store, owner, KAY_AND_ROSE_PILOT_FIXTURE)
+  const first = await completeOnboarding(store, owner, SAMPLE_PILOT_FIXTURE)
   const second = await completeOnboarding(store, otherOwner, {
-    ...KAY_AND_ROSE_PILOT_FIXTURE,
+    ...SAMPLE_PILOT_FIXTURE,
     name: 'Other Bakery',
   })
   const foreignDraft = await saveCampaignDraft(store, otherOwner, { title: 'Secret special', detail: 'Do not leak' })
@@ -82,7 +82,7 @@ test('forged bakery and campaign IDs cannot cross tenant boundaries', async () =
 
 test('employees can save drafts but cannot update bakery onboarding', async () => {
   const store = new MemoryWorkspaceStore()
-  const snapshot = await completeOnboarding(store, owner, KAY_AND_ROSE_PILOT_FIXTURE)
+  const snapshot = await completeOnboarding(store, owner, SAMPLE_PILOT_FIXTURE)
   store.seedMembership({
     id: 'membership-employee',
     bakeryId: snapshot.bakery.id,
@@ -95,13 +95,13 @@ test('employees can save drafts but cannot update bakery onboarding', async () =
   assert.equal(draft.bakeryId, snapshot.bakery.id)
 
   await assert.rejects(
-    () => completeOnboarding(store, employee, { ...KAY_AND_ROSE_PILOT_FIXTURE, name: 'Changed' }),
+    () => completeOnboarding(store, employee, { ...SAMPLE_PILOT_FIXTURE, name: 'Changed' }),
     WorkspaceForbiddenError
   )
 })
 
 test('onboarding and campaign validation reject incomplete payloads', () => {
-  assert.throws(() => parseOnboardingInput({ name: 'Kay & Rose' }), WorkspaceValidationError)
+  assert.throws(() => parseOnboardingInput({ name: 'Harbor Loaf Bakery' }), WorkspaceValidationError)
   assert.throws(() => parseCampaignDraftInput({ title: '' }), WorkspaceValidationError)
   assert.throws(() => parseCatalogItemInput({ name: 'Rolls', priceCents: 4.5 }), WorkspaceValidationError)
   assert.throws(() => parseSalesCsv('item,quantity\nRolls,2'), WorkspaceValidationError)
@@ -109,8 +109,8 @@ test('onboarding and campaign validation reject incomplete payloads', () => {
 
 test('catalog, sales import, and bakery export stay inside one tenant', async () => {
   const store = new MemoryWorkspaceStore()
-  const first = await completeOnboarding(store, owner, KAY_AND_ROSE_PILOT_FIXTURE)
-  await completeOnboarding(store, otherOwner, { ...KAY_AND_ROSE_PILOT_FIXTURE, name: 'Other Bakery' })
+  const first = await completeOnboarding(store, owner, SAMPLE_PILOT_FIXTURE)
+  await completeOnboarding(store, otherOwner, { ...SAMPLE_PILOT_FIXTURE, name: 'Other Bakery' })
 
   const item = await addCatalogItem(store, owner, {
     name: 'Cinnamon rolls',
@@ -145,7 +145,7 @@ test('catalog, sales import, and bakery export stay inside one tenant', async ()
 
 test('employees can read catalog data through the snapshot but cannot import sales', async () => {
   const store = new MemoryWorkspaceStore()
-  const snapshot = await completeOnboarding(store, owner, KAY_AND_ROSE_PILOT_FIXTURE)
+  const snapshot = await completeOnboarding(store, owner, SAMPLE_PILOT_FIXTURE)
   store.seedMembership({
     id: 'membership-employee',
     bakeryId: snapshot.bakery.id,
@@ -187,8 +187,8 @@ test('employees can read catalog data through the snapshot but cannot import sal
 
 test('sample catalog seeding, photo uploads, and catalog edits stay tenant-scoped', async () => {
   const store = new MemoryWorkspaceStore()
-  const first = await completeOnboarding(store, owner, KAY_AND_ROSE_PILOT_FIXTURE, { seedSampleCatalog: true })
-  await completeOnboarding(store, otherOwner, { ...KAY_AND_ROSE_PILOT_FIXTURE, name: 'Other Bakery' })
+  const first = await completeOnboarding(store, owner, SAMPLE_PILOT_FIXTURE, { seedSampleCatalog: true })
+  await completeOnboarding(store, otherOwner, { ...SAMPLE_PILOT_FIXTURE, name: 'Other Bakery' })
   assert.equal(first.catalog.length, 3)
 
   const photo = await uploadCatalogPhoto(store, owner, parseCatalogPhotoUpload('image/png', new Uint8Array([1, 2, 3, 4])))
@@ -250,8 +250,8 @@ test('workspace health fails closed until Mongo is configured and reachable', as
 
 test('public shop requests stay on one bakery and can be confirmed from the workspace', async () => {
   const store = new MemoryWorkspaceStore()
-  const first = await completeOnboarding(store, owner, KAY_AND_ROSE_PILOT_FIXTURE, { seedSampleCatalog: true })
-  await completeOnboarding(store, otherOwner, { ...KAY_AND_ROSE_PILOT_FIXTURE, name: 'Other Bakery' })
+  const first = await completeOnboarding(store, owner, SAMPLE_PILOT_FIXTURE, { seedSampleCatalog: true })
+  await completeOnboarding(store, otherOwner, { ...SAMPLE_PILOT_FIXTURE, name: 'Other Bakery' })
   const item = first.catalog[0]
   assert.ok(item)
   assert.ok(first.bakery.storefront.slug)

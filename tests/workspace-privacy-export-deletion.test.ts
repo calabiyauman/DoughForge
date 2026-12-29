@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import test from 'node:test'
 import { MemoryWorkspaceStore } from '../lib/workspace/memoryStore'
-import { KAY_AND_ROSE_PILOT_FIXTURE } from '../lib/workspace/pilotFixture'
+import { SAMPLE_PILOT_FIXTURE } from '../lib/workspace/pilotFixture'
 import {
   ANALYTICS_RETENTION_DAYS,
   DEFAULT_MARKETING_CONSENT,
@@ -65,8 +65,8 @@ function requestBody(catalogItemId: string, quantity: number, locationId: string
 
 test('privacy export includes tenant operational records and omits other bakeries and secrets', async () => {
   const store = new MemoryWorkspaceStore()
-  const first = await completeOnboarding(store, owner, KAY_AND_ROSE_PILOT_FIXTURE)
-  const second = await completeOnboarding(store, otherOwner, { ...KAY_AND_ROSE_PILOT_FIXTURE, name: 'Other Bakery' })
+  const first = await completeOnboarding(store, owner, SAMPLE_PILOT_FIXTURE)
+  const second = await completeOnboarding(store, otherOwner, { ...SAMPLE_PILOT_FIXTURE, name: 'Other Bakery' })
   store.seedMembership({
     id: 'membership-manager',
     bakeryId: first.bakery.id,
@@ -157,8 +157,8 @@ test('privacy export includes tenant operational records and omits other bakerie
 
 test('owner deletion requires confirmation and never removes another bakery', async () => {
   const store = new MemoryWorkspaceStore()
-  const first = await completeOnboarding(store, owner, KAY_AND_ROSE_PILOT_FIXTURE)
-  const second = await completeOnboarding(store, otherOwner, { ...KAY_AND_ROSE_PILOT_FIXTURE, name: 'Other Bakery' })
+  const first = await completeOnboarding(store, owner, SAMPLE_PILOT_FIXTURE)
+  const second = await completeOnboarding(store, otherOwner, { ...SAMPLE_PILOT_FIXTURE, name: 'Other Bakery' })
   store.seedMembership({
     id: 'membership-manager',
     bakeryId: first.bakery.id,
@@ -237,7 +237,7 @@ test('owner deletion requires confirmation and never removes another bakery', as
 
 test('analytics retention drops events older than the local window', async () => {
   const store = new MemoryWorkspaceStore()
-  const snapshot = await completeOnboarding(store, owner, KAY_AND_ROSE_PILOT_FIXTURE)
+  const snapshot = await completeOnboarding(store, owner, SAMPLE_PILOT_FIXTURE)
   const recentAt = new Date().toISOString()
   const expiredAt = new Date(Date.now() - (ANALYTICS_RETENTION_DAYS + 1) * 86400000).toISOString()
 

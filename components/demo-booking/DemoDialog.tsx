@@ -16,7 +16,7 @@ export function DemoDialog({ token, contactEmail, onClose }: { token: string; co
   return (
     <dialog ref={dialog} className={styles.dialog} aria-labelledby={TITLE_ID} onClose={() => onClose(finished.current)}>
       <DemoPanel token={token} contactEmail={contactEmail} inWindow={{
-        title: 'You’re on the list. Want a quick demo?', titleId: TITLE_ID, close: () => dialog.current?.close(), onFinished: () => { finished.current = true },
+        title: 'Thank you. Want a quick demo?', titleId: TITLE_ID, close: () => dialog.current?.close(), onFinished: () => { finished.current = true },
       }} />
     </dialog>
   )

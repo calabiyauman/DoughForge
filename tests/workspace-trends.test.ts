@@ -8,7 +8,7 @@ import { recommendEvents } from '../lib/trends/recommendEvents'
 import { WorkspaceAuthError, WorkspaceForbiddenError, WorkspaceNotFoundError, WorkspaceValidationError } from '../lib/workspace/errors'
 import { toPublicLocation } from '../lib/workspace/locations'
 import { MemoryWorkspaceStore } from '../lib/workspace/memoryStore'
-import { KAY_AND_ROSE_PILOT_FIXTURE } from '../lib/workspace/pilotFixture'
+import { SAMPLE_PILOT_FIXTURE } from '../lib/workspace/pilotFixture'
 import { buildBakeryRestoreSnapshot } from '../lib/workspace/restore'
 import { completeOnboarding, exportBakeryBackup, getPlannerProfile } from '../lib/workspace/service'
 import { parseOnboardingInput } from '../lib/workspace/validation'
@@ -19,7 +19,7 @@ const owner = { userId: 'baker', name: 'Test', email: 'baker@example.test' }
 const other = { ...owner, userId: 'other' }
 const prefs = { enabled: true, zip: '55108', miles: 20, stretch: 95 }
 const location = { name: 'Test Bakery', city: 'Saint Paul', region: 'MN', events: prefs }
-const input = { ...KAY_AND_ROSE_PILOT_FIXTURE, locations: [location] }
+const input = { ...SAMPLE_PILOT_FIXTURE, locations: [location] }
 const center = { lat: 44.98, lon: -93.18 }
 const scan: EventScan = {
   ...center, zip: prefs.zip, timezone: 'America/Chicago', scanned: today, partial: false, capped: false,
@@ -32,7 +32,7 @@ test('saved location IDs survive edits; auth, tenant isolation, and public proje
   await assert.rejects(getPlannerProfile(store, other), WorkspaceForbiddenError)
   const first = await completeOnboarding(store, owner, parseOnboardingInput(input))
   const id = first.locations[0].id
-  const second = await completeOnboarding(store, other, KAY_AND_ROSE_PILOT_FIXTURE)
+  const second = await completeOnboarding(store, other, SAMPLE_PILOT_FIXTURE)
   const foreign = second.locations[0].id
   await assert.rejects(getPlannerProfile(store, owner, foreign), WorkspaceNotFoundError)
   await assert.rejects(completeOnboarding(store, owner, { ...input, locations: [{ ...location, id: foreign }] }), WorkspaceValidationError)

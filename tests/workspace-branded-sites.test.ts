@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { MemoryWorkspaceStore } from '../lib/workspace/memoryStore'
-import { KAY_AND_ROSE_PILOT_FIXTURE } from '../lib/workspace/pilotFixture'
+import { SAMPLE_PILOT_FIXTURE } from '../lib/workspace/pilotFixture'
 import { parsePublicWebsiteUrl, parseWebsiteHtml } from '../lib/workspace/websiteImport'
 import {
   applyWebsiteImport,
@@ -63,9 +63,9 @@ test('website import parser extracts public cues and rejects private urls', () =
 
 test('branded sites stay public, omit tenant internals, and close when disabled', async () => {
   const store = new MemoryWorkspaceStore()
-  const snapshot = await completeOnboarding(store, owner, KAY_AND_ROSE_PILOT_FIXTURE, { seedSampleCatalog: true })
+  const snapshot = await completeOnboarding(store, owner, SAMPLE_PILOT_FIXTURE, { seedSampleCatalog: true })
   const site = await getPublicBakerySite(store, snapshot.bakery.storefront.slug)
-  assert.equal(site.bakery.name, 'Kay & Rose')
+  assert.equal(site.bakery.name, 'Harbor Loaf Bakery')
   assert.equal(site.shopOpen, true)
   assert.equal(site.catalog.length > 0, true)
   assert.equal(JSON.stringify(site).includes(snapshot.bakery.id), false)
@@ -76,7 +76,7 @@ test('branded sites stay public, omit tenant internals, and close when disabled'
   await updateBakerySiteSettings(store, owner, { siteEnabled: false, about: 'Site paused.' })
   await assert.rejects(() => getPublicBakerySite(store, snapshot.bakery.storefront.slug), WorkspaceNotFoundError)
   const shop = await getPublicStorefront(store, snapshot.bakery.storefront.slug)
-  assert.equal(shop.bakery.name, 'Kay & Rose')
+  assert.equal(shop.bakery.name, 'Harbor Loaf Bakery')
 
   await updateBakerySiteSettings(store, owner, { siteEnabled: true, about: 'Pickup in two towns.' })
   await updateStorefrontSettings(store, owner, {
@@ -99,7 +99,7 @@ test('branded sites stay public, omit tenant internals, and close when disabled'
 
 test('owners can apply a reviewed import, employees cannot, and duplicate orders stay rejected', async () => {
   const store = new MemoryWorkspaceStore()
-  const first = await completeOnboarding(store, owner, KAY_AND_ROSE_PILOT_FIXTURE)
+  const first = await completeOnboarding(store, owner, SAMPLE_PILOT_FIXTURE)
   store.seedMembership({
     id: 'membership-employee-site',
     bakeryId: first.bakery.id,
@@ -107,7 +107,7 @@ test('owners can apply a reviewed import, employees cannot, and duplicate orders
     role: 'employee',
     createdAt: new Date().toISOString(),
   })
-  await completeOnboarding(store, otherOwner, { ...KAY_AND_ROSE_PILOT_FIXTURE, name: 'Other Bakery' })
+  await completeOnboarding(store, otherOwner, { ...SAMPLE_PILOT_FIXTURE, name: 'Other Bakery' })
 
   const preview = await previewWebsiteImport(store, owner, { url: '', html: SAMPLE_HTML })
   assert.equal(preview.menuCues.length >= 2, true)

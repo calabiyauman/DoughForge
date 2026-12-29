@@ -1,6 +1,6 @@
 import { FirstPartyAnalyticsBeacon } from '@/components/analytics/FirstPartyAnalyticsBeacon'
 import { LegalContact, LegalPage } from '@/components/legal/LegalPage'
-import { isLegalReady, legalMetadata } from '@/lib/legal'
+import { legalMetadata } from '@/lib/legal'
 
 export const metadata = legalMetadata('Terms', 'The terms for using DoughForge.')
 
@@ -28,11 +28,6 @@ export default function TermsPage() {
 
       <h2>Changes and ending use</h2>
       <p>Features can change or stop. An owner can download a copy of the bakery’s records and delete the bakery at any time. We may suspend an account that breaks these terms.</p>
-
-      {isLegalReady() ? null : <>
-        <h2>To be completed with a lawyer</h2>
-        <p>Warranties, limits on liability, governing law, disputes, fees, minimum age and how we announce changes to these terms.</p>
-      </>}
 
       <h2>Contact</h2>
       <p>Questions about these terms: <LegalContact />.</p>

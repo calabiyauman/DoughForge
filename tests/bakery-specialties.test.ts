@@ -6,7 +6,7 @@ import { holidayReadings, holidays } from '../lib/trends/planner'
 import { TREND_TOPICS } from '../lib/trends/topics'
 import { WorkspaceAuthError, WorkspaceForbiddenError, WorkspaceValidationError } from '../lib/workspace/errors'
 import { MemoryWorkspaceStore } from '../lib/workspace/memoryStore'
-import { KAY_AND_ROSE_PILOT_FIXTURE } from '../lib/workspace/pilotFixture'
+import { SAMPLE_PILOT_FIXTURE } from '../lib/workspace/pilotFixture'
 import { productNames, recommend, unrestricted, validateSpecialties } from '../public/bakery-specialties/preferences.js'
 
 const focus = { categories: ['Cookies'], items: ['Bagels'], focusOnly: true }
@@ -59,8 +59,8 @@ test('tenant access, roles, stale revisions, independent saves, and private proj
   const workspace = new MemoryWorkspaceStore()
   const owner = { userId: 'owner', name: 'Test', email: 'owner@example.test' }
   const other = { ...owner, userId: 'other' }
-  const { bakery, membership } = await workspace.createBakeryWithOwner(owner.userId, KAY_AND_ROSE_PILOT_FIXTURE, '2026-12-26')
-  const second = await workspace.createBakeryWithOwner(other.userId, KAY_AND_ROSE_PILOT_FIXTURE, '2026-12-26')
+  const { bakery, membership } = await workspace.createBakeryWithOwner(owner.userId, SAMPLE_PILOT_FIXTURE, '2026-12-26')
+  const second = await workspace.createBakeryWithOwner(other.userId, SAMPLE_PILOT_FIXTURE, '2026-12-26')
   const docs = new Map([bakery, second.bakery].map(b => [b.id, { ...b, businessSettings: { revision: 7 } }]))
   let revision = 0
   const db = { collection: (name: string) => {

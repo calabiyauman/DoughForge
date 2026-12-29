@@ -1,6 +1,6 @@
 # Bakery privacy export, deletion, retention, and consent
 
-Experimental local launch-gate work. This does not change Kay & Rose production systems, kayandrose.com, or live customer records. Nothing is sent to Meta, Google, or another ad platform.
+Experimental local launch-gate work. This does not change live bakery production systems, a live bakery website, or live customer records. Nothing is sent to Meta, Google, or another ad platform.
 
 ## Privacy export
 
@@ -62,4 +62,4 @@ npm run typecheck
 
 ## Out of scope
 
-Production deploy, custom domains, Stripe, SMS, ad-platform account connections, sender verification, and live Kay & Rose data. Tenant-isolated tracking IDs and consent-gated tags are in `Documentation/bakery-ads-tracking.md`. Multi-location capacity remains in `Documentation/bakery-multi-location-capacity.md`. Experimental kill switch and isolation review are in `Documentation/bakery-kill-switch-and-isolation.md`. A local kill switch leaves privacy export and same-bakery restore available so owners can still download and recover bakery data. The local recovery drill is in `Documentation/bakery-mobile-accessibility-and-recovery.md`. Experimental local bakery reporting is in `Documentation/bakery-local-reporting.md`.
+Production deploy, custom domains, Stripe, SMS, ad-platform account connections, sender verification, and live bakery data. Tenant-isolated tracking IDs and consent-gated tags are in `Documentation/bakery-ads-tracking.md`. Multi-location capacity remains in `Documentation/bakery-multi-location-capacity.md`. Experimental kill switch and isolation review are in `Documentation/bakery-kill-switch-and-isolation.md`. A local kill switch leaves privacy export and same-bakery restore available so owners can still download and recover bakery data. The local recovery drill is in `Documentation/bakery-mobile-accessibility-and-recovery.md`. Experimental local bakery reporting is in `Documentation/bakery-local-reporting.md`.

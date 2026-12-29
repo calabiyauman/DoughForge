@@ -11,7 +11,7 @@ import { parseRobots, robotsAllow } from '../lib/business-settings/robots'
 import { sitePageReader } from '../lib/business-settings/sitePage'
 import { importWebsite, parseWebsiteAddress, readWebsitePage, readWebsitePages } from '../lib/business-settings/website'
 import { MemoryWorkspaceStore } from '../lib/workspace/memoryStore'
-import { KAY_AND_ROSE_PILOT_FIXTURE } from '../lib/workspace/pilotFixture'
+import { SAMPLE_PILOT_FIXTURE } from '../lib/workspace/pilotFixture'
 import { applyWebsiteImport, completeOnboarding, previewWebsiteImport } from '../lib/workspace/service'
 import type { WorkspaceActor } from '../lib/workspace/types'
 import { parseWebsiteImportInput } from '../lib/workspace/validation'
@@ -309,7 +309,7 @@ const MENU = '<title>Flour House</title><meta name="description" content="Bread 
 async function site(t: TestContext) {
   const fake = await web(t)
   const store = new MemoryWorkspaceStore()
-  const { bakery, membership } = await completeOnboarding(store, owner, KAY_AND_ROSE_PILOT_FIXTURE)
+  const { bakery, membership } = await completeOnboarding(store, owner, SAMPLE_PILOT_FIXTURE)
   const taken: string[][] = []
   const limits: ImportLimits = { take: async (...who) => { taken.push(who); return taken.length <= 6 } }
   const readPage = sitePageReader(async () => limits, fake.network)

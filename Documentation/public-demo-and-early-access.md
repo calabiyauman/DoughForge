@@ -2,7 +2,7 @@
 
 ## December 28, 2026
 
-The home page and `/about` now point cottage bakers to the Kay & Rose story and the early-access form. Optional landing-page Meta measurement is described in `Documentation/landing-page.md`. Early-access form fields still stay off Meta.
+The home page and `/about` point independent bakers to the DoughForge story and the early-access form. Optional landing-page Meta measurement is described in `Documentation/landing-page.md`. Early-access form fields still stay off Meta.
 
 The demo assistant and Recipe Lab answer with the same OpenAI models as the signed-in app, using only the made-up Sample Street Bakery. A change still waits for the review card. If the model is unavailable, the earlier sample replies and sample recipe are used. Each visitor can ask a limited number of questions an hour. The demo banner text was removed; Take the tour and Reset demo stay. The sample week now shows more completed DoughForge orders and higher imported sales, and the report still adds up.
 
@@ -33,7 +33,7 @@ When you add an action to a shared workspace component, add it to `lib/demo/back
 
 ### Early access requests
 
-The form is on the home page and in the demo. It asks for an email, with name and bakery name optional. The marketing box is separate and starts unticked. After someone joins, a window offers a demo and they're sent a confirmation email; see below and [Demo booking](demo-booking.md).
+The form is on the home page and in the demo. It asks for an email, with name and bakery name optional. The marketing box is separate and starts unticked. After someone joins, the page says thank you and plays a short confetti burst, then a window offers a demo. They are also sent a thank-you email; see below and [Demo booking](demo-booking.md). People who ask for less motion still see the thank-you, without the confetti.
 
 Until it opens, visitors see "Opening soon" and no form. It opens only when all of these are true:
 
@@ -44,15 +44,15 @@ Until it opens, visitors see "Opening soon" and no form. It opens only when all 
 
 Pages read these when the site is built, so redeploy after a change. The server checks again on every request. Both use `openEarlyAccess()` in `lib/earlyAccess/gate.ts`.
 
-The form doesn't wait for the company or the legal review. The owner had the "How we use your details" section removed from the form on December 27 to keep it short. The same facts are on `/privacy`, linked in the footer, which is still marked as a draft. Update that page if the form or its storage changes.
+The form doesn't wait for the company or the legal review. The owner had the "How we use your details" section removed from the form on December 27 to keep it short. The same facts are on `/privacy`, linked in the footer. Update that page if the form or its storage changes.
 
-**Confirmation email.** Joining sends one short email from `AUTH_EMAIL_FROM`, with replies to hello@doughforge.com. It's built in `lib/earlyAccess/welcome.ts`:
+**Thank-you email.** Joining sends one short email from `AUTH_EMAIL_FROM`, with replies to hello@doughforge.com. It's built in `lib/earlyAccess/welcome.ts`:
 
-> **You’re on the DoughForge early access list**
+> **Thank you for joining DoughForge early access**
 >
 > Hello,
 >
-> You’re on the DoughForge early access list. We’ll email you when there’s a place for you.
+> Thank you for signing up. You’re on the DoughForge early access list, and we’ll email you when there’s a place for your bakery.
 >
 > If you’d like to see DoughForge before then, you can book a demo. This link works for 30 days.
 >
@@ -105,7 +105,7 @@ Checked December 27, 2026, from the code, documentation and local tests. "Unknow
 | Company formed and legal details added | **Not done** | Name and email are in `lib/legal.ts`; the effective date is blank until the LLC is approved and the text is reviewed. |
 | Early access contact and flag | **Done** | The owner reported on December 27 that the form is open on the live site and the database is healthy. The confirmation email is newer and goes live with the next deploy. |
 | Demo hours | **Not done** | None are set, so people can only ask for a demo. See [Demo booking](demo-booking.md). |
-| Lawyer's review of privacy and terms | **Not done** | Both pages are marked as drafts. The privacy page now covers early access too. |
+| Lawyer's review of privacy and terms | **Not done** | The public pages do not say they are drafts. Both pages stay out of search results until that review is done. The privacy page now covers early access too. |
 | Decide who can create accounts | **Decided, not set in Vercel** | Invite-only. Set `SIGNUP_INVITE_ONLY=true` in Vercel and redeploy. Until then `/sign-up` is open to anyone, and emails aren't verified. See [Site admin](site-admin.md) and below. |
 | Working OpenAI key | **Done locally** | The replaced local key answered live chats on December 27. The key in Vercel is unknown. |
 | ChatKit domain key for the live site | **Unknown** | A key is set locally. Check that it was made for the live domain. |

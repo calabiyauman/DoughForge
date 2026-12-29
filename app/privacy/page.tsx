@@ -29,7 +29,7 @@ export default function PrivacyPage() {
         <li>Notes you choose to import from another AI tool, including excerpts of those conversations.</li>
         <li>Your chats with the assistant, so you can come back to them. They’re private to you: your bakery’s owner, your team and DoughForge’s admin pages can’t open them. You can delete one or all of them at any time, and they aren’t included in the bakery’s backup file.</li>
         <li>A history of the assistant’s proposed changes and what you decided. It has no chat text or customer details.</li>
-        <li>Plan, credit balance, spending limit, pack checkouts and payment event IDs if billing is used. Card details stay with Stripe.</li>
+        <li>Plan, credit balance, spending limit, pack checkouts and payment event IDs when a bakery pays for a plan or credit pack. Card details stay with Stripe.</li>
       </ul>
 
       <p>If you use “Forgot password?”, we count requests for each email address and connection for up to an hour, to limit abuse. We store scrambled codes made from the addresses, not the addresses themselves.</p>
@@ -65,17 +65,17 @@ export default function PrivacyPage() {
         <tbody>
           <tr><th scope="row">Vercel</th><td>Hosts the website and handles the requests your browser sends.</td></tr>
           <tr><th scope="row">MongoDB</th><td>Stores accounts, bakery records, credit balances, early access requests, demo bookings, invites, page views and our admin records.</td></tr>
-          <tr><th scope="row">Stripe</th><td>Takes plan and credit-pack payments when checkout is available. It receives the bakery owner’s email and payment details. We store payment IDs, not card numbers.</td></tr>
+          <tr><th scope="row">Stripe</th><td>Takes plan and credit-pack payments when a bakery owner checks out. It receives the bakery owner’s email and payment details. We store payment IDs, not card numbers.</td></tr>
           <tr><th scope="row">OpenAI</th><td>Answers assistant messages and creates recipe and shape drafts. It receives what you type, the last few messages of that chat, any image you attach to a recipe draft, and the bakery records needed to answer, which can include customer names on orders. We don’t send it customer emails, phone numbers, addresses or order notes from your records. We ask OpenAI not to store these requests for later retrieval.</td></tr>
           <tr><th scope="row">Resend</th><td>Delivers order emails, only when they are turned on and a staff member chooses to send one. It receives the customer’s email address and the message. It also delivers password reset emails, and receives your account’s email address and the reset link. For early access, it delivers our confirmation, which has a link for booking a demo. For demos, it delivers our emails to you and to us, which hold the time and the details you gave.</td></tr>
           <tr><th scope="row">Meta</th><td>Optional advertising measurement on the DoughForge landing page, only after you allow it.</td></tr>
-          <tr><th scope="row">Square</th><td>Only if Square connections are available and a bakery owner connects an account. See below.</td></tr>
+          <tr><th scope="row">Square</th><td>If a bakery owner connects an account, Square shares the sales and business details the owner chooses to import.</td></tr>
         </tbody>
       </table>
       <p>If you enter a ZIP code in the planner, we send it, or the area it covers, to weather and event services to find local results.</p>
 
       <h2>Connected accounts</h2>
-      <p>A bakery owner can choose to connect an outside account where that option is available. Before connecting, we show what we would read and store.</p>
+      <p>A bakery owner can connect an outside account. Before connecting, we show what we would read and store.</p>
       <ul>
         <li>We store the account’s ID and name, the permissions granted, who connected it, and access keys. The keys are encrypted and are never shown to anyone or sent to the assistant.</li>
         <li>For Square, we ask for read-only access to orders and business details. We save the item, quantity, amount and date of each sale, and any business details you choose to import. Square can send customer and payment details along with an order. We discard them.</li>
@@ -83,14 +83,7 @@ export default function PrivacyPage() {
       </ul>
 
       <h2 id="google">Google user data</h2>
-      <p>DoughForge doesn’t connect to Google accounts today. We plan to let a bakery owner connect a Google Business Profile. We will update this section before that is available. If we offer it:</p>
-      <ul>
-        <li>We will ask only for the access needed to work with the business listing the owner picks.</li>
-        <li>We will use that information only for features the owner can see and asks for.</li>
-        <li>We won’t sell it, use it for advertising, or use it to train general AI models.</li>
-        <li>We will share it only with services that need it to run the feature, or when the law requires it.</li>
-        <li>The owner will be able to disconnect at any time, which deletes our access keys.</li>
-      </ul>
+      <p>DoughForge does not connect to Google accounts.</p>
 
       <h2>How long we keep information</h2>
       <table>

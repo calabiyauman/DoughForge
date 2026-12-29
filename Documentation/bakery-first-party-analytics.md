@@ -68,4 +68,4 @@ Workspace members can also read a tenant-scoped local report for profit, repeat 
 
 ## Out of scope
 
-Server-side ad conversions, Stripe, SMS, custom domains, live Kay & Rose data, and production deploy. Tenant-isolated tracking IDs and consent-gated tags are in `Documentation/bakery-ads-tracking.md`. See also `Documentation/bakery-websites-and-ads-analytics.md`, `Documentation/bakery-multi-location-capacity.md`, `Documentation/bakery-privacy-export-deletion.md`, and `Documentation/bakery-local-reporting.md`.
+Server-side ad conversions, Stripe, SMS, custom domains, live bakery data, and production deploy. Tenant-isolated tracking IDs and consent-gated tags are in `Documentation/bakery-ads-tracking.md`. See also `Documentation/bakery-websites-and-ads-analytics.md`, `Documentation/bakery-multi-location-capacity.md`, `Documentation/bakery-privacy-export-deletion.md`, and `Documentation/bakery-local-reporting.md`.

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { MemoryWorkspaceStore } from '../lib/workspace/memoryStore'
-import { KAY_AND_ROSE_PILOT_FIXTURE } from '../lib/workspace/pilotFixture'
+import { SAMPLE_PILOT_FIXTURE } from '../lib/workspace/pilotFixture'
 import {
   approveCampaignDraft,
   completeOnboarding,
@@ -22,7 +22,7 @@ const otherOwner: WorkspaceActor = { userId: 'user-other', email: 'other@example
 
 test('owners can approve drafts, employees cannot, and approval does not leave the bakery', async () => {
   const store = new MemoryWorkspaceStore()
-  const snapshot = await completeOnboarding(store, owner, KAY_AND_ROSE_PILOT_FIXTURE)
+  const snapshot = await completeOnboarding(store, owner, SAMPLE_PILOT_FIXTURE)
   store.seedMembership({
     id: 'membership-employee',
     bakeryId: snapshot.bakery.id,
@@ -48,14 +48,14 @@ test('owners can approve drafts, employees cannot, and approval does not leave t
   const edited = await saveCampaignDraft(store, owner, { title: 'Weekend rolls', detail: 'Updated copy.' }, { campaignId: draft.id })
   assert.equal(edited.status, 'draft')
 
-  await completeOnboarding(store, otherOwner, { ...KAY_AND_ROSE_PILOT_FIXTURE, name: 'Other Bakery' })
+  await completeOnboarding(store, otherOwner, { ...SAMPLE_PILOT_FIXTURE, name: 'Other Bakery' })
   await assert.rejects(() => approveCampaignDraft(store, otherOwner, draft.id), WorkspaceNotFoundError)
 })
 
 test('request status moves through confirm, ready, and completed, and production lists stay tenant-scoped', async () => {
   const store = new MemoryWorkspaceStore()
-  const first = await completeOnboarding(store, owner, KAY_AND_ROSE_PILOT_FIXTURE, { seedSampleCatalog: true })
-  await completeOnboarding(store, otherOwner, { ...KAY_AND_ROSE_PILOT_FIXTURE, name: 'Other Bakery' })
+  const first = await completeOnboarding(store, owner, SAMPLE_PILOT_FIXTURE, { seedSampleCatalog: true })
+  await completeOnboarding(store, otherOwner, { ...SAMPLE_PILOT_FIXTURE, name: 'Other Bakery' })
   const item = first.catalog[0]
   assert.ok(item)
 

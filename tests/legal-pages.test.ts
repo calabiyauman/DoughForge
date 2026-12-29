@@ -15,7 +15,7 @@ test('legal pages stay drafts, hidden from search, until every detail is valid',
   assert.equal(legalMetadata('Privacy', 'Text', complete).robots, undefined)
 })
 
-test('the draft notice lists only what is missing, and the email shows without waiting for the rest', () => {
+test('missing legal details are listed, and the email shows without waiting for the rest', () => {
   assert.deepEqual(missingLegalDetails(), ['a confirmed business name', 'an effective date', 'a lawyer’s review'])
   assert.deepEqual(missingLegalDetails({ ...complete, contactEmail: '' }), ['a contact email'])
   assert.equal(isLegalReady(), false)
@@ -31,6 +31,15 @@ test('no legal name, address or email has been invented', () => {
     const source = readFileSync(`app/${page}/page.tsx`, 'utf8')
     assert.doesNotMatch(source, /\b(?:LLC|Inc\.|Ltd|SOC ?2|GDPR|HIPAA|PCI|certified|compliant)\b|@[a-z]+\.[a-z]/i)
   }
+})
+
+test('privacy and terms read as finished pages for visitors', () => {
+  for (const page of ['privacy', 'terms']) {
+    const source = readFileSync(`app/${page}/page.tsx`, 'utf8')
+    assert.doesNotMatch(source, /Draft, not in effect|To be completed with a lawyer|lawyer’s review|We will update this section|today\. We plan to|when checkout is available|if billing is used|Square connections are available/)
+  }
+  const legalPage = readFileSync('components/legal/LegalPage.tsx', 'utf8')
+  assert.doesNotMatch(legalPage, /Draft, not in effect|Draft notice/)
 })
 
 test('every page with the shared footer links to privacy and terms', () => {

@@ -1,6 +1,6 @@
 # Bakery AI account context import
 
-Experimental local import of bakery operations context from ChatGPT, Claude, Gemini, or pasted notes. This is the path DoughForge can offer today for agentic workflows. It does not deploy, send messages, or use live Kay & Rose customer data.
+Experimental local import of bakery operations context from ChatGPT, Claude, Gemini, or pasted notes. This is the path DoughForge can offer today for agentic workflows. It does not deploy, send messages, or use live bakery customer data.
 
 ## Why this is an export, not a live account link
 
@@ -55,4 +55,4 @@ npm run typecheck
 
 ## Out of scope
 
-Live ChatGPT/Claude/Gemini account linking, unofficial session scraping, sending imported chats to a model provider, Stripe, SMS, custom domains, live Kay & Rose data, and production deploy. Later agentic workflows can read the stored tenant context pack. Website import remains in `Documentation/bakery-branded-sites.md`.
+Live ChatGPT/Claude/Gemini account linking, unofficial session scraping, sending imported chats to a model provider, Stripe, SMS, custom domains, live bakery data, and production deploy. Later agentic workflows can read the stored tenant context pack. Website import remains in `Documentation/bakery-branded-sites.md`.

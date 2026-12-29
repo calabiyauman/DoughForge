@@ -89,4 +89,4 @@ npm run typecheck
 
 ## Out of scope
 
-Stripe, paid allowances, admin billing, ad-platform connections, SMS, custom domains, live Kay & Rose data, and production deploy. First-party events remain in `Documentation/bakery-first-party-analytics.md`. Tenant-isolated tracking IDs are in `Documentation/bakery-ads-tracking.md`.
+Stripe, paid allowances, admin billing, ad-platform connections, SMS, custom domains, live bakery data, and production deploy. First-party events remain in `Documentation/bakery-first-party-analytics.md`. Tenant-isolated tracking IDs are in `Documentation/bakery-ads-tracking.md`.

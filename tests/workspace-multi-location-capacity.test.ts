@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { MemoryWorkspaceStore } from '../lib/workspace/memoryStore'
-import { KAY_AND_ROSE_PILOT_FIXTURE } from '../lib/workspace/pilotFixture'
+import { SAMPLE_PILOT_FIXTURE } from '../lib/workspace/pilotFixture'
 import { toPublicShopRequestReceipt } from '../lib/workspace/profile'
 import {
   addCatalogItem,
@@ -46,7 +46,7 @@ function requestBody(catalogItemId: string, quantity: number, locationId: string
 
 test('existing catalog items inherit daily capacity at each bakery location', async () => {
   const store = new MemoryWorkspaceStore()
-  const snapshot = await completeOnboarding(store, owner, KAY_AND_ROSE_PILOT_FIXTURE, { seedSampleCatalog: true })
+  const snapshot = await completeOnboarding(store, owner, SAMPLE_PILOT_FIXTURE, { seedSampleCatalog: true })
   const rolls = snapshot.catalog.find((item) => item.name === 'Cinnamon rolls')
   assert.ok(rolls)
   assert.equal(snapshot.locations.length, 2)
@@ -62,11 +62,11 @@ test('existing catalog items inherit daily capacity at each bakery location', as
 
 test('multi-location shops require a location and reserve capacity per location', async () => {
   const store = new MemoryWorkspaceStore()
-  const first = await completeOnboarding(store, owner, KAY_AND_ROSE_PILOT_FIXTURE)
-  const johnsonburg = first.locations.find((location) => location.city === 'Johnsonburg')
-  const kane = first.locations.find((location) => location.city === 'Kane')
-  assert.ok(johnsonburg)
-  assert.ok(kane)
+  const first = await completeOnboarding(store, owner, SAMPLE_PILOT_FIXTURE)
+  const millford = first.locations.find((location) => location.city === 'Millford')
+  const lakeside = first.locations.find((location) => location.city === 'Lakeside')
+  assert.ok(millford)
+  assert.ok(lakeside)
 
   const item = await addCatalogItem(store, owner, {
     name: 'Location cake',
@@ -78,8 +78,8 @@ test('multi-location shops require a location and reserve capacity per location'
     listedOnShop: true,
   })
   await updateCatalogLocationCapacities(store, owner, item.id, {
-    [johnsonburg.id]: 4,
-    [kane.id]: 2,
+    [millford.id]: 4,
+    [lakeside.id]: 2,
   })
 
   const preferredDate = later(4)
@@ -103,47 +103,47 @@ test('multi-location shops require a location and reserve capacity per location'
   const filled = await createPublicShopRequest(
     store,
     first.bakery.storefront.slug,
-    requestBody(item.id, 4, johnsonburg.id, 'johnsonburg@example.test', preferredDate)
+    requestBody(item.id, 4, millford.id, 'millford@example.test', preferredDate)
   )
   assert.equal(filled.status, 'requested')
-  assert.equal(filled.locationId, johnsonburg.id)
-  assert.match(filled.locationName, /Johnsonburg/)
+  assert.equal(filled.locationId, millford.id)
+  assert.match(filled.locationName, /Millford/)
 
   const sameLocationOverflow = await createPublicShopRequest(
     store,
     first.bakery.storefront.slug,
-    requestBody(item.id, 1, johnsonburg.id, 'wait-j@example.test', preferredDate)
+    requestBody(item.id, 1, millford.id, 'wait-j@example.test', preferredDate)
   )
   assert.equal(sameLocationOverflow.status, 'waitlisted')
 
   const otherLocation = await createPublicShopRequest(
     store,
     first.bakery.storefront.slug,
-    requestBody(item.id, 2, kane.id, 'kane@example.test', preferredDate)
+    requestBody(item.id, 2, lakeside.id, 'lakeside@example.test', preferredDate)
   )
   assert.equal(otherLocation.status, 'requested')
-  assert.equal(otherLocation.locationName.includes('Kane'), true)
+  assert.equal(otherLocation.locationName.includes('Lakeside'), true)
 
   const kaneOverflow = await createPublicShopRequest(
     store,
     first.bakery.storefront.slug,
-    requestBody(item.id, 1, kane.id, 'wait-k@example.test', preferredDate)
+    requestBody(item.id, 1, lakeside.id, 'wait-k@example.test', preferredDate)
   )
   assert.equal(kaneOverflow.status, 'waitlisted')
 
   const receipt = toPublicShopRequestReceipt(otherLocation)
-  assert.equal(receipt.locationName.includes('Kane'), true)
+  assert.equal(receipt.locationName.includes('Lakeside'), true)
   assert.equal('bakeryId' in receipt, false)
   assert.equal('locationId' in receipt, false)
 })
 
 test('waitlist promotion stays on the declined request location', async () => {
   const store = new MemoryWorkspaceStore()
-  const first = await completeOnboarding(store, owner, KAY_AND_ROSE_PILOT_FIXTURE)
-  const johnsonburg = first.locations[0]
-  const kane = first.locations[1]
-  assert.ok(johnsonburg)
-  assert.ok(kane)
+  const first = await completeOnboarding(store, owner, SAMPLE_PILOT_FIXTURE)
+  const millford = first.locations[0]
+  const lakeside = first.locations[1]
+  assert.ok(millford)
+  assert.ok(lakeside)
   const item = await addCatalogItem(store, owner, {
     name: 'Waitlist loaf',
     priceCents: 900,
@@ -157,17 +157,17 @@ test('waitlist promotion stays on the declined request location', async () => {
   const reserved = await createPublicShopRequest(
     store,
     first.bakery.storefront.slug,
-    requestBody(item.id, 2, johnsonburg.id, 'hold@example.test', preferredDate)
+    requestBody(item.id, 2, millford.id, 'hold@example.test', preferredDate)
   )
   const waiting = await createPublicShopRequest(
     store,
     first.bakery.storefront.slug,
-    requestBody(item.id, 2, johnsonburg.id, 'wait@example.test', preferredDate)
+    requestBody(item.id, 2, millford.id, 'wait@example.test', preferredDate)
   )
   const kaneOrder = await createPublicShopRequest(
     store,
     first.bakery.storefront.slug,
-    requestBody(item.id, 2, kane.id, 'kane-hold@example.test', preferredDate)
+    requestBody(item.id, 2, lakeside.id, 'lakeside-hold@example.test', preferredDate)
   )
   assert.equal(waiting.status, 'waitlisted')
   assert.equal(kaneOrder.status, 'requested')
@@ -180,11 +180,11 @@ test('waitlist promotion stays on the declined request location', async () => {
 
 test('production lists can filter and label orders by location', async () => {
   const store = new MemoryWorkspaceStore()
-  const first = await completeOnboarding(store, owner, KAY_AND_ROSE_PILOT_FIXTURE)
-  const johnsonburg = first.locations[0]
-  const kane = first.locations[1]
-  assert.ok(johnsonburg)
-  assert.ok(kane)
+  const first = await completeOnboarding(store, owner, SAMPLE_PILOT_FIXTURE)
+  const millford = first.locations[0]
+  const lakeside = first.locations[1]
+  assert.ok(millford)
+  assert.ok(lakeside)
   const item = await addCatalogItem(store, owner, {
     name: 'Bake cake',
     priceCents: 1200,
@@ -198,12 +198,12 @@ test('production lists can filter and label orders by location', async () => {
   const firstRequest = await createPublicShopRequest(
     store,
     first.bakery.storefront.slug,
-    requestBody(item.id, 2, johnsonburg.id, 'one@example.test', preferredDate)
+    requestBody(item.id, 2, millford.id, 'one@example.test', preferredDate)
   )
   const secondRequest = await createPublicShopRequest(
     store,
     first.bakery.storefront.slug,
-    requestBody(item.id, 3, kane.id, 'two@example.test', preferredDate)
+    requestBody(item.id, 3, lakeside.id, 'two@example.test', preferredDate)
   )
   await updateShopRequestStatus(store, owner, firstRequest.id, 'confirmed')
   await updateShopRequestStatus(store, owner, secondRequest.id, 'confirmed')
@@ -211,22 +211,22 @@ test('production lists can filter and label orders by location', async () => {
   const all = await getProductionList(store, owner, preferredDate)
   assert.equal(all.orders.length, 2)
   assert.equal(all.locationName, 'All locations')
-  assert.equal(all.orders.some((order) => order.locationName.includes('Johnsonburg')), true)
+  assert.equal(all.orders.some((order) => order.locationName.includes('Millford')), true)
   assert.equal(all.items[0]?.quantity, 5)
 
-  const filtered = await getProductionList(store, owner, preferredDate, undefined, kane.id)
+  const filtered = await getProductionList(store, owner, preferredDate, undefined, lakeside.id)
   assert.equal(filtered.orders.length, 1)
-  assert.equal(filtered.orders[0]?.locationId, kane.id)
+  assert.equal(filtered.orders[0]?.locationId, lakeside.id)
   assert.equal(filtered.items[0]?.quantity, 3)
-  assert.match(filtered.locationName, /Kane/)
+  assert.match(filtered.locationName, /Lakeside/)
 
   await assert.rejects(() => getProductionList(store, owner, preferredDate, undefined, 'missing-location'), WorkspaceNotFoundError)
 })
 
 test('owners and managers can edit location capacities while employees and other bakeries cannot', async () => {
   const store = new MemoryWorkspaceStore()
-  const first = await completeOnboarding(store, owner, KAY_AND_ROSE_PILOT_FIXTURE)
-  await completeOnboarding(store, otherOwner, { ...KAY_AND_ROSE_PILOT_FIXTURE, name: 'Other Bakery' })
+  const first = await completeOnboarding(store, owner, SAMPLE_PILOT_FIXTURE)
+  await completeOnboarding(store, otherOwner, { ...SAMPLE_PILOT_FIXTURE, name: 'Other Bakery' })
   store.seedMembership({
     id: 'membership-manager-locations',
     bakeryId: first.bakery.id,
@@ -251,33 +251,33 @@ test('owners and managers can edit location capacities while employees and other
     leadTimeHours: 0,
     listedOnShop: true,
   })
-  const johnsonburg = first.locations[0]
-  assert.ok(johnsonburg)
+  const millford = first.locations[0]
+  assert.ok(millford)
 
-  const managerUpdate = await updateCatalogLocationCapacities(store, manager, item.id, { [johnsonburg.id]: 6 }, first.bakery.id)
-  assert.equal(managerUpdate.locationCapacities[johnsonburg.id], 6)
+  const managerUpdate = await updateCatalogLocationCapacities(store, manager, item.id, { [millford.id]: 6 }, first.bakery.id)
+  assert.equal(managerUpdate.locationCapacities[millford.id], 6)
 
   const employeeView = await listLocationCapacities(store, employee, first.bakery.id)
-  assert.equal(employeeView[0]?.locations.find((location) => location.locationId === johnsonburg.id)?.dailyCapacity, 6)
+  assert.equal(employeeView[0]?.locations.find((location) => location.locationId === millford.id)?.dailyCapacity, 6)
   await assert.rejects(
-    () => updateCatalogLocationCapacities(store, employee, item.id, { [johnsonburg.id]: 1 }, first.bakery.id),
+    () => updateCatalogLocationCapacities(store, employee, item.id, { [millford.id]: 1 }, first.bakery.id),
     WorkspaceForbiddenError
   )
   await assert.rejects(() => listLocationCapacities(store, otherOwner, first.bakery.id), WorkspaceForbiddenError)
   await assert.rejects(
-    () => updateCatalogLocationCapacities(store, otherOwner, item.id, { [johnsonburg.id]: 1 }),
+    () => updateCatalogLocationCapacities(store, otherOwner, item.id, { [millford.id]: 1 }),
     WorkspaceNotFoundError
   )
   await assert.rejects(
     () => updateCatalogLocationCapacities(store, owner, item.id, { 'not-this-bakery': 3 }),
     WorkspaceValidationError
   )
-  assert.throws(() => parseLocationCapacityUpdate({ locationCapacities: { [johnsonburg.id]: -1 } }), WorkspaceValidationError)
+  assert.throws(() => parseLocationCapacityUpdate({ locationCapacities: { [millford.id]: -1 } }), WorkspaceValidationError)
 })
 
 test('public shop payloads omit bakery IDs, capacity internals, and kitchen data', async () => {
   const store = new MemoryWorkspaceStore()
-  const first = await completeOnboarding(store, owner, KAY_AND_ROSE_PILOT_FIXTURE, { seedSampleCatalog: true })
+  const first = await completeOnboarding(store, owner, SAMPLE_PILOT_FIXTURE, { seedSampleCatalog: true })
   const shop = await getPublicStorefront(store, first.bakery.storefront.slug)
   const payload = JSON.stringify(shop)
   assert.equal(payload.includes(first.bakery.id), false)
@@ -291,11 +291,11 @@ test('public shop payloads omit bakery IDs, capacity internals, and kitchen data
 
 test('profile saves keep location IDs so stored capacities stay attached', async () => {
   const store = new MemoryWorkspaceStore()
-  const first = await completeOnboarding(store, owner, KAY_AND_ROSE_PILOT_FIXTURE)
+  const first = await completeOnboarding(store, owner, SAMPLE_PILOT_FIXTURE)
   const originalIds = first.locations.map((location) => location.id)
   const updated = await completeOnboarding(store, owner, {
-    ...KAY_AND_ROSE_PILOT_FIXTURE,
-    name: 'Kay & Rose Updated',
+    ...SAMPLE_PILOT_FIXTURE,
+    name: 'Harbor Loaf Bakery Updated',
   })
   assert.deepEqual(updated.locations.map((location) => location.id), originalIds)
 })
