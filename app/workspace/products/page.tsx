@@ -1,3 +1,4 @@
+import { TrendIdeas } from '@/components/workspace/ideas/TrendIdeas'
 import { WorkspaceCatalogForm } from '@/components/workspace/WorkspaceCatalogForm'
 import { roleAllows } from '@/lib/workspace/authorization'
 import { isWorkspaceConfigured } from '@/lib/workspace/config'
@@ -17,6 +18,7 @@ export default async function ProductsPage() {
           items={snapshot.catalog} locations={snapshot.locations} canWrite={roleAllows(role, 'write-catalog')} campaignsHref="/workspace/campaigns"
         />
       </div>
+      {!snapshot.catalog.length && roleAllows(role, 'write-catalog') ? <TrendIdeas purpose="product" title="Product ideas" intro="Start with something people are interested in right now." /> : null}
     </main>
   )
 }

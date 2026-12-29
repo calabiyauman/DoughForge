@@ -1,3 +1,4 @@
+import { TrendIdeas } from '@/components/workspace/ideas/TrendIdeas'
 import { SalesReport } from '@/components/workspace/SalesReport'
 import { BakeryReport } from '@/components/workspace/WorkspaceOverview'
 import { ANALYTICS_RETENTION_DAYS } from '@/lib/workspace/analytics'
@@ -30,6 +31,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Sear
           <p><a href="/workspace/sales/import">Import sales</a></p>
         </div>
       ) : null}
+      {snapshot.sales.length === 0 && report ? <TrendIdeas purpose="make" title="What’s popular right now" intro="While your own sales come in, here’s what people are interested in." /> : null}
       {sales ? <SalesReport report={sales} base="/workspace/sales" importHref="/workspace/sales/import" /> : null}
       {report ? <BakeryReport report={report} /> : <p>Owners and managers can see the full report.</p>}
       {analytics ? (

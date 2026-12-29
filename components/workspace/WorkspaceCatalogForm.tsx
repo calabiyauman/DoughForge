@@ -74,7 +74,17 @@ export function WorkspaceCatalogForm({
 
   // The getting started steps link straight to an empty form.
   useEffect(() => {
-    if (canWrite && window.location.hash === '#add') setOpen(true)
+    if (!canWrite) return
+    const { hash, search, pathname } = window.location
+    if (hash === '#add') setOpen(true)
+    const query = new URLSearchParams(search)
+    const idea = query.get('add')?.trim().slice(0, 80)
+    if (!idea) return
+    query.delete('add')
+    const rest = query.toString()
+    window.history.replaceState(null, '', pathname + (rest && `?${rest}`) + hash)
+    setDraft((current) => ({ ...current, name: idea }))
+    setOpen(true)
   }, [canWrite])
 
   function startEdit(item: CatalogItem) {

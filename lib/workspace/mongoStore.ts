@@ -13,7 +13,7 @@ import { DEFAULT_BAKERY_ADS, defaultStorefront, normalizeBakery, normalizeCatalo
 import { OWNER_ONLY_COLLECTIONS, TENANT_COLLECTIONS } from '@/lib/workspace/tenantCollections'
 import type { AdSpendRecord, AiContextImportRecord, AnalyticsEvent, Bakery, BakeryAdsSettings, BakeryTenantRestoreSnapshot, Campaign, CampaignPlan, CatalogItem, CatalogItemInput, CatalogPhoto, CatalogPhotoUpload, Idea, Ingredient, IngredientInput, InventoryEvent, Invoice, Location, Membership, OnboardingInput, Recipe, ReminderAnswer, RequestStatus, SalesRow, ShopRequest, StorefrontSettings } from '@/lib/workspace/types'
 
-type BakeryDoc = Bakery & { _id: string; businessSettings?: unknown; bakerySpecialties?: unknown }
+type BakeryDoc = Bakery & { _id: string; businessSettings?: unknown; bakerySpecialties?: unknown; setupGuide?: unknown; googlePlaceId?: unknown }
 type MembershipDoc = Membership & { _id: string }
 type LocationDoc = Location & { _id: string }
 type CampaignDoc = Campaign & { _id: string }
@@ -33,7 +33,7 @@ type AiContextImportDoc = AiContextImportRecord & { _id: string }
 
 function fromBakery(doc: BakeryDoc): Bakery {
   // Private settings have a separate access check. Never spread them into snapshots or writes.
-  const { _id, businessSettings: _privateSettings, bakerySpecialties: _privateSpecialties, ...bakery } = doc
+  const { _id, businessSettings: _privateSettings, bakerySpecialties: _privateSpecialties, setupGuide: _setupGuide, googlePlaceId: _googlePlaceId, ...bakery } = doc
   return { ...bakery, id: bakery.id || _id }
 }
 

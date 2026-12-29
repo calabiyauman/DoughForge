@@ -32,6 +32,7 @@ const TOOL_AREAS: Record<string, Area> = {
   list_campaigns: 'marketing', get_trends: 'marketing', propose_campaign_draft: 'marketing',
   get_sales: 'sales', get_report: 'sales', get_analytics: 'sales',
   get_bakery_profile: 'general',
+  get_public_trends: 'marketing', plan_product: 'products', propose_planned_product: 'products', generate_image: 'marketing',
 }
 
 // What the assistant looked up says more about a chat than the page it began on. The last

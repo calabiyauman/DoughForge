@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { OrderEmailPreview } from '@/components/workspace/OrderEmailPreview'
 import type { PastChange } from '@/lib/assistant/chats'
-import { RejectedAction, type AssistantSession, type Decision, type PendingAction } from './session'
+import { ChatImages } from './ChatImages'
+import { RejectedAction, type AssistantSession, type Decision, type PendingAction, type ShownImage } from './session'
 import styles from './assistant.module.css'
 
 type ReviewProps = {
@@ -30,6 +31,7 @@ function outcomeLabel(outcome: PastChange['outcome']): string {
 export function ActionReview({ session, threadId, responding, revision, note }: ReviewProps) {
   const [actions, setActions] = useState<PendingAction[]>([])
   const [history, setHistory] = useState<PastChange[]>([])
+  const [images, setImages] = useState<ShownImage[]>([])
   const [loadedRevision, setLoadedRevision] = useState<number | null>(null)
   const [refresh, setRefresh] = useState(0)
   const [status, setStatus] = useState('')
@@ -43,9 +45,10 @@ export function ActionReview({ session, threadId, responding, revision, note }: 
     let active = true
     setLoadedRevision(null)
     setError('')
-    session.actions({ type: 'list', threadId }).then(({ actions: items, history: past = [] }) => {
+    session.actions({ type: 'list', threadId }).then(({ actions: items, history: past = [], images: shown = [] }) => {
       if (!active) return
       setHistory(past)
+      setImages(shown)
       setActions(items.filter(item => Date.parse(item.expiresAt) > Date.now()))
       setLoadedRevision(revision)
     }).catch(() => {
@@ -114,6 +117,7 @@ export function ActionReview({ session, threadId, responding, revision, note }: 
           </div>
         </article>
       ))}
+      <ChatImages images={images} />
       {history.length > 0 && <details>
         <summary>Earlier changes in this chat ({history.length})</summary>
         <ul>{[...history].reverse().map(({ id, summary, at, outcome }) => (

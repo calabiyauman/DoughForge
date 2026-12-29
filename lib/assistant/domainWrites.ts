@@ -207,10 +207,11 @@ export const writes = {
   ),
 
   propose_product: write(
-    'Create an unlisted catalog product, pickup and local delivery. Capacity per location; 0 means uncapped. Unknown cost = null. Notice hours not given = null, for the bakery’s usual.',
+    'Create an unlisted catalog product, pickup and local delivery, when the owner has given the price. Capacity per location; 0 means uncapped. Unknown cost = null. Notice hours not given = null, for the bakery’s usual.',
     ['read-catalog', 'write-catalog'],
     { name: text(80), priceCents: integer(), costCents: nullable(integer()), dailyCapacity: integer(0, 10000), leadTimeHours: nullable(integer(0, 168)) },
     async ({ store, actor, bakery, bakeryId }, args) => {
+      if (args.priceCents === 0 || args.costCents === 0) invalid('A new product needs a real price and cost. Work them out with the owner first.')
       const input = parseCatalogItemInput({ ...args, leadTimeHours: args.leadTimeHours ?? bakery.defaultLeadTimeHours, listedOnShop: false, fulfillment: 'both' })
       assertNew(own(bakeryId, await store.listCatalog(bakeryId)), input.name)
       const locations = own(bakeryId, await store.listLocations(bakeryId))

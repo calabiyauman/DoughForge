@@ -3,6 +3,7 @@ import { Suspense } from 'react'
 import { FirstPartyAnalyticsBeacon } from '@/components/analytics/FirstPartyAnalyticsBeacon'
 import { AppChrome } from '@/components/brand/AppChrome'
 import { AskButton } from '@/components/workspace/assistant/AskButton'
+import { SetupGuide } from '@/components/workspace/setup/SetupGuide'
 import { AdminLink } from '@/components/workspace/shell/AdminLink'
 import { SignedInShell } from '@/components/workspace/shell/SignedInShell'
 import { workspaceStyles } from '@/components/workspace/workspace.css'
@@ -10,6 +11,7 @@ import { isSiteOwner } from '@/lib/earlyAccess/gate'
 import { isWorkspaceConfigured } from '@/lib/workspace/config'
 import { getMongoWorkspaceStore } from '@/lib/workspace/mongoStore'
 import { getWorkspaceActor } from '@/lib/workspace/session'
+import { setupWaiting } from '@/lib/workspace/setupStore'
 
 export const dynamic = 'force-dynamic'
 export const metadata = {
@@ -48,11 +50,14 @@ export default async function WorkspaceLayout({ children }: { children: React.Re
     redirect('/sign-in?next=/workspace')
   }
 
+  const bakery = await menuBakery(actor.userId)
+  const setup = bakery ? await getMongoWorkspaceStore().then(store => setupWaiting(store, actor)).catch(() => null) : null
   return (
-    <SignedInShell bakery={await menuBakery(actor.userId)} admin={isSiteOwner(actor.userId) ? <AdminLink /> : null}>
+    <SignedInShell bakery={bakery} admin={isSiteOwner(actor.userId) ? <AdminLink /> : null}>
       <FirstPartyAnalyticsBeacon path="/workspace" surface="workspace" />
+      {setup ? <Suspense fallback={null}><SetupGuide initial={setup} /></Suspense> : null}
       {children}
-      <Suspense fallback={null}><AskButton actor={actor} /></Suspense>
+      {setup ? null : <Suspense fallback={null}><AskButton actor={actor} /></Suspense>}
     </SignedInShell>
   )
 }

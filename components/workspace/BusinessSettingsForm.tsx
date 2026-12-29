@@ -4,7 +4,9 @@ import { useEffect, useRef } from 'react'
 import type { BusinessSettings } from '@/lib/business-settings/store'
 import type { ConnectionView } from '@/lib/connections/service'
 import { mountEditor } from '@/public/business-settings/editor.js'
+import { addressSuggestions } from '@/public/google-places/address.js'
 import { comingSources, type Choice, type ImportSource } from '@/public/business-settings/panel.js'
+import { announceSettingsSaved, registerSettingsPart, saveOtherSettings } from './settingsSave'
 
 export type SquareStatus = Pick<ConnectionView, 'state' | 'canManage' | 'environment'>
 
@@ -39,7 +41,7 @@ function squareSource({ state, canManage, environment }: SquareStatus, run: NonN
   }
 }
 
-export function BusinessSettingsForm({ initial, square }: { initial: BusinessSettings & { bakeryId: string }; square: SquareStatus }) {
+export function BusinessSettingsForm({ initial, square, places = false }: { initial: BusinessSettings & { bakeryId: string }; square: SquareStatus; places?: boolean }) {
   const host = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -56,14 +58,30 @@ export function BusinessSettingsForm({ initial, square }: { initial: BusinessSet
         run: address => find({ source: 'website', address, ownSite: true }),
       },
       squareSource(square, () => find({ source: 'square' })),
-      ...comingSources,
+      ...comingSources.map(source => places && source.title === 'Google Business Profile' ? {
+        ...source, href: '#google-listing', button: 'See your Google Maps listing',
+        text: 'Importing from Google Business Profile needs Google’s approval. You can link your Google Maps listing above, or copy your details into “Other ways to import”.',
+      } : source),
     ]
-    mountEditor(host.current, initial.profile, async profile => {
+    const editor = mountEditor(host.current, initial.profile, async profile => {
       const saved = await send<BusinessSettings>('/api/workspace/settings', 'PUT', { bakeryId, revision, profile }, 'Could not save. Check your connection and try again.')
-      if (!Number.isSafeInteger(saved.revision)) throw new Error('Could not save. Check your connection and try again.')
+      if (!Number.isSafeInteger(saved.revision) || Object.entries(profile.values).some(([key, value]) => saved.profile?.values?.[key] !== value)) {
+        throw new Error('Could not save. Check your connection and try again.')
+      }
       revision = saved.revision
-    }, { sources })
-  }, [initial, square])
+      announceSettingsSaved()
+    }, {
+      sources, beforeSave: () => saveOtherSettings('details'),
+      ...(places && { suggestAddress: (input: HTMLInputElement, label: HTMLElement) => { addressSuggestions(input, label, () => undefined) } }),
+    })
+    const forget = registerSettingsPart('details', editor)
+    const warn = (event: BeforeUnloadEvent) => { if (editor.dirty()) event.preventDefault() }
+    window.addEventListener('beforeunload', warn)
+    return () => {
+      forget()
+      window.removeEventListener('beforeunload', warn)
+    }
+  }, [initial, square, places])
 
   return <div ref={host}><p>Loading business settings…</p></div>
 }

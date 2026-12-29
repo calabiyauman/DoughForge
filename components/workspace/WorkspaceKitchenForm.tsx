@@ -32,12 +32,29 @@ function useSave() {
 
 const optionalCents = (dollars: string) => (dollars.trim() === '' ? null : typedCents(dollars))
 
+const STARTER_INGREDIENTS: [string, IngredientUnit][] = [
+  ['All-purpose flour', 'g'], ['Granulated sugar', 'g'], ['Brown sugar', 'g'], ['Butter', 'g'], ['Eggs', 'each'],
+  ['Milk', 'ml'], ['Salt', 'g'], ['Baking powder', 'g'], ['Vanilla extract', 'ml'], ['Yeast', 'g'],
+]
+
 export function KitchenIngredients({ ingredients: initial, canWrite, canRecordWaste, today }: {
   ingredients: Ingredient[]; canWrite: boolean; canRecordWaste: boolean; today: string
 }) {
   const [ingredients, setIngredients] = useState(initial)
   const [open, setOpen] = useState<OpenForm | null>(null)
   const [saved, setSaved] = useState('')
+  const starter = useSave()
+
+  async function addStarters() {
+    const added: Ingredient[] = []
+    for (const [name, unit] of STARTER_INGREDIENTS) {
+      const payload = await starter.save('/api/workspace/ingredients', 'POST', { name, unit, onHandQuantity: 0, costPerUnitCents: null }, 'Could not add the ingredients.')
+      if (!payload) break
+      added.push(payload.ingredient)
+    }
+    setIngredients((current) => [...current, ...added].sort((a, b) => a.name.localeCompare(b.name)))
+    if (added.length) setSaved(`${added.length} ingredients added. Edit each one to set what you have on hand.`)
+  }
 
   function show(form: OpenForm) {
     setSaved('')
@@ -75,6 +92,8 @@ export function KitchenIngredients({ ingredients: initial, canWrite, canRecordWa
         <div className="empty-state">
           <h2>No ingredients yet</h2>
           <p>{canWrite ? 'Add what you keep in stock, such as flour or butter. Then you can record deliveries and waste, and see what your orders will use.' : 'They’ll show up here once an owner or manager adds them.'}</p>
+          {canWrite ? <button type="button" className="secondary" disabled={starter.pending} onClick={() => void addStarters()}>{starter.pending ? 'Adding…' : 'Start with common baking ingredients'}</button> : null}
+          {starter.error ? <p className="error" role="alert">{starter.error}</p> : null}
         </div>
       ) : null}
       <ul className="rows">
@@ -182,18 +201,26 @@ function StockForm({ kind, ingredient, today, onDone, onCancel }: FormProps & { 
   )
 }
 
-export function KitchenRecipes({ catalog, ingredients, recipes: initial, canWrite, productsHref, ingredientsHref }: {
-  catalog: CatalogItem[]; ingredients: Ingredient[]; recipes: Recipe[]; canWrite: boolean; productsHref: string; ingredientsHref: string
+const NEW = 'new'
+type RecipeLine = { ingredientId: string; quantity: string; name: string; unit: IngredientUnit }
+
+export function KitchenRecipes({ catalog: initialCatalog, ingredients: initialIngredients, recipes: initial, canWrite }: {
+  catalog: CatalogItem[]; ingredients: Ingredient[]; recipes: Recipe[]; canWrite: boolean
 }) {
   const { save, error, setError, pending } = useSave()
+  const [catalog, setCatalog] = useState(initialCatalog)
+  const [ingredients, setIngredients] = useState(initialIngredients)
   const [recipes, setRecipes] = useState(initial)
   const [open, setOpen] = useState(false)
   const [saved, setSaved] = useState('')
   const [catalogItemId, setCatalogItemId] = useState('')
+  const [productName, setProductName] = useState('')
+  const [productPrice, setProductPrice] = useState('')
   const [yieldQuantity, setYieldQuantity] = useState('1')
   const [notes, setNotes] = useState('')
-  const [lines, setLines] = useState<{ ingredientId: string; quantity: string }[]>([])
+  const [lines, setLines] = useState<RecipeLine[]>([])
   const existing = recipes.find((recipe) => recipe.catalogItemId === catalogItemId)
+  const blank = (): RecipeLine => ({ ingredientId: ingredients[0]?.id ?? NEW, quantity: '', name: '', unit: 'g' })
 
   // Loads the product's recipe if it has one, because saving replaces it.
   function choose(id: string) {
@@ -201,25 +228,63 @@ export function KitchenRecipes({ catalog, ingredients, recipes: initial, canWrit
     setCatalogItemId(id)
     setYieldQuantity(String(recipe?.yieldQuantity ?? 1))
     setNotes(recipe?.notes ?? '')
-    setLines(recipe?.ingredients.map((line) => ({ ingredientId: line.ingredientId, quantity: String(line.quantity) })) ?? [{ ingredientId: ingredients[0]?.id ?? '', quantity: '' }])
+    setLines(recipe?.ingredients.map((line) => ({ ingredientId: line.ingredientId, quantity: String(line.quantity), name: '', unit: 'g' as IngredientUnit })) ?? [blank()])
   }
 
   function show(id: string) {
     setSaved('')
     setError('')
+    setProductName('')
+    setProductPrice('')
     choose(id)
     setOpen(true)
   }
 
-  function changeLine(index: number, change: Partial<(typeof lines)[number]>) {
+  function changeLine(index: number, change: Partial<RecipeLine>) {
     setLines((current) => current.map((line, at) => at === index ? { ...line, ...change } : line))
   }
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault()
+    const amounts = [yieldQuantity, ...lines.map((line) => line.quantity)].map(typedNumber)
+    if (amounts.some((amount) => typeof amount !== 'number' || amount <= 0)) {
+      setError('Enter an amount above zero for how many this makes and for each ingredient.')
+      return
+    }
+    let productId = catalogItemId
+    if (productId === NEW) {
+      const created = await save('/api/workspace/catalog', 'POST', {
+        name: productName, priceCents: typedCents(productPrice), costCents: null, dailyCapacity: 12, leadTimeHours: 24,
+        category: 'Bakery', fulfillment: 'both', listedOnShop: false, seasonal: false, ctaLabel: 'Add to request',
+      }, 'Could not add the product.')
+      if (!created) return
+      productId = created.item.id
+      setCatalog((current) => [...current, created.item].sort((a, b) => a.name.localeCompare(b.name)))
+      setCatalogItemId(productId)
+    }
+    const known = [...ingredients]
+    const resolved: RecipeLine[] = []
+    for (const line of lines) {
+      if (line.ingredientId !== NEW) { resolved.push(line); continue }
+      const name = line.name.trim()
+      let ingredient = known.find((entry) => entry.name.toLowerCase() === name.toLowerCase() && entry.unit === line.unit)
+      if (!ingredient) {
+        const created = await save('/api/workspace/ingredients', 'POST', { name, unit: line.unit, onHandQuantity: 0, costPerUnitCents: null }, 'Could not add the ingredient.')
+        if (!created) {
+          setLines([...resolved, ...lines.slice(resolved.length)])
+          return
+        }
+        const added: Ingredient = created.ingredient
+        ingredient = added
+        known.push(added)
+        setIngredients((current) => [...current, added].sort((a, b) => a.name.localeCompare(b.name)))
+      }
+      resolved.push({ ...line, ingredientId: ingredient.id })
+    }
+    setLines(resolved)
     const payload = await save('/api/workspace/recipes', 'POST', {
-      catalogItemId, yieldQuantity: typedNumber(yieldQuantity), notes,
-      ingredients: lines.map((line) => ({ ingredientId: line.ingredientId, quantity: typedNumber(line.quantity) })),
+      catalogItemId: productId, yieldQuantity: typedNumber(yieldQuantity), notes,
+      ingredients: resolved.map((line) => ({ ingredientId: line.ingredientId, quantity: typedNumber(line.quantity) })),
     }, 'Could not save the recipe.')
     if (!payload) return
     setRecipes((current) => [...current.filter(({ id }) => id !== payload.recipe.id), payload.recipe].sort((a, b) => a.catalogItemName.localeCompare(b.catalogItemName)))
@@ -235,22 +300,46 @@ export function KitchenRecipes({ catalog, ingredients, recipes: initial, canWrit
           <label>Product
             <select value={catalogItemId} onChange={(event) => choose(event.target.value)} required>
               {catalog.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+              <option value={NEW}>A new product</option>
             </select>
           </label>
           <label>How many this makes<input value={yieldQuantity} inputMode="decimal" onChange={(event) => setYieldQuantity(event.target.value)} required /></label>
         </div>
+        {catalogItemId === NEW ? (
+          <div className="row">
+            <label>Product name<input value={productName} maxLength={80} onChange={(event) => setProductName(event.target.value)} required /></label>
+            <label>Price in dollars<input value={productPrice} inputMode="decimal" onChange={(event) => setProductPrice(event.target.value)} required /></label>
+          </div>
+        ) : null}
         {lines.map((line, index) => (
-          <div className="row" key={index}>
-            <label>Ingredient
-              <select value={line.ingredientId} onChange={(event) => changeLine(index, { ingredientId: event.target.value })} required>
-                {ingredients.map((ingredient) => <option key={ingredient.id} value={ingredient.id}>{ingredient.name}</option>)}
-              </select>
-            </label>
-            <label>Amount, in {ingredients.find(({ id }) => id === line.ingredientId)?.unit ?? 'its unit'}<input value={line.quantity} inputMode="decimal" onChange={(event) => changeLine(index, { quantity: event.target.value })} required /></label>
+          <div key={index}>
+            <div className="row">
+              {ingredients.length ? (
+                <label>Ingredient
+                  <select value={line.ingredientId} onChange={(event) => changeLine(index, { ingredientId: event.target.value })} required>
+                    {ingredients.map((ingredient) => <option key={ingredient.id} value={ingredient.id}>{ingredient.name}</option>)}
+                    <option value={NEW}>A new ingredient</option>
+                  </select>
+                </label>
+              ) : (
+                <label>Ingredient<input value={line.name} maxLength={80} placeholder="Flour" onChange={(event) => changeLine(index, { name: event.target.value })} required /></label>
+              )}
+              <label>Amount, in {line.ingredientId === NEW ? line.unit : ingredients.find(({ id }) => id === line.ingredientId)?.unit ?? 'its unit'}<input value={line.quantity} inputMode="decimal" onChange={(event) => changeLine(index, { quantity: event.target.value })} required /></label>
+            </div>
+            {line.ingredientId === NEW ? (
+              <div className="row">
+                {ingredients.length ? <label>New ingredient<input value={line.name} maxLength={80} placeholder="Flour" onChange={(event) => changeLine(index, { name: event.target.value })} required /></label> : null}
+                <label>Measured in
+                  <select value={line.unit} onChange={(event) => changeLine(index, { unit: event.target.value as IngredientUnit })}>
+                    {INGREDIENT_UNITS.map((value) => <option key={value} value={value}>{value}</option>)}
+                  </select>
+                </label>
+              </div>
+            ) : null}
           </div>
         ))}
         <div className="buttons">
-          <button type="button" className="secondary" onClick={() => setLines((current) => [...current, { ingredientId: ingredients[0]?.id ?? '', quantity: '' }])}>Add another ingredient</button>
+          <button type="button" className="secondary" onClick={() => setLines((current) => [...current, blank()])}>Add another ingredient</button>
           {lines.length > 1 ? <button type="button" className="secondary" onClick={() => setLines((current) => current.slice(0, -1))}>Remove the last one</button> : null}
         </div>
         <label>Notes<textarea value={notes} onChange={(event) => setNotes(event.target.value)} placeholder="Optional" /></label>
@@ -264,21 +353,17 @@ export function KitchenRecipes({ catalog, ingredients, recipes: initial, canWrit
     )
   }
 
-  const possible = catalog.length > 0 && ingredients.length > 0
   const next = catalog.find((item) => !recipes.some((recipe) => recipe.catalogItemId === item.id)) ?? catalog[0]
   return (
     <div>
       <div className="toolbar">
         <p role="status" className={saved ? 'ok' : 'muted'}>{saved || (recipes.length ? `${recipes.length} ${recipes.length === 1 ? 'recipe' : 'recipes'}` : '')}</p>
-        {canWrite && possible ? <button type="button" onClick={() => show(next.id)}>Add a recipe</button> : null}
+        {canWrite ? <button type="button" onClick={() => show(next?.id ?? NEW)}>Add a recipe</button> : null}
       </div>
       {recipes.length === 0 ? (
         <div className="empty-state">
           <h2>No recipes yet</h2>
-          <p>A recipe tells us what each product uses, so we can work out the ingredients for your orders.</p>
-          {canWrite && !possible ? (
-            <p>First, <a href={catalog.length ? ingredientsHref : productsHref}>{catalog.length ? 'add your ingredients' : 'add a product'}</a>.</p>
-          ) : null}
+          <p>A recipe tells us what each product uses, so we can work out the ingredients for your orders.{canWrite && (!catalog.length || !ingredients.length) ? ' You can add the product and its ingredients right in the recipe.' : ''}</p>
         </div>
       ) : null}
       <ul className="rows">

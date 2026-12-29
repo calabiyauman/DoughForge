@@ -11,7 +11,7 @@ const ORDERS = ['/workspace/shop', '/workspace/shop/invoices']
 // questions the assistant can act on for their role. The area sets its color and icon.
 export const SUGGESTIONS: readonly Starter[] = [
   {
-    area: 'products', label: 'Add a product', prompt: 'I want to add a product. Ask me for the details.',
+    area: 'products', label: 'Add a product', prompt: 'I want to add a product. Help me work out the recipe, cost and price.',
     tools: ['propose_product'], pages: ['/workspace/products', NEW_BAKERY],
   },
   {
@@ -57,6 +57,14 @@ export const SUGGESTIONS: readonly Starter[] = [
   {
     area: 'marketing', label: 'Plan for holidays', prompt: 'Which upcoming holidays should my bakery plan for?',
     tools: ['get_trends'], pages: ['/workspace/trends', '/workspace/campaigns', '/workspace/calendar', NEW_BAKERY],
+  },
+  {
+    area: 'marketing', label: 'See what’s trending', prompt: 'What bakery items are trending right now that I could make?',
+    tools: ['get_public_trends'], pages: ['/workspace/trends', '/workspace/products', '/workspace/campaigns', NEW_BAKERY],
+  },
+  {
+    area: 'marketing', label: 'Create an image', prompt: 'Create a social media image for my bakery.',
+    tools: ['generate_image'], pages: ['/workspace/photos', '/workspace/campaigns'],
   },
   {
     area: 'general', label: 'Check my bakery details', prompt: 'What hours, locations and weekly goals are saved for my bakery?',

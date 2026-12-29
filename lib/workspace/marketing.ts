@@ -268,6 +268,14 @@ export function writePosts({ title, detail, plan, bakery }: { title: string; det
   }
 }
 
+// A starting draft about any topic, for when there is no product to build from.
+export function topicDraft({ title, detail, plan, bakery }: { title: string; detail: string; plan: Partial<CampaignPlan>; bakery: string }): CampaignPlan & { title: string; detail: string } {
+  const name = title.trim().slice(0, 120)
+  const words = detail.trim() || `Fresh from our kitchen at ${bakery}. Stop by or get in touch to order.`
+  const base = { ...planOf(plan), topic: plan.topic || name.slice(0, 100), channels: [...CAMPAIGN_CHANNELS] }
+  return { ...base, title: name, detail: words, posts: writePosts({ title: name, detail: words, plan: base, bakery }) }
+}
+
 type BatchResult = { each: number; left: number | null } | null
 
 // What one item cost in each test batch, and what would be left if the whole batch sold.

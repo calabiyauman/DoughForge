@@ -23,6 +23,9 @@ export default function TermsPage() {
       <h2>Connected services</h2>
       <p>If you connect an outside account, you confirm you are allowed to do so. That company’s own terms also apply. You can disconnect at any time.</p>
 
+      <h2>Google Maps</h2>
+      <p>DoughForge includes Google Maps features and content. Use of Google Maps features and content is subject to the then-current versions of the <a href="https://maps.google.com/help/terms_maps/">Google Maps/Google Earth Additional Terms of Service</a> and <a href="https://policies.google.com/privacy">Google Privacy Policy</a>.</p>
+
       <h2>Acceptable use</h2>
       <p>Don’t break the law, send spam, try to reach another bakery’s data, or interfere with the service.</p>
 

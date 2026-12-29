@@ -1,0 +1,8 @@
+.list { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin: 14px 0; padding: 0; list-style: none; }
+.list li { display: flex; flex-direction: column; gap: 8px; padding: 14px; border: 1px solid #e0ded5; border-radius: 14px; background: white; }
+.list strong { font-size: 17px; }
+:global(.df-shell.ws) .list p { margin: 0; font-size: 14px; color: #595d6c; flex: 1; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; }
+:global(.df-shell.ws) .actions :is(button, a.btn) { padding: 7px 12px; font-size: 14px; }
+:global(.df-shell.ws) .actions a:global(.secondary) { background: white; color: #202435; border: 1px solid #d6dae5; text-decoration: none; }
+.more { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; }

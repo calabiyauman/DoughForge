@@ -95,6 +95,14 @@ function week(raw) {
 }
 
 /**
+ * Monday to Sunday, each with its open times in minutes after midnight. Null for a day nobody mentioned.
+ * @param {string} raw
+ */
+export function readWeek(raw) {
+  return raw.length <= 2000 ? week(raw) : null
+}
+
+/**
  * Days nobody mentioned are left out, never shown as closed.
  * @param {string} raw
  * @returns {{text: string, sure: boolean}}

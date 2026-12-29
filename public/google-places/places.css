@@ -1,0 +1,10 @@
+.gp-field { display: grid; gap: 6px; align-content: start; min-width: 0; }
+.gp-suggest { border: 1px solid #d6dae5; border-radius: 12px; background: white; overflow: hidden; box-shadow: 0 6px 20px #20243514; }
+.gp-suggest[hidden] { display: none !important; }
+.ws .gp-options, .gp-options { list-style: none; margin: 0; padding: 4px; max-height: 280px; overflow-y: auto; }
+.gp-option { display: grid; gap: 2px; padding: 9px 10px; border-radius: 8px; cursor: pointer; color: #202435; font-size: 15px; font-weight: 400; line-height: 1.35; }
+.gp-option span { color: #515665; font-size: 14px; }
+.gp-option:hover, .gp-option[aria-selected=true] { background: #eef1ff; }
+.gp-logo { display: block; width: 98px; height: 18px; max-width: none; margin: 10px 10px 5px; }
+.ws .gp-note, .bs-editor .gp-note, .gp-note { margin: 0; font-size: 14px; color: #515665; }
+.gp-note:empty { display: none; }

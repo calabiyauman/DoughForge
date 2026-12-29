@@ -1,3 +1,4 @@
+import { TrendIdeas } from '@/components/workspace/ideas/TrendIdeas'
 import { KitchenRecipes } from '@/components/workspace/WorkspaceKitchenForm'
 import { roleAllows } from '@/lib/workspace/authorization'
 import { isWorkspaceConfigured } from '@/lib/workspace/config'
@@ -15,9 +16,9 @@ export default async function RecipesPage() {
       <div className="card">
         <KitchenRecipes
           catalog={snapshot.catalog} ingredients={snapshot.ingredients} recipes={snapshot.recipes} canWrite={roleAllows(role, 'write-inventory')}
-          productsHref="/workspace/products#add" ingredientsHref="/workspace/kitchen/ingredients"
         />
       </div>
+      {!snapshot.recipes.length && roleAllows(role, 'write-inventory') ? <TrendIdeas purpose="recipe" title="Recipe ideas" intro="Pick a trending item and your assistant can look up a recipe and estimate what it costs." /> : null}
     </main>
   )
 }

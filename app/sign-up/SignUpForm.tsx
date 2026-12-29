@@ -34,6 +34,9 @@ export function SignUpForm({ inviteOnly, earlyAccessOpen }: { inviteOnly: boolea
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [showPassword, setShowPassword] = useState(false)
+  // What the invited person told us before, used to fill in this form.
+  const [invited, setInvited] = useState<{ bakeryName: string } | null>(null)
   const [error, setError] = useState('')
   const [registered, setRegistered] = useState(false)
   const [pending, setPending] = useState(false)
@@ -56,11 +59,29 @@ export function SignUpForm({ inviteOnly, earlyAccessOpen }: { inviteOnly: boolea
     return () => window.removeEventListener('hashchange', read)
   }, [])
 
+  const invite = link?.invite
+  useEffect(() => {
+    setInvited(null)
+    if (!invite) return
+    const stop = new AbortController()
+    fetch('/api/invite', { method: 'POST', headers: { [INVITE_HEADER]: invite }, signal: stop.signal, cache: 'no-store' })
+      .then(response => response.ok ? response.json() : null)
+      .then(result => {
+        const invitee = result?.invitee
+        if (stop.signal.aborted || !invitee) return
+        // Anything already typed stays.
+        if (typeof invitee.name === 'string' && invitee.name) setName(current => current || invitee.name)
+        if (typeof invitee.email === 'string' && invitee.email) setEmail(current => current || invitee.email)
+        setInvited({ bakeryName: typeof invitee.bakeryName === 'string' ? invitee.bakeryName : '' })
+      })
+      .catch(() => undefined)
+    return () => stop.abort()
+  }, [invite])
+
   async function onSubmit(event: FormEvent) {
     event.preventDefault()
     setPending(true)
     setError('')
-    const invite = link?.invite
     const result = await authClient.signUp.email({
       name, email, password, ...(invite && { fetchOptions: { headers: { [INVITE_HEADER]: invite } } }),
     })
@@ -85,11 +106,18 @@ export function SignUpForm({ inviteOnly, earlyAccessOpen }: { inviteOnly: boolea
       <h1>Create a bakery account</h1>
       <p>Set up your bakery as its owner. Anything you made in the demo won’t carry over.</p>
       {inviteOnly && link?.invite ? <p role="status">Your invite link is ready. It works once, for one account.</p> : null}
+      {invited ? <p role="status">We filled in what you told us{invited.bakeryName ? ` about you and ${invited.bakeryName}` : ''}. Change anything that’s out of date.</p> : null}
       {inviteOnly && !link ? <p role="status">Checking your invite link…</p> : (
         <form onSubmit={onSubmit}>
-          <label htmlFor="sign-up-name">Name<input id="sign-up-name" autoComplete="name" value={name} onChange={(event) => setName(event.target.value)} required /></label>
+          <label htmlFor="sign-up-name">Your name<input id="sign-up-name" autoComplete="name" aria-describedby="sign-up-name-help" value={name} onChange={(event) => setName(event.target.value)} required /></label>
+          <small id="sign-up-name-help" className="muted">Your first and last name. {invited?.bakeryName ? `${invited.bakeryName} is filled in as your bakery name on the next page.` : 'You’ll add your bakery’s name on the next page.'}</small>
           <label htmlFor="sign-up-email">Email<input id="sign-up-email" type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} required /></label>
-          <label htmlFor="sign-up-password">Password<input id="sign-up-password" type="password" autoComplete="new-password" minLength={8} value={password} onChange={(event) => setPassword(event.target.value)} required /></label>
+          <div className="password-field">
+            <label htmlFor="sign-up-password">Password<input id="sign-up-password" type={showPassword ? 'text' : 'password'} autoComplete="new-password" autoCapitalize="none" spellCheck={false} minLength={8} value={password} onChange={(event) => setPassword(event.target.value)} required /></label>
+            <button type="button" className="secondary" aria-controls="sign-up-password" aria-label={showPassword ? 'Hide password' : 'Show password'} onClick={() => setShowPassword(shown => !shown)}>
+              {showPassword ? 'Hide' : 'Show'}
+            </button>
+          </div>
           {error ? <p className="error" role="alert">{error}</p> : null}
           {registered ? <p>Is this your account? <a href="/sign-in">Sign in</a> or <a href="/forgot-password">reset your password</a>.</p> : null}
           <button type="submit" disabled={pending}>{pending ? 'Creating…' : 'Create account'}</button>

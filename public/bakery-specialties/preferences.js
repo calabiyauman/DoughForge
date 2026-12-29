@@ -11,7 +11,13 @@ export const products = {
 export const categories = Object.keys(products)
 export const productNames = Object.values(products).flat().sort()
 
-/** @typedef {{categories: string[], items: string[], focusOnly: boolean}} Preferences */
+export const specialtyChoices = [...categories, 'Wedding cakes', 'Custom cakes', 'Gluten-free', 'Vegan', 'Cupcakes', 'Sourdough', 'Decorated cookies', 'Catering']
+
+/**
+ * categories, items and focusOnly choose which trend topics to look for.
+ * specialties says what the bakery is known for. Older saves have no specialties.
+ * @typedef {{categories: string[], items: string[], focusOnly: boolean, specialties?: string[]}} Preferences
+ */
 /** @returns {Preferences} */
 export const unrestricted = () => ({ categories: [], items: [], focusOnly: false })
 
@@ -30,7 +36,7 @@ const canonical = name => known.get(key(name))?.name ?? key(name)
 /** @returns {Preferences} */
 export function validateSpecialties(input) {
   if (!input || typeof input !== 'object' || Array.isArray(input) ||
-      Object.keys(input).some(k => !['categories', 'items', 'focusOnly'].includes(k)) ||
+      Object.keys(input).some(k => !['categories', 'items', 'focusOnly', 'specialties'].includes(k)) ||
       typeof input.focusOnly !== 'boolean' || !Array.isArray(input.categories) ||
       input.categories.length > categories.length || input.categories.some(c => !categories.includes(c)) ||
       !Array.isArray(input.items) || input.items.length > productNames.length + 20) {
@@ -47,11 +53,32 @@ export function validateSpecialties(input) {
   }
   const names = [...items.values()]
   if (names.filter(n => !productNames.includes(n)).length > 20) throw Error('Enter up to 20 custom products.')
-  return {
+  const result = {
     categories: [...new Set(input.categories)],
     items: names,
     focusOnly: input.focusOnly && Boolean(input.categories.length || items.size),
   }
+  if (!('specialties' in input)) return result
+  return { ...result, specialties: validateKnownFor(input.specialties) }
+}
+
+/** @returns {string[]} */
+function validateKnownFor(input) {
+  if (!Array.isArray(input) || input.length > 30) throw Error('Choose up to 30 specialties.')
+  const names = new Map()
+  for (const item of input) {
+    if (typeof item !== 'string' || item.length > 80 || !/[\p{L}\p{N}]/u.test(item) || /[\p{Cc}\p{Cf}<>]/u.test(item)) {
+      throw Error('Use a plain specialty name of up to 80 characters.')
+    }
+    const name = item.normalize('NFC').trim().replace(/\s+/g, ' ')
+    if (!names.has(key(name))) names.set(key(name), specialtyChoices.find(choice => key(choice) === key(name)) ?? name)
+  }
+  return [...names.values()]
+}
+
+/** What the bakery is known for. Older saves used their topic choices for both. @param {Preferences} prefs */
+export function knownFor(prefs) {
+  return prefs.specialties ?? [...prefs.categories, ...prefs.items].slice(0, 30)
 }
 
 /**
@@ -73,7 +100,7 @@ export function recommend(rows, prefs, showAll = false) {
     if (match) matches.push(row)
     else other.push(row)
   }
-  const mode = showAll ? 'Showing all' : prefs.focusOnly ? 'Specialties only' : 'Specialties first'
+  const mode = showAll ? 'Showing all' : prefs.focusOnly ? 'Only your topics' : 'Your topics first'
   return {
     rows: showAll ? rows : prefs.focusOnly ? matches : [...matches, ...other],
     summary: `${mode} · ${choices.join(', ')}`,

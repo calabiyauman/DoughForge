@@ -27,7 +27,7 @@ export default function PrivacyPage() {
         <li>Your sales: item name, quantity, amount and date from files you import. Columns recognized as customer, staff or payment details can’t be imported.</li>
         <li>Details from your bakery’s public website, or from a connected Square account, when you ask us to import them. We show you what we found and save it only after you choose to. We don’t keep a copy of the web pages.</li>
         <li>Notes you choose to import from another AI tool, including excerpts of those conversations.</li>
-        <li>Your chats with the assistant, so you can come back to them. They’re private to you: your bakery’s owner, your team and DoughForge’s admin pages can’t open them. You can delete one or all of them at any time, and they aren’t included in the bakery’s backup file.</li>
+        <li>Your chats with the assistant, including the product plans and the newest images it made in each chat, so you can come back to them. They’re private to you: your bakery’s owner, your team and DoughForge’s admin pages can’t open them. You can delete one or all of them at any time, and they aren’t included in the bakery’s backup file.</li>
         <li>A history of the assistant’s proposed changes and what you decided. It has no chat text or customer details.</li>
         <li>Plan, credit balance, spending limit, pack checkouts and payment event IDs when a bakery pays for a plan or credit pack. Card details stay with Stripe.</li>
       </ul>
@@ -40,7 +40,7 @@ export default function PrivacyPage() {
       <p>The bakery decides how it uses your order. Ask the bakery first if you want to see, correct or delete it.</p>
 
       <h2>If you ask for early access or a demo</h2>
-      <p>We store your email, and your name and bakery name if you add them. We use them to confirm you’re on the list and contact you about early access. We keep a record of when we sent the confirmation and whether it went through.</p>
+      <p>We store your email, and your name and bakery name if you add them. We use them to confirm you’re on the list, contact you about early access, and fill in your sign-up form when you open your invitation. We keep a record of when we sent the confirmation and whether it went through.</p>
       <p>We send early access news, product updates and other marketing only if you ticked that box. We save which wording you agreed to and when. You can stop at any time with the unsubscribe link in any marketing email, or by emailing us. We then keep a scrambled code made from your email address, so we don’t send you marketing again.</p>
       <p>If you book or ask for a demo, we also store the time, your time zone, your phone number if the demo is a phone call, and our own notes about it. We email you about that demo.</p>
       <p>To limit spam, we count requests from each connection and email address for up to a day. We store scrambled codes made from the addresses, not the addresses themselves.</p>
@@ -66,9 +66,10 @@ export default function PrivacyPage() {
           <tr><th scope="row">Vercel</th><td>Hosts the website and handles the requests your browser sends.</td></tr>
           <tr><th scope="row">MongoDB</th><td>Stores accounts, bakery records, credit balances, early access requests, demo bookings, invites, page views and our admin records.</td></tr>
           <tr><th scope="row">Stripe</th><td>Takes plan and credit-pack payments when a bakery owner checks out. It receives the bakery owner’s email and payment details. We store payment IDs, not card numbers.</td></tr>
-          <tr><th scope="row">OpenAI</th><td>Answers assistant messages and creates recipe and shape drafts. It receives what you type, the last few messages of that chat, any image you attach to a recipe draft, and the bakery records needed to answer, which can include customer names on orders. We don’t send it customer emails, phone numbers, addresses or order notes from your records. We ask OpenAI not to store these requests for later retrieval.</td></tr>
+          <tr><th scope="row">OpenAI</th><td>Answers assistant messages, creates images, and creates recipe and shape drafts. It receives what you type, the last few messages of that chat, any image you attach to a recipe draft, and the bakery records needed to answer, which can include customer names on orders. When the assistant researches a product or a question, OpenAI can search the web with that topic and your bakery’s city and state. We don’t send it customer emails, phone numbers, addresses or order notes from your records. We ask OpenAI not to store these requests for later retrieval.</td></tr>
           <tr><th scope="row">Resend</th><td>Delivers order emails, only when they are turned on and a staff member chooses to send one. It receives the customer’s email address and the message. It also delivers password reset emails, and receives your account’s email address and the reset link. For early access, it delivers our confirmation, which has a link for booking a demo. For demos, it delivers our emails to you and to us, which hold the time and the details you gave.</td></tr>
           <tr><th scope="row">Meta</th><td>Optional advertising measurement on the DoughForge landing page, only after you allow it.</td></tr>
+          <tr><th scope="row">Google Maps</th><td>Suggests street addresses and shows a bakery’s Google Maps listing. It receives the address or bakery search you type and the ID of a listing you choose.</td></tr>
           <tr><th scope="row">Square</th><td>If a bakery owner connects an account, Square shares the sales and business details the owner chooses to import.</td></tr>
         </tbody>
       </table>
@@ -84,6 +85,7 @@ export default function PrivacyPage() {
 
       <h2 id="google">Google user data</h2>
       <p>DoughForge does not connect to Google accounts.</p>
+      <p>DoughForge includes Google Maps features and content. When you type a street address or search for your bakery’s listing, we send what you typed to Google. If you pick a suggested address, we save that address as your bakery’s. If you link a listing, we keep only its ID and load the rest from Google each time you view it. We count these lookups for up to a day to limit misuse. Google’s use of this information is covered by the <a href="https://policies.google.com/privacy">Google Privacy Policy</a>.</p>
 
       <h2>How long we keep information</h2>
       <table>

@@ -10,6 +10,7 @@ import { userText } from '@/lib/assistant/protocol'
 import type { Model } from '@/lib/assistant/responses'
 import { assistantScope } from '@/lib/assistant/scope'
 import { pickSuggestions, SUGGESTIONS, suggestionsFor } from '@/lib/assistant/suggestions'
+import type { Creative } from '@/lib/assistant/creative'
 import { assistantTools } from '@/lib/assistant/tools'
 import { isArea } from '@/lib/workspace/areas'
 import { MemoryWorkspaceStore } from '@/lib/workspace/memoryStore'
@@ -87,7 +88,7 @@ test('starter questions use real tools the role has, pass the message checks and
   const everyTool = new Set<string>()
   for (const role of MEMBERSHIP_ROLES) {
     await setRole(store, membership, role)
-    const names = assistantTools({ ...ctx, membership }).map(({ name }) => name)
+    const names = assistantTools({ ...ctx, membership, creative: {} as Creative }).map(({ name }) => name)
     names.forEach(name => everyTool.add(name))
     const offered = suggestionsFor(names)
     for (const { label } of offered) {

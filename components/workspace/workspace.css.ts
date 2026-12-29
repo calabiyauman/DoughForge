@@ -89,6 +89,30 @@ body:has(.ws),body:has(.df-shell){margin:0;background:#fbfaf6;color:#202435}
 .ws .hours .day{text-transform:capitalize}
 .ws .hours input[type=time]{min-width:0;flex:1}
 @media(max-width:480px){.ws .hours>div{grid-template-columns:minmax(0,1fr);gap:4px;padding-bottom:8px}.ws .hours input[type=time]{padding:10px 8px}}
+.ws .password-field{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:10px}
+.ws .password-field button{min-width:76px}
+.ws .setup-panel{display:grid;gap:12px;border:1px solid #e4e2d8;border-radius:14px;padding:16px;background:#fbfaf6;min-width:0}
+.ws .setup-panel p,.ws .setup-panel h2,.ws .setup-panel h3{margin:0}
+.ws .setup-panel h3{font-size:17px;color:#202435}
+.ws .setup-panel ul{margin:0}
+.ws .setup-start{display:grid;gap:16px;min-width:0}
+.ws .setup-start[hidden]{display:none}
+.ws .setup-start>div:first-child p{margin:0}
+.ws .setup-start>button{justify-self:start}
+.ws .setup-back{align-items:center}
+.ws .setup-back p{margin:0;flex:1 1 220px}
+.ws .choices{display:flex;flex-wrap:wrap;gap:8px}
+.ws .choices button{padding:8px 14px;font-size:14px}
+.ws .choices button[aria-pressed=true]{color:#354edb;background:#eef1ff;border-color:#354edb}
+.ws .tones{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.ws .tones button{flex-direction:column;align-items:flex-start;justify-content:flex-start;text-align:left;border-radius:14px;gap:6px;height:100%}
+.ws .tones button small{font-weight:400;line-height:1.4}
+.ws .tones button[aria-pressed=true]{color:#354edb;background:#eef1ff;border-color:#354edb}
+@media(max-width:720px){.ws .tones{grid-template-columns:1fr}}
+.ws .hours .copy-hours{display:grid;gap:10px;border-top:1px solid #e4e2d8;padding-top:14px}
+.ws .hours .copy-hours>div:not(.buttons){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.ws .hours .copy-hours p{margin:0}
+@media(max-width:560px){.ws .hours .copy-hours>div:not(.buttons){grid-template-columns:1fr}}
 .ws main .danger-zone{border-color:#e3b5b0}
 .ws button.danger{background:#a52a2a!important;color:white}
 .ws dl.numbers{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:12px;margin:0}

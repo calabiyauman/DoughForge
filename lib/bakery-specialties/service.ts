@@ -1,6 +1,7 @@
 import type { Db } from 'mongodb'
 import { assertMembershipAction, roleAllows } from '@/lib/workspace/authorization'
 import { WorkspaceAuthError, WorkspaceError, WorkspaceForbiddenError, WorkspaceNotFoundError, WorkspaceValidationError } from '@/lib/workspace/errors'
+import { ignoreSuccessfulWriteConcern } from '@/lib/workspace/mongoWrite'
 import type { WorkspaceStore } from '@/lib/workspace/store'
 import type { WorkspaceActor } from '@/lib/workspace/types'
 import { unrestricted, validateSpecialties } from '@/public/bakery-specialties/preferences.js'
@@ -23,11 +24,13 @@ export function specialtyStore(db: Db) {
     },
     async write(id: string, { revision, preferences }: Saved): Promise<Saved> {
       const saved = { revision: revision + 1, preferences }
-      const result = await tenants.updateOne(
+      const result = await ignoreSuccessfulWriteConcern(tenants.updateOne(
         { id, 'bakerySpecialties.revision': revision === 0 ? { $exists: false } : revision },
         { $set: { bakerySpecialties: saved } },
-      )
-      if (result.matchedCount !== 1) {
+      ), null)
+      const matched = result ? result.matchedCount === 1
+        : (await tenants.findOne({ id }, { projection: { bakerySpecialties: 1 } }))?.bakerySpecialties?.revision === saved.revision
+      if (!matched) {
         throw new WorkspaceError(409, 'specialties_changed', 'Specialties changed elsewhere. Reload before saving.')
       }
       return saved

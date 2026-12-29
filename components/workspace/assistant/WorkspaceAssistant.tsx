@@ -9,6 +9,7 @@ import { AreaIcon, AreaTag } from '@/components/workspace/Area'
 import type { ChatChanges, ChatSummary } from '@/lib/assistant/chats'
 import type { Suggestion } from '@/lib/assistant/suggestions'
 import { ActionReview } from './ActionReview'
+import { ASK_EVENT, takeAsk } from './askBridge'
 import { ChatList } from './ChatList'
 import { createAssistantSession, RejectedAction, type AssistantSession } from './session'
 import styles from './assistant.module.css'
@@ -181,6 +182,19 @@ function ChatSession({ session, domainKey, notice, onNotice, suggestions, compac
       if (request === lists.current) setChatsProblem(chatsUnavailable)
     }
   }, [session])
+
+  // Questions started from elsewhere on the page.
+  const [asked, setAsked] = useState(0)
+  useEffect(() => {
+    const listen = () => setAsked(value => value + 1)
+    window.addEventListener(ASK_EVENT, listen)
+    return () => window.removeEventListener(ASK_EVENT, listen)
+  }, [])
+  useEffect(() => {
+    if (!ready || responding) return
+    const prompt = takeAsk()
+    if (prompt) void sendUserMessage({ text: prompt, newThread: true })
+  }, [ready, responding, asked, sendUserMessage])
 
   // An answer can save a new chat, move it to the top or give it an area.
   useEffect(() => { void loadChats() }, [loadChats, revision])

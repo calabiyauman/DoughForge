@@ -1,6 +1,11 @@
 import { redirect } from 'next/navigation'
 import BakerySpecialties from '@/components/bakery-specialties/BakerySpecialties'
+import { GoogleListing } from '@/components/google-places/GoogleListing'
+import { placesEnabled } from '@/lib/google-places/client'
+import { placeLinks } from '@/lib/google-places/store'
 import { BusinessSettingsForm, type SquareStatus } from '@/components/workspace/BusinessSettingsForm'
+import { StartSetup } from '@/components/workspace/setup/StartSetup'
+import { setupWaiting } from '@/lib/workspace/setupStore'
 import { loadSettings } from '@/lib/business-settings/service'
 import { settingsStore } from '@/lib/business-settings/store'
 import { bakeryConnections } from '@/lib/connections/server'
@@ -41,12 +46,18 @@ export default async function BusinessSettingsPage() {
     }
     throw error
   }
+  const places = placesEnabled()
+  const linked = places && !!(await placeLinks(await getMongoDb()).read(initial.bakeryId).catch(() => null))
+  const [location] = places ? await (await getMongoWorkspaceStore()).listLocations(initial.bakeryId).catch(() => []) : []
+  const search = [initial.profile.values.name, location && `${location.city} ${location.region}`].filter(Boolean).join(', ')
   return (
     <main id="main-content">
       <h1>Business details</h1>
       <p>Your name, address, contact details and links in one place. Bring them in from your website or Square, or type them. Saving here doesn’t change your shop or site.</p>
-      <p><a href="#bakery-specialties">What you’re known for ↓</a></p>
-      <BusinessSettingsForm initial={initial} square={await squareStatus(actor, initial.bakeryId)} />
+      <p><a href="#bakery-specialties">Specialties and topics ↓</a></p>
+      {await setupWaiting(await getMongoWorkspaceStore(), actor).catch(() => null) ? null : <StartSetup />}
+      {places ? <GoogleListing bakeryId={initial.bakeryId} linked={linked} search={search} /> : null}
+      <BusinessSettingsForm initial={initial} square={await squareStatus(actor, initial.bakeryId)} places={places} />
       <BakerySpecialties bakeryId={initial.bakeryId} />
     </main>
   )

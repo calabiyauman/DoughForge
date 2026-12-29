@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto'
 import type OpenAI from 'openai'
 import { invalid, label, type Scope, type Tool, type ToolContext } from '@/lib/assistant/domain'
+import { creativeTools, plannedOverrides } from '@/lib/assistant/creativeTools'
 import { reads } from '@/lib/assistant/domainReads'
 import { writes } from '@/lib/assistant/domainWrites'
 import type { OrderEmailTarget } from '@/lib/orderEmail/service'
@@ -17,18 +18,20 @@ export type Proposal = {
   targetId: string | null
 }
 
-const tools = new Map<string, Tool>(Object.entries({ ...reads, ...writes }))
+const tools = new Map<string, Tool>(Object.entries({ ...reads, ...creativeTools, ...writes }))
 
-export function assistantTools({ actor, membership }: ToolContext): OpenAI.Responses.FunctionTool[] {
+export function assistantTools({ actor, membership, creative }: ToolContext): OpenAI.Responses.FunctionTool[] {
   if (!actor.userId || actor.userId !== membership.userId || !membership.bakeryId) return []
   return Array.from(tools).flatMap(([name, tool]) => {
+    if ((tool.creative || name === 'propose_planned_product') && !creative) return []
     if (!tool.actions.every(action => roleAllows(membership.role, action) === true)) return []
     if (tool.unless && roleAllows(membership.role, tool.unless)) return []
-    return [{ type: 'function', name, description: tool.description, parameters: tool.parameters, strict: true }]
+    const parameters = name === 'propose_planned_product' ? plannedOverrides.schema : tool.parameters
+    return [{ type: 'function', name, description: tool.description, parameters, strict: true }]
   })
 }
 
-async function authorize({ actor, membership, store }: ToolContext, tool: Tool): Promise<Scope> {
+async function authorize({ actor, membership, store, creative, turn }: ToolContext, tool: Tool): Promise<Scope> {
   const { bakeryId } = membership
   if (!bakeryId || !actor.userId || actor.userId !== membership.userId) throw new WorkspaceForbiddenError()
   const current = await store.findMembership(actor.userId, bakeryId)
@@ -40,7 +43,7 @@ async function authorize({ actor, membership, store }: ToolContext, tool: Tool):
   for (const action of tool.actions) assertMembershipAction(current, bakeryId, action)
   const bakery = await store.getBakery(bakeryId)
   if (!bakery?.onboardingComplete || bakery.id !== bakeryId) throw new WorkspaceForbiddenError()
-  return { actor, membership: current, store, bakeryId, bakery }
+  return { actor, membership: current, store, bakeryId, bakery, creative, turn }
 }
 
 // The closure exists only for this invocation. Persist normalized arguments

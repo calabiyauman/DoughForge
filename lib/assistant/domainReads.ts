@@ -308,7 +308,7 @@ export const reads = {
   ),
 
   get_trends: read(
-    'Local imported sales trend (last 7 days including today vs previous 7) and seasonal calendar. No live external data.',
+    'Local imported sales trend (last 7 days including today vs previous 7) and seasonal calendar. For what is popular publicly, use get_public_trends.',
     ['read-bakery', 'read-sales'], {},
     async ({ store, bakeryId, bakery }) => {
       const { today, events } = planningCalendar(new Date(), bakery.timezone)

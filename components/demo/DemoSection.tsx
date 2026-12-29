@@ -70,7 +70,7 @@ export function DemoSection({ section, query, demo: { world, view, assistant }, 
       <Heading>Recipes</Heading>
       <p>What goes into each product. Want to scale or cost a new idea first? <a href="#recipe-lab">Open the Recipe Lab</a></p>
       <div className="card">
-        <KitchenRecipes catalog={catalog} ingredients={snapshot.ingredients} recipes={snapshot.recipes} canWrite productsHref="#add" ingredientsHref="#ingredients" />
+        <KitchenRecipes catalog={catalog} ingredients={snapshot.ingredients} recipes={snapshot.recipes} canWrite />
       </div>
     </>
     case 'recipe-lab': return (

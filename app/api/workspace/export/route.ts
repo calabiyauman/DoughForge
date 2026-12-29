@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import { settingsStore } from '@/lib/business-settings/store'
+import { placeLinks } from '@/lib/google-places/store'
 import { getMongoDb } from '@/lib/workspace/mongo'
 import { requireWorkspaceActor } from '@/lib/workspace/session'
 import { getMongoWorkspaceStore } from '@/lib/workspace/mongoStore'
@@ -16,8 +17,10 @@ export async function GET(request: Request) {
     const bakeryId = parseBakeryId(new URL(request.url).searchParams.get('bakeryId'))
     const store = await getMongoWorkspaceStore()
     const backup = await exportBakeryBackup(store, actor, bakeryId)
-    const businessSettings = await settingsStore(await getMongoDb()).read(backup.bakery.id)
-    return new NextResponse(JSON.stringify({ ...backup, businessSettings }, null, 2), {
+    const db = await getMongoDb()
+    const businessSettings = await settingsStore(db).read(backup.bakery.id)
+    const googlePlaceId = await placeLinks(db).read(backup.bakery.id)
+    return new NextResponse(JSON.stringify({ ...backup, businessSettings, googlePlaceId }, null, 2), {
       status: 200,
       headers: {
         'Cache-Control': 'private, no-store',

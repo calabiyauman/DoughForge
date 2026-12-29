@@ -4,6 +4,7 @@ import { MessageCircle, X } from 'lucide-react'
 import { usePathname } from 'next/navigation'
 import { Component, useEffect, useRef, useState, type ReactNode } from 'react'
 import type { AssistantView } from '@/lib/assistant/access'
+import { ASK_EVENT } from './askBridge'
 import { AssistantSurface } from './AssistantSurface'
 import styles from './ask.module.css'
 
@@ -21,6 +22,14 @@ export function AskPanel({ view }: { view: AssistantView }) {
     setStarted(true)
     setOpen(true)
   }
+
+  useEffect(() => {
+    const listen = () => {
+      if (panel.current && !panel.current.open) show()
+    }
+    window.addEventListener(ASK_EVENT, listen)
+    return () => window.removeEventListener(ASK_EVENT, listen)
+  }, [])
 
   useEffect(() => {
     if (!open) return
@@ -41,7 +50,7 @@ export function AskPanel({ view }: { view: AssistantView }) {
   if (onHomePage) return null
   return (
     <>
-      <div className={styles.bar} hidden={open}>
+      <div className={styles.bar} hidden={open} data-assistant={view.state === 'ready' ? 'ready' : undefined}>
         <button ref={button} type="button" aria-haspopup="dialog" onClick={show}>
           <MessageCircle size={20} aria-hidden="true" /> Ask DoughForge
         </button>

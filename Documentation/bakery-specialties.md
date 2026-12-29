@@ -1,20 +1,29 @@
 # Bakery specialties
 
-Implemented locally · December 26, 2026
+Implemented locally · December 26, 2026. Split into specialties and topics December 29, 2026.
 
-In **Settings → Bakery specialties**, choose any combination of whole categories,
-individual products and up to 20 custom product names (one per line, 80 characters
-each). Categories and names are additive: to recommend macarons but not all cookies,
-select Macarons without selecting Cookies. Save specialties separately from the
-business listing. Imported profile text never changes these choices.
+**Settings → Specialties and topics** has two separate parts:
+
+- **What is your bakery known for?** Up to 30 specialties, chosen from presets or typed.
+  Stored as `specialties`. The assistant and the idea cards use them. Saves from before
+  this split have no `specialties`, so `knownFor()` reads their topic choices instead.
+- **Which topics do you want to follow?** Whole categories, individual products and up to
+  20 custom names (one per line, 80 characters each). Stored as `categories`, `items` and
+  `focusOnly`. **Use my specialties** copies specialties into topics. Categories and names
+  are additive: to follow macarons but not all cookies, select Macarons without Cookies.
+
+Either save button on the page also saves unsaved changes in the other form. Imported
+profile text never changes these choices. Specialties picked during onboarding are saved
+here with no topics.
 
 ## Recommendation rules
 
-- No choices means unrestricted. **Clear all** followed by **Save specialties**
+- No topics means unrestricted. **Clear all** followed by **Save specialties and topics**
   restores that default. **Show all** temporarily bypasses personalization;
-  **Use specialties** restores it. Existing Radar search and category filters still apply.
+  **Use my topics** restores it. Existing Radar search and category filters still apply.
 - By default, matches come first, preserving the original order in each group.
   **Show only matching topics** narrows the list and the visible trend highlights.
+  The form explains this beside the checkbox.
   With no match, the view explains the coverage gap and offers Show all.
 - Matching uses explicit topic categories and a preset lookup for holiday rows that
   lack category data. Names are case/spacing normalized. Known English product

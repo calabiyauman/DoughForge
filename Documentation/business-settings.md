@@ -11,6 +11,14 @@ Added December 26, 2026. One-click import added December 27, 2026. This is the b
 
 Editing or importing a listing never changes operating hours, capacity, prices, published pages, travel preferences, onboarding or AI notes. The saved business email is the reply address on [customer order emails](customer-order-emails.md).
 
+## Saving (December 29, 2026)
+
+- `components/workspace/settingsSave.ts` links the details form and the specialties form, so either save button saves both.
+- Confirming an import also saves details typed into the form beforehand.
+- Leaving the page with unsaved changes asks first. The setup guide saves them before moving on.
+- The browser checks that the saved reply holds every value sent. The store accepts the local write-concern quirk.
+- Pasted listings now find unlabeled US street addresses and join days and times on separate lines. Phone numbers accept en and em dashes.
+
 ## Import flow
 
 1. Press one button for a source.
@@ -78,3 +86,7 @@ Listings live in `bakeries.businessSettings`. General bakery reads leave the fie
 - `lib/business-settings/`: `publicUrl.ts` (address rules), `publicFetch.ts` (safe requests), `sitePage.ts` (one page, for the Bakery site import), `server.ts` (limits and network for the routes), `robots.ts`, `html.ts`, `website.ts`, `providerListings.ts` (Square, Google, Facebook), `importLimits.ts`, `importProfile.ts` (rules).
 - `tests/business-settings.test.ts`, `tests/business-import-website.test.ts` and `tests/stores/business-import.test.ts`. The website tests run the real request code against a server on the same computer, through a replaceable lookup and connection that only tests supply.
 - Browser checks on December 27, 2026, desktop and phone, with made-up data: website review and save, Square location choice, Square not connected, an out-of-date save, the former Studio sample, and pasting. One live read of `https://example.com` worked.
+
+## Google Maps
+
+With `GOOGLE_API_KEY` set, Business details also shows a linked Google Maps listing and suggests street addresses. See [Google Places](google-places.md).

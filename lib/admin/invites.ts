@@ -55,6 +55,21 @@ export function inviteStore(db: Db, now = () => new Date()) {
   const rollout = db.collection<RolloutRow>('earlyAccessRollout')
   const invites = db.collection<Invite>('signupInvites')
   const people = db.collection<InvitedPerson>('invitedPeople')
+  // Early-access requests, keyed by email. Only newer ones carry their request key.
+  const requests = db.collection<{ _id: string; name?: string; bakeryName?: string; person?: string; expiresAt: Date }>('earlyAccessRequests')
+
+  // What this person told us before they were invited.
+  async function invitee(key: string): Promise<Invitee | null> {
+    const live = { expiresAt: { $gt: now() } }
+    let asked = await requests.findOne({ person: key, ...live })
+    if (!asked) {
+      const older = await requests.find({ person: { $exists: false }, ...live }).toArray()
+      asked = older.find(({ _id }) => requestKey(_id) === key) ?? null
+    }
+    if (asked) return { name: asked.name ?? '', email: asked._id, bakeryName: asked.bakeryName ?? '' }
+    const invited = await people.findOne({ _id: key, ...live })
+    return invited && { name: invited.name ?? '', email: invited.email, bakeryName: invited.bakeryName ?? '' }
+  }
 
   const revokeUnused = (key: string) => invites.deleteMany({ requestKey: key, userId: null })
   const setStatus = (key: string, status: RolloutRow['status'], expiresAt: Date) =>
@@ -136,6 +151,19 @@ export function inviteStore(db: Db, now = () => new Date()) {
     async isUsable(token: unknown, email: string): Promise<boolean> {
       if (!isInviteToken(token)) return false
       return await invites.findOne({ _id: tokenHash(token), userId: null, expiresAt: { $gt: now() }, claimedBy: { $in: [null, requestKey(email)] } }) !== null
+    },
+
+    // For filling in the sign-up form. Holding a working link is what allows this.
+    async inviteeFor(token: unknown): Promise<Invitee | null> {
+      if (!isInviteToken(token)) return null
+      const invite = await invites.findOne({ _id: tokenHash(token), userId: null, expiresAt: { $gt: now() } })
+      return invite && invitee(invite.requestKey)
+    },
+    // The details of the invite this account was created with.
+    async joinedAs(userId: string): Promise<Invitee | null> {
+      if (!userId) return null
+      const invite = await invites.findOne({ userId })
+      return invite && invitee(invite.requestKey)
     },
 
     // One step in the database, so two people can't both use a link. If creating the

@@ -1,0 +1,29 @@
+.card { margin-block: 22px; scroll-margin-top: 20px; }
+.inline { display: grid; gap: 12px; min-width: 0; }
+:global(.df-shell.ws) .inline h4, .inline h4 { margin: 0; font: 650 17px/1.35 var(--face, Arial, sans-serif); letter-spacing: 0; color: #202435; }
+.card > :is(h2, p), .inline > p, .content p, .search > p { margin: 0; }
+.search { display: grid; gap: 12px; min-width: 0; }
+.search label { display: grid; gap: 6px; }
+.content { display: grid; gap: 12px; padding: 14px 14px 4px; border: 1px solid #d6dae5; border-radius: 14px; background: white; color: #202435; overflow-wrap: anywhere; }
+.name { font-size: 18px; }
+:global(.ws) .warning, .warning { color: #894607; }
+.facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 8px 16px; margin: 0; }
+.facts dt { color: #515665; font-weight: 600; }
+.facts dd { margin: 0; }
+:global(.ws) .hours, :global(.ws) .matches { list-style: none; margin: 0; padding: 0; }
+.hours li { line-height: 1.5; }
+.matches { display: grid; gap: 8px; }
+:global(.ws) .matches button { display: grid; justify-content: stretch; justify-items: start; gap: 2px; width: 100%; padding: 10px 14px; border-radius: 12px; text-align: left; font-weight: 400; }
+:global(.df-shell.ws) .matches button span, .matches button span { font-size: 14px; font-weight: 400; color: #515665; }
+:global(.df-shell.ws) .matches button, :global(.df-shell.ws) .matches button.secondary { border-radius: 12px; padding: 10px 14px; }
+:global(.df-shell.ws) .matches button span.warning { color: #894607; }
+.ranking { font-size: 14px; }
+:global(.df-shell.ws) main .ranking, .ranking { border: 0; padding: 0; margin: 0; }
+:global(.df-shell.ws) main .ranking summary, .ranking summary { cursor: pointer; color: #354edb; border: 0; padding: 4px 0; font-size: 14px; }
+.ranking p { margin-top: 6px; }
+.credit { display: flex; flex-wrap: wrap; align-items: center; gap: 0 6px; margin: -2px -4px 0; font-size: 13px; color: #515665; }
+:global(.ws) .content a { text-decoration: underline; text-underline-offset: 2px; }
+@media (max-width: 520px) {
+  .facts { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+  .facts dd { margin-bottom: 8px; }
+}

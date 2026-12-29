@@ -1,5 +1,6 @@
 import { liveConnection, requireConnectionRole, withAccess, type Connections } from '@/lib/connections/service'
-import { WorkspaceForbiddenError, WorkspaceValidationError } from '@/lib/workspace/errors'
+import { assertMembershipAction } from '@/lib/workspace/authorization'
+import { WorkspaceAuthError, WorkspaceForbiddenError, WorkspaceValidationError } from '@/lib/workspace/errors'
 import { assertKillSwitchOpen } from '@/lib/workspace/killSwitch'
 import type { WorkspaceStore } from '@/lib/workspace/store'
 import type { WorkspaceActor } from '@/lib/workspace/types'
@@ -56,4 +57,20 @@ export async function importProfile(services: ImportServices, actor: WorkspaceAc
       return exhaustive
     }
   }
+}
+
+// The same website reading while a bakery is being set up, before it has been saved.
+export async function importForOnboarding(
+  services: Omit<ImportServices, 'connections'>, actor: WorkspaceActor | null, input: unknown,
+): Promise<{ choices: ImportChoice[] }> {
+  if (!actor?.userId) throw new WorkspaceAuthError()
+  const [member] = await services.store.findMembershipsByUser(actor.userId)
+  if (member) assertMembershipAction(member, member.bakeryId, 'update-bakery')
+  else assertKillSwitchOpen('new-onboarding')
+  assertKillSwitchOpen('website-import')
+  const { address, ownSite } = (input && typeof input === 'object' ? input : {}) as Record<string, unknown>
+  if (ownSite !== true) throw new WorkspaceValidationError(['Confirm this is your own bakery’s website.'])
+  parseWebsiteAddress(address)
+  await countImport(services.limits, actor.userId, member?.bakeryId ?? `setup-${actor.userId}`)
+  return { choices: [await importWebsite(services.network, address)] }
 }

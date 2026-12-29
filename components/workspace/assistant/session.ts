@@ -7,7 +7,15 @@ const messageOperations = new Set(['threads.create', 'threads.add_user_message']
 const chatOperations = new Set([...Array.from(messageOperations), 'threads.get_by_id', 'threads.list', 'items.list'])
 
 export type PendingAction = { id: string; preview: string; expiresAt: string; customer?: string; email?: EmailPreview }
-type ActionResult = { actions: PendingAction[]; history?: PastChange[]; email?: EmailStatus }
+export type ShownImage = { id: string; caption: string; src: string }
+type ActionResult = { actions: PendingAction[]; history?: PastChange[]; email?: EmailStatus; images?: ShownImage[] }
+
+function isShownImage(value: unknown): value is ShownImage {
+  if (!value || typeof value !== 'object') return false
+  const { id, caption, src } = value as Record<string, unknown>
+  return typeof id === 'string' && typeof caption === 'string' && typeof src === 'string'
+    && /^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/]+=*$/.test(src)
+}
 export type Decision = 'confirm' | 'dismiss'
 export class RejectedAction extends Error {}
 type ActionRequest =
@@ -92,7 +100,10 @@ export function createAssistantSession(scope: string, onDenied: () => void, onNo
     if (!response.ok) throw new Error('Assistant action unavailable.')
     if (body.type === 'list') {
       if (Array.isArray(result?.actions) && result.actions.every(isPendingAction)) {
-        return { actions: result.actions, history: Array.isArray(result.history) ? result.history : [] }
+        return {
+          actions: result.actions, history: Array.isArray(result.history) ? result.history : [],
+          ...(Array.isArray(result.images) && { images: result.images.filter(isShownImage) }),
+        }
       }
     } else if (result?.ok === true) return { actions: [], ...(typeof result.email?.message === 'string' && { email: result.email }) }
     throw new Error('Unexpected assistant response.')

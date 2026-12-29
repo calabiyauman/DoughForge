@@ -141,3 +141,7 @@ The permissions saved are the ones Square says it granted. Square describes that
 - `lib/connections/`: `service.ts` (rules), `square.ts` (setup and Square's sign-in calls), `squareReads.ts` (checks and reads Square's replies), `squareSync.ts` (sales), `vault.ts` (encryption), `store.ts` (records).
 - `GET /api/cron/connection-renewals`: the daily job at 09:00 UTC, in `vercel.json`. It starts with the next deployment and does nothing while Square is unavailable.
 - `tests/connections-config.test.ts`, `tests/stores/connections.test.ts`, `tests/stores/square-reads.test.ts` and `tests/stores/square-sync.test.ts` use an invented Square that follows the reference pages and an in-process stand-in for MongoDB.
+
+## Google Maps listing
+
+Owners can link a Google Maps listing to view it. That link is separate from connected accounts and doesn't import details. See [Google Places](google-places.md).

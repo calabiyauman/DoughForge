@@ -2,6 +2,18 @@
 
 The assistant is the workspace's home page, `/workspace`. On every other signed-in workspace page the **Ask DoughForge** button at the bottom right opens it without leaving the page, with the same saved chats. The public demo at `/demo` shows the same Home chat and **Ask DoughForge** button. It answers with OpenAI from the sample bakery, and falls back to sample replies if the model is unavailable. See [Public demo and early access](public-demo-and-early-access.md). OpenAI ChatKit is the chat surface in the signed-in workspace. DoughForge hosts the ChatKit endpoint and runs the OpenAI Responses API function loop. It does not connect to someone's personal ChatGPT account, their chat history or imported AI excerpts. A ChatGPT subscription does not provide API access.
 
+## Research, product plans and images (December 29, 2026)
+
+`lib/assistant/creativeServer.ts` supplies outside services to the signed-in assistant. `lib/assistant/creativeTools.ts` holds the tools. The demo and tests without these services don't offer them.
+
+- **`get_public_trends`** ranks public readings from Wikipedia, Mastodon and Bluesky with the season (`lib/trends/publicIdeas.ts`). One reading is cached per server for an hour (`lib/trends/cached.ts`). Seasonal ideas stand in when readings fail.
+- **`plan_product`** searches the web for a recipe and local prices, shapes them into a plan, and computes cost and price in `pricePlan`. Saved ingredient costs win over estimates. The price is about three times cost, leaning toward local prices and never below twice cost. The plan stays in the chat.
+- **`propose_planned_product`** is offered only on a later message, once the owner has seen the plan. Confirming creates an unlisted product, any missing ingredients with none on hand, and the recipe. `propose_product` refuses a $0 price or cost.
+- **`search_web`** looks up public information near the bakery's city and state.
+- **`generate_image`** creates an image with `IMAGE_MODEL`. The newest four stay in the chat and appear below it with **Download** and **Save to Photos**.
+- Web searches and images count toward the monthly budget through `EXTRA_COSTS` in `lib/assistant/cost.ts`.
+- A turn can use up to six rounds and 1,400 output tokens, within 56 seconds.
+
 ## Where to find it
 
 - **Ask DoughForge button.** It opens a side panel on desktop and a full-height sheet on phones, where the button sits in a strip along the bottom. ChatKit loads and a session starts only when the panel is first opened. The review card appears in the panel, below the chat.

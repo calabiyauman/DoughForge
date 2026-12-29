@@ -1,4 +1,8 @@
+import { redirect } from 'next/navigation'
+import { TrendIdeas } from '@/components/workspace/ideas/TrendIdeas'
 import { GettingStarted } from '@/components/workspace/home/GettingStarted'
+import { setupHref } from '@/lib/workspace/setupGuide'
+import { setupWaiting } from '@/lib/workspace/setupStore'
 import { MovedSections } from '@/components/workspace/home/MovedSections'
 import styles from '@/components/workspace/home/home.module.css'
 import { AssistantSurface } from '@/components/workspace/assistant/AssistantSurface'
@@ -15,6 +19,8 @@ export const dynamic = 'force-dynamic'
 export default async function WorkspacePage() {
   if (!isWorkspaceConfigured()) return null
   const { actor, store, snapshot, role } = await openWorkspacePage('/workspace')
+  const setup = await setupWaiting(store, actor).catch(() => null)
+  if (setup) redirect(setupHref(setup.next ?? 'sales'))
   const { bakery, catalog } = snapshot
   const now = new Date()
   const items = todayItems({ ...snapshot, role, today: calendarDateInTimeZone(now, bakery.timezone) })
@@ -31,7 +37,7 @@ export default async function WorkspacePage() {
       <h1>{greeting(now, bakery.timezone)}, {bakery.name}</h1>
       {newBakery && !items.length ? null : <Today items={items} />}
       {newBakery ? <GettingStarted canAdd={roleAllows(role, 'write-catalog')} canImport={roleAllows(role, 'update-bakery')} canAsk={access?.allowed === true} /> : null}
-      <section id="ask" aria-label="Assistant">
+      <section id="ask" aria-label="Assistant" data-assistant={access?.allowed && access.view.state === 'ready' ? 'ready' : undefined}>
         {access?.allowed ? <AssistantSurface view={access.view} newBakery={newBakery} /> : (
           <div className="card" role="status">
             <p><strong>The assistant isn’t available right now.</strong></p>
@@ -39,6 +45,7 @@ export default async function WorkspacePage() {
           </div>
         )}
       </section>
+      {newBakery && roleAllows(role, 'write-catalog') ? <TrendIdeas purpose="product" title="Ideas to start with" intro="These come from what people are reading and posting about, so you can get going before you import sales." /> : null}
     </main>
   )
 }

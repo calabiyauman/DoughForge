@@ -2,9 +2,13 @@ import { roleAllows } from '@/lib/workspace/authorization'
 import type { WorkspaceStore } from '@/lib/workspace/store'
 import { MEMBERSHIP_ROLES, type WorkspaceActor } from '@/lib/workspace/types'
 import { assistantAvailability } from './config'
+import type { Creative } from './creative'
 import { assistantScope } from './scope'
 import { suggestionsFor, type Suggestion } from './suggestions'
 import { assistantTools } from './tools'
+
+// Only for listing which tools are offered.
+const OFFERED = {} as Creative
 
 // Everything the browser needs to show the assistant. The API checks access again on every request.
 export type AssistantView =
@@ -35,7 +39,7 @@ export async function assistantAccess(
       allowed: true,
       view: {
         state: 'ready', scope: assistantScope(membership), domainKey: availability.domainKey,
-        suggestions: suggestionsFor(assistantTools({ store, actor, membership }).map(({ name }) => name)),
+        suggestions: suggestionsFor(assistantTools({ store, actor, membership, creative: OFFERED }).map(({ name }) => name)),
       },
     }
     case 'not-set-up': return { allowed: true, view: { state: 'not-set-up', owner: membership.role === 'owner' } }

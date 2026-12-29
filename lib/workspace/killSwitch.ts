@@ -16,6 +16,7 @@ export const KILL_SWITCH_SURFACES = [
   'admin-inbox',
   'password-reset',
   'demo-booking',
+  'google-places',
 ] as const
 
 export type KillSwitchSurface = (typeof KILL_SWITCH_SURFACES)[number]
@@ -111,6 +112,8 @@ export function killSwitchMessage(surface: KillSwitchSurface): string {
       return 'Password reset is paused for now. Please try again later.'
     case 'demo-booking':
       return 'Demo booking is paused for now. Please try again later.'
+    case 'google-places':
+      return 'Google Maps is paused for now. Please try again later.'
     default: {
       const exhaustive: never = surface
       return exhaustive

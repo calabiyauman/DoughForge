@@ -120,8 +120,16 @@ function readMetadata(text, suggest) {
 function readLines(text, suggest, card) {
   const hours = []
   const lines = (card ? text.replace(/\r?\n[ \t]/g, '') : text).split(/\r?\n/)
-  for (const line of lines) {
-    const trimmed = line.trim()
+  for (let index = 0; index < lines.length; index++) {
+    const line = lines[index]
+    let trimmed = line.trim()
+    if (!card && /^(mon|tue|wed|thu|fri|sat|sun)[a-z]*\.?:?$/i.test(trimmed)) {
+      const next = lines[index + 1]?.trim() ?? ''
+      if (/^(closed|\d{1,2}(:\d{2})?\s*([ap]\.?m\.?)?\s*[-–—])/i.test(next)) {
+        trimmed = `${trimmed.replace(/:$/, '')} ${next}`
+        index++
+      }
+    }
     if (!trimmed || trimmed.length > 1200) continue
     const pair = card ? trimmed.match(/^([^:]{1,180}):\s*(.+)$/) : trimmed.match(/^([^:=]{1,70})\s*[:=]\s*(.+)$/)
     if (pair) {
@@ -143,6 +151,8 @@ function readLines(text, suggest, card) {
       return ' '
     })
     for (const match of plain.matchAll(/[\w.+-]{1,100}@[\w.-]{1,100}\.[a-z]{2,20}/gi)) suggest('email', match[0])
+    const street = plain.match(/\b\d{1,6} [^\n@]{3,90}?,? [A-Z][A-Za-z .'-]{1,40},? [A-Z]{2},? \d{5}(?:-\d{4})?\b/)
+    if (street) suggest('address', street[0])
     for (const match of plain.matchAll(/\+?\d[\d ().-]{5,30}\d/g)) suggest('phone', match[0])
     if (/^[\w.-]+\.[a-z]{2,}(?:\/\S*)?$/i.test(trimmed)) suggest('website', trimmed)
     if (/^[^@:\/]{2,100}\b(?:bakery|bakes|cakes|cookies|patisserie|bread)$/i.test(trimmed)) suggest('name', trimmed)
@@ -172,7 +182,9 @@ export function collector(source) {
   const seen = new Set()
   /** @param {string} key @param {string} raw @param {{from?: string, unsure?: boolean}} [detail] */
   function suggest(key, raw, detail) {
-    if (!key || !raw || typeof raw !== 'string' || found.length >= 48) return
+    if (!key || !raw || typeof raw !== 'string') return
+    // A long list of one detail must not crowd out the others.
+    if (found.length >= 48 && found.some(row => row.key === key)) return
     if (key === 'handle') {
       key = source.toLowerCase()
       if (!linkFields.includes(key)) return

@@ -4,9 +4,10 @@ import { WorkspaceNotFoundError, WorkspaceValidationError } from '@/lib/workspac
 import type { WorkspaceStore } from '@/lib/workspace/store'
 import type { Bakery, Membership, WorkspaceActor } from '@/lib/workspace/types'
 import { isCalendarDate } from '@/lib/workspace/validation'
+import type { Creative, Turn } from './creative'
 import { unsafeRecord } from './safety'
 
-export type ToolContext = { store: WorkspaceStore; actor: WorkspaceActor; membership: Membership }
+export type ToolContext = { store: WorkspaceStore; actor: WorkspaceActor; membership: Membership; creative?: Creative; turn?: Turn }
 export type Scope = ToolContext & { bakery: Bakery; bakeryId: string }
 
 export function invalid(message = 'Invalid assistant tool arguments.'): never {
@@ -144,6 +145,8 @@ type Definition = {
   parameters: Record<string, unknown>
   // Offered only to members without this action, who can't use the fuller tool.
   unless?: WorkspaceAction
+  // Needs the outside services.
+  creative?: boolean
 }
 export type Tool = Definition & (
   | { read: (ctx: Scope, raw: unknown) => Promise<unknown> }

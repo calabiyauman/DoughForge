@@ -84,7 +84,7 @@ export function chatStream(
   respond: (signal: AbortSignal) => Promise<Message>, explain: (error: unknown) => string
 ) {
   const cancel = new AbortController()
-  const signal = AbortSignal.any([request.signal, cancel.signal, AbortSignal.timeout(42_000)])
+  const signal = AbortSignal.any([request.signal, cancel.signal, AbortSignal.timeout(56_000)])
   const encoder = new TextEncoder()
   return new Response(new ReadableStream<Uint8Array>({
     async start(controller) {
@@ -95,7 +95,7 @@ export function chatStream(
         if (created) send({ type: 'thread.created', thread: publicThread(thread) })
         send({ type: 'thread.item.done', item: item(thread, user) })
         send({ type: 'stream_options', stream_options: { allow_cancel: true } })
-        send({ type: 'progress_update', text: 'Checking your workspace…' })
+        send({ type: 'progress_update', text: 'Working on it…' })
         const assistant = await respond(signal)
         signal.throwIfAborted()
         const completed = item(thread, assistant)

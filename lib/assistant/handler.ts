@@ -4,6 +4,7 @@ import { areaOfPage, isArea } from '@/lib/workspace/areas'
 import type { WorkspaceStore } from '@/lib/workspace/store'
 import type { WorkspaceActor } from '@/lib/workspace/types'
 import { cleanTitle, labelFor, MAX_CHAT_MESSAGES, MAX_SAVED_CHATS, MAX_TITLE_LENGTH } from './chats'
+import type { Creative } from './creative'
 import { chatFailure, TEMPORARY_PROBLEM } from './failure'
 import { chatStream, fields, invalid, items, json, publicThread, threadId, threadList, userText } from './protocol'
 import { answer, type Model } from './responses'
@@ -11,7 +12,7 @@ import { resolveContext } from './scope'
 import {
   advance, auditRecord, isConfirming, limitMessage, livePending, message, newThread, ownerOf, pastChanges, pendingAction,
   retirePending, withDecision,
-  type AssistantState, type AuditOutcome, type Owner, type Thread,
+  type AssistantState, type AuditOutcome, type Message, type Owner, type Thread,
 } from './state'
 import { executeProposal, proposalCustomer, proposalEmail, type ToolContext } from './tools'
 
@@ -22,6 +23,7 @@ export interface AssistantDependencies {
   orderEmails: () => Promise<OrderEmails>
   enabled: () => boolean
   model: () => Model
+  creative?: () => Creative
 }
 
 async function readBody(request: Request): Promise<unknown> {
@@ -55,6 +57,19 @@ async function load(state: AssistantState, owner: Owner, id: unknown) {
 
 type Context = () => Promise<ToolContext>
 
+const KEPT_IMAGES = 4
+
+// Keeps the latest plan and the newest few images, so a chat stays a sensible size.
+function trimmed(messages: Message[], next: Message): Message[] {
+  let images = next.image ? 1 : 0
+  return [...messages].reverse().map(entry => {
+    if (!entry.image && !entry.plan) return entry
+    const { image, plan, ...rest } = entry
+    const keepImage = image && ++images <= KEPT_IMAGES
+    return { ...rest, ...(keepImage && { image }), ...(plan && !next.plan && { plan }) }
+  }).reverse()
+}
+
 async function actions(
   raw: unknown, state: AssistantState, current: ToolContext, context: Context, orderEmails: () => Promise<OrderEmails>
 ) {
@@ -81,14 +96,16 @@ async function actions(
   const pending = livePending(thread, owner.scope)
   if (body.type === 'list') {
     const history = pastChanges(thread, owner.scope)
-    if (!pending) return json({ actions: [], history })
+    const images = thread.messages.flatMap(({ id, image }) => image ? [{ id, caption: image.caption, src: `data:${image.type};base64,${image.data}` }] : [])
+    const gallery = images.length ? { images } : {}
+    if (!pending) return json({ actions: [], history, ...gallery })
     const customer = await proposalCustomer(current, pending.proposal)
     const target = await proposalEmail(current, pending.proposal)
     return json({ actions: [{
       id: pending.id, expiresAt: pending.expiresAt.toISOString(), preview: pending.proposal.preview,
       ...(customer && { customer }),
       ...(target && { email: await previewOrderEmail(store, actor, await orderEmails(), target) }),
-    }], history })
+    }], history, ...gallery })
   }
   if (!pending || body.id !== pending.id) throw new WorkspaceNotFoundError()
   const dismiss = body.type === 'dismiss'
@@ -182,9 +199,9 @@ async function chat(
       state.addUsage(owner.bakeryId, tokens).catch(() => console.error('Assistant token use was not recorded.')))
     await context()
     signal.throwIfAborted()
-    const assistant = message('assistant', result.text)
+    const assistant: Message = { ...message('assistant', result.text), ...(result.image && { image: result.image }), ...(result.plan && { plan: result.plan }) }
     await advance(state, thread, {
-      messages: [...messages, assistant], audit: retirePending(thread),
+      messages: [...trimmed(messages, assistant), assistant], audit: retirePending(thread),
       pending: result.proposal ? pendingAction(result.proposal, owner.scope) : null,
     })
     // The first answer names the area. After that, only a chat still under General gets one.
@@ -207,7 +224,11 @@ export async function handleAssistant(request: Request, endpoint: 'chat' | 'acti
     if (!actor?.userId) throw new WorkspaceAuthError()
     if (!deps.enabled()) return json({ error: 'The assistant is turned off for now. Try again later.' }, 503)
     const store = await deps.workspace()
-    const context = () => resolveContext(store, actor, request.headers.get('x-assistant-scope'))
+    const creative = deps.creative?.()
+    const context = async (): Promise<ToolContext> => {
+      const resolved = await resolveContext(store, actor, request.headers.get('x-assistant-scope'))
+      return creative ? { ...resolved, creative } : resolved
+    }
     const current = await context()
     const raw = await readBody(request)
     if (endpoint === 'actions' && fields(raw, ['type', 'threadId', 'id', 'email', 'area', 'pinned']).type === 'check') {

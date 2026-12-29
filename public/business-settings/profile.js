@@ -87,6 +87,7 @@ export function normalizeField(key, raw) {
     if (!/^[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-z0-9.-]+\.[a-z]{2,}$/i.test(text)) throw Error('Check the business email.')
     text = text.toLowerCase()
   } else if (key === 'phone') {
+    text = text.replace(/[–—]/g, '-')
     const digits = text.replace(/\D/g, '')
     if (!/^\+?[\d\s().-]+$/.test(text) || digits.length < 7 || digits.length > 15) throw Error('Check the business phone number.')
     text = (text.startsWith('+') ? '+' : '') + digits

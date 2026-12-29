@@ -8,12 +8,13 @@ import { CopyButton } from '@/components/workspace/marketing/CopyButton'
 import styles from '@/components/workspace/marketing/marketing.module.css'
 import { useSave } from '@/components/workspace/useSave'
 import { readCampaignStart } from '@/lib/workspace/campaignLinks'
-import { byPlannedDate, channelLabel, planOf, whenLabel } from '@/lib/workspace/marketing'
+import { byPlannedDate, channelLabel, planOf, topicDraft, whenLabel } from '@/lib/workspace/marketing'
 import type { Campaign, CatalogItem, CatalogPhoto } from '@/lib/workspace/types'
 
 type Mode =
   | { view: 'list' }
   | { view: 'product'; carry: Partial<CampaignFields> }
+  | { view: 'topic'; carry: Partial<CampaignFields> }
   | { view: 'edit'; campaign: Campaign | null; fields: CampaignFields }
 
 const FILTERS = [['all', 'All'], ['draft', 'Drafts'], ['approved', 'Approved']] as const
@@ -49,6 +50,7 @@ export function WorkspaceCampaignForm({ campaigns, catalog, photos, bakery, toda
   const [status, setStatus] = useState('')
   const [chosen, setChosen] = useState('')
   const [ownerNote, setOwnerNote] = useState('')
+  const [topic, setTopic] = useState('')
   const message = useRef<HTMLParagraphElement>(null)
   const product = catalog.find(({ id }) => id === chosen) ?? catalog[0]
 
@@ -70,8 +72,12 @@ export function WorkspaceCampaignForm({ campaigns, catalog, photos, bakery, toda
       ...(start.date && { plannedOn: start.date }), ...(start.photo && { photoId: start.photo }),
       ...(start.topic && { topic: start.topic }), ...(start.title && { title: start.title }),
     }
-    const named = start.title || start.photo || !catalog.length
-    setMode(named ? { view: 'edit', campaign: null, fields: { ...fieldsOf(), ...carry } } : { view: 'product', carry })
+    if (start.title && start.topic) {
+      setMode({ view: 'edit', campaign: null, fields: topicDraft({ title: start.title, detail: '', plan: carry, bakery }) })
+      return
+    }
+    const named = start.title || start.photo
+    setMode(named ? { view: 'edit', campaign: null, fields: { ...fieldsOf(), ...carry } } : { view: catalog.length ? 'product' : 'topic', carry })
     // Only when the page opens. Later changes come from this form.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
@@ -135,6 +141,28 @@ export function WorkspaceCampaignForm({ campaigns, catalog, photos, bakery, toda
       />
     )
   }
+  if (mode.view === 'topic') {
+    const create = (event: FormEvent) => {
+      event.preventDefault()
+      if (!topic.trim()) return
+      show({ view: 'edit', campaign: null, fields: topicDraft({ title: topic, detail: ownerNote, plan: mode.carry, bakery }) })
+      setTopic('')
+      setOwnerNote('')
+    }
+    return (
+      <form onSubmit={create}>
+        <FormHeading>New draft from a topic</FormHeading>
+        <p>Name anything you want to talk about. We’ll fill in a Facebook post, an Instagram post and an email for you to edit.</p>
+        <label>Topic<input value={topic} maxLength={100} required placeholder="Weekend cinnamon rolls" onChange={(event) => setTopic(event.target.value)} /></label>
+        <label>What makes this special?<textarea value={ownerNote} maxLength={1500} onChange={(event) => setOwnerNote(event.target.value)} rows={2} placeholder="For example, we picked the berries this morning." /></label>
+        <div className="buttons">
+          <button type="submit" disabled={!topic.trim()}>Create draft</button>
+          <button type="button" className="secondary" onClick={() => show({ view: 'edit', campaign: null, fields: { ...fieldsOf(), ...mode.carry } })}>Write my own instead</button>
+          <button type="button" className="secondary" onClick={() => done('')}>Cancel</button>
+        </div>
+      </form>
+    )
+  }
   if (mode.view === 'product') {
     return (
       <form onSubmit={onGenerate}>
@@ -151,6 +179,7 @@ export function WorkspaceCampaignForm({ campaigns, catalog, photos, bakery, toda
         {problem}
         <div className="buttons">
           <button type="submit" disabled={pending || !product}>{pending ? 'Writing…' : 'Create draft'}</button>
+          <button type="button" className="secondary" disabled={pending} onClick={() => show({ view: 'topic', carry: mode.carry })}>Use any topic instead</button>
           <button type="button" className="secondary" disabled={pending} onClick={() => show({ view: 'edit', campaign: null, fields: { ...fieldsOf(), ...mode.carry } })}>Write my own instead</button>
           <button type="button" className="secondary" disabled={pending} onClick={() => done('')}>Cancel</button>
         </div>
@@ -166,14 +195,14 @@ export function WorkspaceCampaignForm({ campaigns, catalog, photos, bakery, toda
         <p role="status" ref={message} tabIndex={-1} className={`${status ? 'ok' : 'muted'} form-title`}>
           {status || (waiting ? `${waiting} ${waiting === 1 ? 'draft' : 'drafts'} not approved yet` : items.length ? 'No drafts waiting' : '')}
         </p>
-        <button type="button" onClick={() => show(catalog.length ? { view: 'product', carry: {} } : { view: 'edit', campaign: null, fields: fieldsOf() })}>New draft</button>
+        <button type="button" onClick={() => show({ view: catalog.length ? 'product' : 'topic', carry: {} })}>New draft</button>
       </div>
       {problem}
       {items.length === 0 ? (
         <div className="empty-state">
           <h2>No campaigns yet</h2>
           {catalog.length ? <p>Pick a product and we’ll fill in a post and an email for you to edit.</p>
-            : <p>Write your first post, or <a href={productsHref}>add a product</a> and we’ll fill in a draft for you.</p>}
+            : <p>Start with any topic and we’ll fill in a post and an email for you to edit. You can also <a href={productsHref}>add a product</a> to build drafts from.</p>}
         </div>
       ) : null}
       {waiting && waiting < items.length ? (

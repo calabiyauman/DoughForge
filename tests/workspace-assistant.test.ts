@@ -148,7 +148,7 @@ test('a reply without token counts is still charged to the budget', async () => 
   const { post, state } = await setup(async () => ({ status: 'completed', output: [], output_text: 'Hello.' }))
   await (await post(turn('Hi'))).text()
   const [row] = [...state.usage.values()]
-  assert.equal(row.outputTokens, 900)
+  assert.equal(row.outputTokens, 1400)
   assert.ok(row.inputTokens > 1_000 && row.costNanos > 0)
 })
 
@@ -407,7 +407,7 @@ test('runaway or unknown tools and provider errors are bounded and never reflect
   let calls = 0
   const { post, deps, state } = await setup(async () => { calls++; return call('get_bakery_profile', {}) })
   assert.match(await (await post(turn('Start'))).text(), /"type":"error"/)
-  assert.equal(calls, 4)
+  assert.equal(calls, 6)
   deps.model = () => async () => call('delete_bakery', {})
   assert.match(await (await post(turn('Start'))).text(), /"type":"error"/)
   deps.model = () => async () => { throw Error('confidential provider error') }

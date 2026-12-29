@@ -16,12 +16,15 @@ export function isPriced(model = TEXT_MODEL): boolean {
 }
 
 // Whole billionths of a dollar, so additions stay exact.
-export function costNanos({ inputTokens, cachedInputTokens, outputTokens }: TokenUsage, model = TEXT_MODEL): number {
+export function costNanos({ inputTokens, cachedInputTokens, outputTokens, extraNanos = 0 }: TokenUsage, model = TEXT_MODEL): number {
   const price = PRICES[model]
   if (!price) throw new Error('No price is set for this model.')
   const cached = Math.min(cachedInputTokens, inputTokens)
-  return Math.round(((inputTokens - cached) * price.cacheWrite + cached * price.cachedInput + outputTokens * price.output) * 1_000)
+  return Math.round(((inputTokens - cached) * price.cacheWrite + cached * price.cachedInput + outputTokens * price.output) * 1_000) + extraNanos
 }
+
+// Cautious estimates for each web search and each generated image.
+export const EXTRA_COSTS = { webSearch: 25_000_000, image: 50_000_000 } as const
 
 export function withinBudget(rows: { costNanos?: number }[], budgetUsd: number): boolean {
   return rows.reduce((total, row) => total + (row.costNanos ?? 0), 0) < budgetUsd * 1e9

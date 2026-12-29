@@ -3,6 +3,7 @@ import type { Area } from '@/lib/workspace/areas'
 import { WorkspaceError } from '@/lib/workspace/errors'
 import type { Membership, MembershipRole } from '@/lib/workspace/types'
 import { CHAT_RETENTION_MONTHS, titleFrom, type ChatSummary, type PastChange } from './chats'
+import type { ChatImage, ProductPlan } from './creative'
 import { assistantScope } from './scope'
 import type { Proposal } from './tools'
 
@@ -13,7 +14,7 @@ export const ASSISTANT_RETENTION_MONTHS = 24
 // A chat belongs to one person in one bakery. The scope also covers their role, so it
 // limits messages and proposed changes, not who can read the chat.
 export type Owner = { bakeryId: string; userId: string; scope: string }
-export type Message = { id: string; role: 'user' | 'assistant'; text: string; createdAt: string }
+export type Message = { id: string; role: 'user' | 'assistant'; text: string; createdAt: string; image?: ChatImage; plan?: ProductPlan }
 type Pending = { id: string; scope: string; expiresAt: Date; proposal: Proposal }
 type ThreadDecision = {
   id: string
@@ -85,7 +86,7 @@ export type AuditRecord = {
   expiresAt: Date
 }
 
-export type TokenUsage = { inputTokens: number; cachedInputTokens: number; outputTokens: number }
+export type TokenUsage = { inputTokens: number; cachedInputTokens: number; outputTokens: number; extraNanos?: number }
 export type AssistantUsage = TokenUsage & { _id: string; bakeryId: string; day: string; calls: number; costNanos: number; expiresAt: Date }
 
 export function retainedUntil(from: Date): Date {

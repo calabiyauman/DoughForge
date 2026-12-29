@@ -15,9 +15,10 @@ const groups = [
  * @param {HTMLElement} host
  * @param {ReturnType<typeof validateProfile>} initial
  * @param {(profile: ReturnType<typeof validateProfile>, form: HTMLFormElement|null) => Promise<void>} save No form when an import is being saved.
- * @param {{sources?: import('./panel.js').ImportSource[]}} [options]
+ * @param {{sources?: import('./panel.js').ImportSource[], beforeSave?: () => Promise<void>,
+ *   suggestAddress?: (input: HTMLInputElement, label: HTMLElement) => void}} [options]
  */
-export function mountEditor(host, initial, save, { sources = [] } = {}) {
+export function mountEditor(host, initial, save, { sources = [], beforeSave, suggestAddress } = {}) {
   const editor = node('div', '', 'bs-editor bs-stack')
   const form = node('form', '', 'bs-form')
   form.autocomplete = 'off'
@@ -25,7 +26,7 @@ export function mountEditor(host, initial, save, { sources = [] } = {}) {
   /** @type {Record<string, {input: HTMLInputElement|HTMLTextAreaElement, origin: HTMLElement}>} */
   const controls = {}
   const attribution = { ...initial.sources }
-  // What was last saved. An import adds to this, so it never saves half-finished edits in the form.
+  // What was last saved.
   let saved = initial
   const read = () => Object.fromEntries(Object.keys(controls).map(key => [key, controls[key].input.value]))
   const message = status()
@@ -51,7 +52,12 @@ export function mountEditor(host, initial, save, { sources = [] } = {}) {
       input.oninput = () => { delete attribution[key]; origin.textContent = '' }
       controls[key] = { input, origin }
       label.append(input, origin)
-      section.append(label)
+      if (key === 'address' && suggestAddress && input instanceof HTMLInputElement) {
+        const field = node('div', '', 'gp-field')
+        field.append(label)
+        suggestAddress(input, label)
+        section.append(field)
+      } else section.append(label)
     }
     body.append(section)
   }
@@ -71,27 +77,38 @@ export function mountEditor(host, initial, save, { sources = [] } = {}) {
     else focusPanel()
   }
 
+  const isDirty = () => Object.entries(read()).some(([key, value]) => value.trim() !== (saved.values[key] || ''))
+
+  function checkFields(values) {
+    for (const [key, value] of Object.entries(values)) {
+      try { normalizeField(key, value) } catch (error) {
+        if (!form.hidden) controls[key].input.focus()
+        throw error
+      }
+    }
+  }
+
   async function confirm(changes) {
-    const values = { ...saved.values }
-    const from = { ...saved.sources }
+    // Details typed before importing are saved along with the import.
+    const values = read()
+    const from = { ...attribution }
     for (const { key, value, source } of changes) {
       values[key] = value
       from[key] = source
     }
+    checkFields(values)
     const profile = validateProfile({ values, sources: from })
     await save(profile, null)
     saved = profile
+    for (const key of Object.keys(controls)) controls[key].input.value = profile.values[key] || ''
     for (const { key } of changes) {
-      controls[key].input.value = profile.values[key]
       attribution[key] = profile.sources[key]
       controls[key].origin.textContent = `From ${attribution[key]}`
     }
-    const current = read()
-    const unsaved = Object.keys(controls).some(key => current[key].trim() !== (saved.values[key] || ''))
     show(null)
-    notice.textContent = `${changes.length === 1 ? '1 detail' : `${changes.length} details`} imported and saved.${unsaved ? ' Your other edits below aren’t saved yet.' : ''}`
-    if (unsaved) showDirty()
-    else { message.textContent = 'Saved'; message.className = 'bs-ok' }
+    notice.textContent = `${changes.length === 1 ? '1 detail' : `${changes.length} details`} imported and saved.`
+    message.textContent = 'Saved'
+    message.className = 'bs-ok'
   }
 
   function start(choices, done = () => undefined) {
@@ -114,15 +131,12 @@ export function mountEditor(host, initial, save, { sources = [] } = {}) {
   }
 
   const { panel, focus: focusPanel } = importPanel(sources, read, start)
-  form.onsubmit = async event => {
-    event.preventDefault()
-    if (submit.disabled) return
+  async function persist(withOthers) {
     try {
       const values = read()
-      for (const [key, value] of Object.entries(values)) {
-        try { normalizeField(key, value) } catch (error) { controls[key].input.focus(); throw error }
-      }
+      checkFields(values)
       const profile = validateProfile({ values, sources: attribution })
+      if (withOthers && beforeSave) await beforeSave()
       submit.disabled = true
       panel.inert = true
       message.textContent = 'Saving…'
@@ -133,14 +147,30 @@ export function mountEditor(host, initial, save, { sources = [] } = {}) {
       for (const key of Object.keys(controls)) controls[key].input.value = profile.values[key] || ''
       message.textContent = 'Saved'
       message.className = 'bs-ok'
+      return null
     } catch (error) {
       message.textContent = error.message || 'Could not save. Try again.'
       message.className = 'bs-error'
+      return error
     } finally {
       panel.inert = body.disabled = submit.disabled = false
     }
   }
+  form.onsubmit = async event => {
+    event.preventDefault()
+    if (submit.disabled) return
+    await persist(true)
+  }
   form.append(body)
   editor.append(notice, panel, form)
   host.replaceChildren(editor)
+  return {
+    dirty: isDirty,
+    async saveIfDirty() {
+      if (!isDirty()) return
+      if (submit.disabled) throw Error('Your business details are still saving.')
+      const problem = await persist(false)
+      if (problem) throw problem
+    },
+  }
 }

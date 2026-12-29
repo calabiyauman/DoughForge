@@ -1,3 +1,4 @@
+import { TrendIdeas } from '@/components/workspace/ideas/TrendIdeas'
 import { StudioImport } from '@/components/workspace/marketing/StudioImport'
 import { WorkspaceCampaignForm } from '@/components/workspace/WorkspaceCampaignForm'
 import { Recommendations } from '@/components/workspace/WorkspaceOverview'
@@ -25,12 +26,13 @@ export default async function CampaignsPage() {
           today={calendarDateInTimeZone(new Date(), bakery.timezone)} canApprove={canApprove} productsHref="/workspace/products"
         />
       </div>
-      <div className="card">
-        <h2>Ideas from your sales</h2>
-        {snapshot.recommendations.items.length ? <Recommendations recommendations={snapshot.recommendations} reportsHref="/workspace/sales" /> : (
-          <p>Once you have <a href="/workspace/products">products</a> and <a href="/workspace/sales/import">imported sales</a>, you’ll see what sells best and when to post about it.</p>
-        )}
-      </div>
+      {snapshot.recommendations.items.length ? (
+        <div className="card">
+          <h2>Ideas from your sales</h2>
+          <Recommendations recommendations={snapshot.recommendations} reportsHref="/workspace/sales" />
+        </div>
+      ) : null}
+      {!snapshot.recommendations.sales.rows ? <TrendIdeas purpose="post" title="Post ideas" intro="Here’s what people are reading and posting about. Pick one to start a draft." /> : null}
     </main>
   )
 }
