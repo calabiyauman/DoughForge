@@ -5,8 +5,8 @@ import { SkipLink } from '@/components/brand/SkipLink'
 
 export const metadata: Metadata = {
   title: 'DoughForge',
-  description: 'Plan weekly specials, turn bakery photos into posts and organize preorders.',
-  icons: { icon: '/favicon.svg', shortcut: '/favicon.svg' },
+  description: 'AI-powered market intelligence, product development, profitability, marketing and operations for independent bakeries.',
+  icons: { icon: '/brand/doughforge-mark.png', shortcut: '/brand/doughforge-mark.png', apple: '/brand/doughforge-mark.png' },
 }
 
 export const viewport = {

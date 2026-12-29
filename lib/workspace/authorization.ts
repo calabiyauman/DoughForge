@@ -36,11 +36,13 @@ export type WorkspaceAction =
   | 'read-connections'
   | 'manage-connections'
   | 'sync-connections'
+  | 'read-billing'
+  | 'write-billing'
 
 const ROLE_ACTIONS: Record<MembershipRole, readonly WorkspaceAction[]> = {
-  owner: ['read-bakery', 'update-bakery', 'update-locations', 'read-campaigns', 'write-campaigns', 'approve-campaigns', 'read-catalog', 'write-catalog', 'add-photos', 'read-sales', 'import-sales', 'export-bakery', 'preview-restore-bakery', 'restore-bakery', 'delete-bakery', 'update-storefront', 'read-requests', 'write-requests', 'mark-orders-ready', 'read-invoices', 'write-invoices', 'read-inventory', 'write-inventory', 'record-waste', 'read-analytics', 'read-reports', 'read-support', 'read-ads', 'write-ads', 'read-ai-context', 'write-ai-context', 'read-connections', 'manage-connections', 'sync-connections'],
-  manager: ['read-bakery', 'update-bakery', 'update-locations', 'read-campaigns', 'write-campaigns', 'approve-campaigns', 'read-catalog', 'write-catalog', 'add-photos', 'read-sales', 'import-sales', 'export-bakery', 'preview-restore-bakery', 'update-storefront', 'read-requests', 'write-requests', 'mark-orders-ready', 'read-invoices', 'write-invoices', 'read-inventory', 'write-inventory', 'record-waste', 'read-analytics', 'read-reports', 'read-support', 'read-ads', 'write-ads', 'read-ai-context', 'write-ai-context', 'read-connections', 'sync-connections'],
-  employee: ['read-bakery', 'read-campaigns', 'write-campaigns', 'read-catalog', 'add-photos', 'read-sales', 'read-requests', 'mark-orders-ready', 'read-invoices', 'read-inventory', 'record-waste', 'read-analytics', 'read-reports', 'read-support', 'read-ads', 'read-ai-context', 'read-connections'],
+  owner: ['read-bakery', 'update-bakery', 'update-locations', 'read-campaigns', 'write-campaigns', 'approve-campaigns', 'read-catalog', 'write-catalog', 'add-photos', 'read-sales', 'import-sales', 'export-bakery', 'preview-restore-bakery', 'restore-bakery', 'delete-bakery', 'update-storefront', 'read-requests', 'write-requests', 'mark-orders-ready', 'read-invoices', 'write-invoices', 'read-inventory', 'write-inventory', 'record-waste', 'read-analytics', 'read-reports', 'read-support', 'read-ads', 'write-ads', 'read-ai-context', 'write-ai-context', 'read-connections', 'manage-connections', 'sync-connections', 'read-billing', 'write-billing'],
+  manager: ['read-bakery', 'update-bakery', 'update-locations', 'read-campaigns', 'write-campaigns', 'approve-campaigns', 'read-catalog', 'write-catalog', 'add-photos', 'read-sales', 'import-sales', 'export-bakery', 'preview-restore-bakery', 'update-storefront', 'read-requests', 'write-requests', 'mark-orders-ready', 'read-invoices', 'write-invoices', 'read-inventory', 'write-inventory', 'record-waste', 'read-analytics', 'read-reports', 'read-support', 'read-ads', 'write-ads', 'read-ai-context', 'write-ai-context', 'read-connections', 'sync-connections', 'read-billing'],
+  employee: ['read-bakery', 'read-campaigns', 'write-campaigns', 'read-catalog', 'add-photos', 'read-sales', 'read-requests', 'mark-orders-ready', 'read-invoices', 'read-inventory', 'record-waste', 'read-analytics', 'read-reports', 'read-support', 'read-ads', 'read-ai-context', 'read-connections', 'read-billing'],
 }
 
 export function roleAllows(role: MembershipRole, action: WorkspaceAction): boolean {

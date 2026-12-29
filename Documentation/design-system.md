@@ -12,7 +12,7 @@ Shared visual language taken from the landing page at `/`. Tokens, logo, navigat
 
 ## Chrome
 
-The loaf wordmark, product navigation, and muted footer appear on shop, sign-in, sign-up, workspace, and the cookie cutter header.
+The loaf wordmark, product navigation, and muted footer appear on shop, sign-in, sign-up, workspace, and the cookie cutter header. As of December 28, 2026 the shared mark is the cream and coral sourdough image in `public/brand/doughforge-mark.png`.
 
 Product links: Home `/`, Demo `/demo`, Trends `/demo#popular`, Shop `/shop`, Workspace `/sign-in` or `/workspace`, Cookie cutter `/cutter`.
 

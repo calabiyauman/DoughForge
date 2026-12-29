@@ -2,6 +2,8 @@
 
 ## December 28, 2026
 
+The home page and `/about` now point cottage bakers to the Kay & Rose story and the early-access form. Optional landing-page Meta measurement is described in `Documentation/landing-page.md`. Early-access form fields still stay off Meta.
+
 The demo assistant and Recipe Lab answer with the same OpenAI models as the signed-in app, using only the made-up Sample Street Bakery. A change still waits for the review card. If the model is unavailable, the earlier sample replies and sample recipe are used. Each visitor can ask a limited number of questions an hour. The demo banner text was removed; Take the tour and Reset demo stay. The sample week now shows more completed DoughForge orders and higher imported sales, and the report still adds up.
 
 ## December 27, 2026

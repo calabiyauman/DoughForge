@@ -21,6 +21,7 @@ Set these in local `.env.local` or the host environment. Do not commit values.
 - `BETTER_AUTH_SECRET` (at least 32 characters)
 - `BETTER_AUTH_URL` (local example: `http://localhost:3000`)
 - `DOUGHFORGE_KILL_SWITCH` (optional local launch gate; leave unset for the safe default)
+- Billing preview names are listed in `Documentation/bakery-billing.md`. Leave them unset to keep pack checkout and Stripe webhooks fail-closed.
 
 If any required name is missing, or `BETTER_AUTH_SECRET` is shorter than 32 characters, `/workspace` and `/api/auth/*` return an unavailable/fail-closed response. `/`, `/cutter`, and `/demo` keep working. The kill switch can close public bakery shops, branded sites, website import, AI context import, analytics intake, and/or new onboarding without a production deploy. See `Documentation/bakery-kill-switch-and-isolation.md`. If a local Mongo URI asks for the invalid write-concern mode `major`, DoughForge rewrites it to `majority` in memory and treats a successful local write-concern quirk as complete. See `Documentation/bakery-local-mongo-writes.md`.
 

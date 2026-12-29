@@ -37,6 +37,8 @@ class FakeCollection {
           case '$regex': return typeof actual === 'string' && new RegExp(value as string, (wanted as Doc).$options as string).test(actual)
           case '$options': return true
           case '$lt': return actual != null && (actual as number) < (value as number)
+          case '$lte': return actual != null && (actual as number) <= (value as number)
+          case '$exists': return value ? actual !== undefined : actual === undefined
           default: throw new Error(`FakeMongo does not support ${operator}`)
         }
       })
@@ -65,6 +67,7 @@ class FakeCollection {
           case '$set': doc[path] = value; break
           case '$setOnInsert': if (inserting) doc[path] = value; break
           case '$inc': doc[path] = Number(doc[path] ?? 0) + Number(value); break
+          case '$unset': delete doc[path]; break
           default: throw new Error(`FakeMongo does not support ${operator}`)
         }
       }

@@ -1,10 +1,18 @@
 # DoughForge landing page
 
+## December 28, 2026 — Brand mark, Our story, and landing measurement
+
+PR #11 refreshed the cream and coral sourdough mark in `public/brand/doughforge-mark.png`, the shared logo lockup, and the browser icon. The home page copy now describes DoughForge’s intelligent growth mission. `/about` tells the founding story and links cottage bakers to early access.
+
+The landing page can load Meta Pixel `1676988853678523` only on the production hosts `doughforge.com` and `www.doughforge.com`, and only after the visitor allows ad measurement. It records PageView, SignupClick, and Lead after an accepted early-access response. Form fields are not sent to Meta. The ad-measurement choice is stored in the browser and is separate from marketing-email consent. Preview hosts do not load the pixel. Privacy wording is on `/privacy`.
+
+The home page still links to `/demo`, `/shop`, `/cutter` and `/about`. The hero button says **Try the workspace demo**. Campaign copy still says Facebook and Instagram aren’t connected. The marketing page has no chat.
+
 ## December 26, 2026 — Public home page
 
 `app/page.tsx` renders `/` with the existing navigation, footer, skip-link target and first-party page-view beacon. `app/landing.module.css` scopes the layout and navigation refinements to this page. The home page does not load bakery records or call posting, order or planner APIs.
 
-- **Try the demo** opens the sample workspace at `/demo`, and **Request early access** goes to the form lower on the page. See [Public demo and early access](public-demo-and-early-access.md). The home page’s three sample drafts are static examples; native radio controls switch between Instagram, Facebook and email without publishing or saving anything.
+- **Try the workspace demo** opens the sample workspace at `/demo`, and **Get early access** goes to the form lower on the page. See [Public demo and early access](public-demo-and-early-access.md). The home page’s three sample drafts are static examples; native radio controls switch between Instagram, Facebook and email without publishing or saving anything.
 - **Plan for holidays and events** opens Events and holidays in the demo (`/demo#planner`). The Valentine’s cake is an example idea, not an upcoming deadline or live product. See [Bakery trends](bakery-trends.md#holiday-and-event-planner) for the week/month views, campaign dates and vendor guide.
 - Links to `/demo#popular`, `/demo#photos` and `/shop` let visitors try each part of the workflow. Sign-in and `/cutter` remain available. The early access section replaced the **Set up your bakery** button on December 27, 2026. `/sign-up` itself is unchanged.
 - The header has **Demo** and **Trends** (`/demo#popular`). Until December 27, 2026 these opened the Studio, which is now part of the workspace and demo. See [Where the Studio went](workspace-layout.md#where-the-studio-went).

@@ -57,6 +57,7 @@ const GROUPS: Array<Omit<NavGroup, 'pages'> & { pages: Page[] }> = [
       { label: 'Connections', href: '/workspace/connections', needs: 'read-connections' },
       { label: 'Bakery notes', href: '/workspace/context', needs: 'read-ai-context' },
       { label: 'Ads tracking', href: '/workspace/settings/ads', needs: 'read-ads' },
+      { label: 'Plan and credits', href: '/workspace/settings/billing', needs: 'read-billing' },
       { label: 'Support', href: '/workspace/support', needs: 'read-support' },
       { label: 'Backup and deletion', href: '/workspace/settings/backup', needs: 'export-bakery' },
     ],

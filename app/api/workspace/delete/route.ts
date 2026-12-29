@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { bakeryConnections } from '@/lib/connections/server'
 import { closeBakeryConnections } from '@/lib/connections/service'
+import { getMongoBillingStore } from '@/lib/billing/mongoStore'
 import { requireWorkspaceActor } from '@/lib/workspace/session'
 import { getMongoWorkspaceStore } from '@/lib/workspace/mongoStore'
 import { deleteBakeryTenant } from '@/lib/workspace/service'
@@ -20,6 +21,8 @@ export async function POST(request: Request) {
     const store = await getMongoWorkspaceStore()
     const result = await deleteBakeryTenant(store, actor, input, bakeryId,
       async (id, userId) => closeBakeryConnections(await bakeryConnections(), id, userId))
+    const billing = await getMongoBillingStore()
+    await billing.purgeBakery(result.bakeryId)
     return NextResponse.json(result)
   } catch (error) {
     return workspaceErrorResponse(error)

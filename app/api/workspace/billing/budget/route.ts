@@ -1,0 +1,24 @@
+import { NextResponse } from 'next/server'
+import { getMongoBillingStore } from '@/lib/billing/mongoStore'
+import { parseBudgetInput, updateBakeryBudget } from '@/lib/billing/service'
+import { requireWorkspaceActor } from '@/lib/workspace/session'
+import { getMongoWorkspaceStore } from '@/lib/workspace/mongoStore'
+import { parseBakeryId } from '@/lib/workspace/validation'
+import { readJsonBody, workspaceErrorResponse } from '@/lib/workspace/http'
+
+export const runtime = 'nodejs'
+
+export async function PATCH(request: Request) {
+  try {
+    const actor = await requireWorkspaceActor()
+    const body = await readJsonBody(request)
+    const bakeryId = parseBakeryId(
+      body && typeof body === 'object' && !Array.isArray(body) ? (body as Record<string, unknown>).bakeryId : undefined
+    )
+    const store = await getMongoWorkspaceStore()
+    const billing = await getMongoBillingStore()
+    return NextResponse.json(await updateBakeryBudget(store, billing, actor, parseBudgetInput(body), bakeryId))
+  } catch (error) {
+    return workspaceErrorResponse(error)
+  }
+}
