@@ -7,6 +7,7 @@ import { workspaceErrorResponse } from '@/lib/workspace/http'
 import { WorkspaceValidationError } from '@/lib/workspace/errors'
 
 export const runtime = 'nodejs'
+export const dynamic = 'force-dynamic'
 
 export async function POST(request: Request) {
   try {

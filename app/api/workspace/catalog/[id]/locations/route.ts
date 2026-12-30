@@ -6,6 +6,7 @@ import { parseBakeryId, parseLocationCapacityUpdate } from '@/lib/workspace/vali
 import { readJsonBody, workspaceErrorResponse } from '@/lib/workspace/http'
 
 export const runtime = 'nodejs'
+export const dynamic = 'force-dynamic'
 
 export async function PATCH(request: Request, { params }: { params: { id: string } }) {
   try {

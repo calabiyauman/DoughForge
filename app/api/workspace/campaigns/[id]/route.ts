@@ -6,6 +6,7 @@ import { parseBakeryId, parseCampaignDraftInput } from '@/lib/workspace/validati
 import { readJsonBody, workspaceErrorResponse } from '@/lib/workspace/http'
 
 export const runtime = 'nodejs'
+export const dynamic = 'force-dynamic'
 
 export async function GET(request: Request, context: { params: { id: string } }) {
   try {

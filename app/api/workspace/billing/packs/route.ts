@@ -7,6 +7,7 @@ import { parseBakeryId } from '@/lib/workspace/validation'
 import { readJsonBody, workspaceErrorResponse } from '@/lib/workspace/http'
 
 export const runtime = 'nodejs'
+export const dynamic = 'force-dynamic'
 
 export async function POST(request: Request) {
   try {

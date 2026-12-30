@@ -8,6 +8,7 @@ import { getPlannerProfile } from '@/lib/workspace/service'
 import { requireWorkspaceActor } from '@/lib/workspace/session'
 
 export const runtime = 'nodejs'
+export const dynamic = 'force-dynamic'
 const headers = { 'Cache-Control': 'private, no-store', Vary: 'Cookie' }
 
 export async function POST(request: Request) {

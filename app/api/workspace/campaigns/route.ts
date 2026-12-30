@@ -7,6 +7,7 @@ import { readJsonBody, workspaceErrorResponse } from '@/lib/workspace/http'
 import { WorkspaceAuthError } from '@/lib/workspace/errors'
 
 export const runtime = 'nodejs'
+export const dynamic = 'force-dynamic'
 
 export async function GET(request: Request) {
   try {

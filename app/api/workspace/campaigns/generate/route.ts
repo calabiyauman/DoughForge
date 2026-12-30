@@ -6,6 +6,7 @@ import { parseBakeryId, parseMarketingDraftInput } from '@/lib/workspace/validat
 import { readJsonBody, workspaceErrorResponse } from '@/lib/workspace/http'
 
 export const runtime = 'nodejs'
+export const dynamic = 'force-dynamic'
 
 export async function POST(request: Request) {
   try {

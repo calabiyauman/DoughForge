@@ -7,6 +7,7 @@ import { saveIdea } from '@/lib/workspace/service'
 import { parseBodyBakeryId } from '@/lib/workspace/validation'
 
 export const runtime = 'nodejs'
+export const dynamic = 'force-dynamic'
 
 export async function POST(request: Request) {
   try {

@@ -7,6 +7,7 @@ import { requireWorkspaceActor } from '@/lib/workspace/session'
 import { parseBakeryId, parseCatalogPhotoUpload } from '@/lib/workspace/validation'
 
 export const runtime = 'nodejs'
+export const dynamic = 'force-dynamic'
 
 export async function POST(request: Request) {
   try {

@@ -9,6 +9,7 @@ import { parseBakeryRestoreInput } from '@/lib/workspace/restore'
 import { readJsonBody, workspaceErrorResponse } from '@/lib/workspace/http'
 
 export const runtime = 'nodejs'
+export const dynamic = 'force-dynamic'
 
 export async function POST(request: Request) {
   try {

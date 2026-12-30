@@ -7,6 +7,7 @@ The commercial catalog and pack arithmetic came from draft PR #12 (`lib/billing/
 ## What a bakery can do
 
 - Signed-in members can open **Plan and credits** at `/workspace/settings/billing` and `GET /api/workspace/billing`.
+- `GET /api/workspace/billing` is a signed-in, headers-based route. It exports `dynamic = 'force-dynamic'` so the production build does not try to prerender it.
 - The page shows the current credit period, included credits left, bought credits left, credits used this month, the extra spending limit, and recent credit activity.
 - The extra spending limit defaults to $0. Only the bakery owner can raise it, set an optional monthly usage cap, or start a pack checkout.
 - Managers and employees can read the page. They cannot change the budget or buy packs.

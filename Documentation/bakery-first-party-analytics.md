@@ -47,7 +47,7 @@ Bakery privacy export JSON includes the bakery analytics summary and retained ev
 
 ## Where it appears
 
-- Public intake: `POST /api/analytics/events`
+- Public intake: `POST /api/analytics/events` (`dynamic = 'force-dynamic'` because the route may read the signed-in session)
 - Bakery read: `GET /api/workspace/analytics`
 - Workspace card: `/workspace`
 - Backup: `GET /api/workspace/export`

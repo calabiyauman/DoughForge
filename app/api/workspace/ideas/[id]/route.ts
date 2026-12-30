@@ -7,6 +7,7 @@ import { deleteIdea, saveIdea } from '@/lib/workspace/service'
 import { parseBakeryId, parseBodyBakeryId } from '@/lib/workspace/validation'
 
 export const runtime = 'nodejs'
+export const dynamic = 'force-dynamic'
 
 export async function PATCH(request: Request, { params }: { params: { id: string } }) {
   try {

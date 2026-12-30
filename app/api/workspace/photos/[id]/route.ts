@@ -6,6 +6,7 @@ import { parseBakeryId, parseBodyBakeryId, parsePhotoCaption } from '@/lib/works
 import { readJsonBody, workspaceErrorResponse } from '@/lib/workspace/http'
 
 export const runtime = 'nodejs'
+export const dynamic = 'force-dynamic'
 
 export async function GET(request: Request, { params }: { params: { id: string } }) {
   try {

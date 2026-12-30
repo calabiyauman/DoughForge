@@ -10,6 +10,7 @@ import { getMongoDb } from '@/lib/workspace/mongo'
 import { INGREDIENT_UNITS } from '@/lib/workspace/types'
 
 export const runtime='nodejs'
+export const dynamic = 'force-dynamic'
 export const maxDuration=45
 const fail=(error:string,status:number)=>Response.json({error},{status})
 export async function POST(request:Request) {
