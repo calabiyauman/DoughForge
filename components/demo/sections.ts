@@ -4,6 +4,7 @@ import type { NavGroup } from '@/lib/workspace/navigation'
 export const SECTIONS = [
   { id: 'overview', path: '/workspace' },
   { id: 'orders', path: '/workspace/shop' },
+  { id: 'inbox', path: '/workspace/inbox' },
   { id: 'kitchen', path: '/workspace/kitchen' },
   { id: 'ingredients', path: '/workspace/kitchen/ingredients' },
   { id: 'recipes', path: '/workspace/kitchen/recipes' },
@@ -63,6 +64,10 @@ export const TOUR: readonly { section: Section; title: string; text: string }[] 
   {
     section: 'orders', title: 'Confirm an order',
     text: 'Choose Confirm on a request. You’ll see the email your customer would get before anything changes. No email is sent from this demo.',
+  },
+  {
+    section: 'inbox', title: 'Answer a Messenger message',
+    text: 'Open Inbox, choose Maya Sample, then Suggest a reply. Review it and approve it. This demo never sends a real message.',
   },
   {
     section: 'ingredients', title: 'Keep stock honest',

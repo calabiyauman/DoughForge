@@ -105,6 +105,57 @@ test('a visitor can add a photo, plan a post with it, change it and delete both,
   for (const file of fresh.photos.values()) assert.ok(existsSync(path.join(root, 'public', file)), file)
 }))
 
+test('the demo inbox answers sample Messenger and Instagram messages without the network', () => withoutNetwork(async () => {
+  const world = await createDemoWorld()
+  const bakeryId = world.membership.bakeryId
+  const listed = await send(world, 'POST', '/api/workspace/inbox', { bakeryId, action: 'list' })
+  assert.equal(listed.status, 200)
+  assert.equal(listed.body.conversations.length, 3)
+  assert.deepEqual(listed.body.conversations.map(({ channel, name }: { channel: string; name: string }) => [channel, name]), [
+    ['messenger', 'Maya Sample'], ['instagram', 'Noah Sample'], ['messenger', 'Lena Sample'],
+  ])
+
+  const opened = await send(world, 'POST', '/api/workspace/inbox', { bakeryId, action: 'open', id: 'demo-messenger-maya' })
+  assert.equal(opened.body.conversation.unread, false)
+  assert.match(opened.body.messages[0].text, /croissant/)
+
+  const draft = await send(world, 'POST', '/api/workspace/inbox', { bakeryId, action: 'draft', id: 'demo-messenger-maya' })
+  assert.match(draft.body.draft, /dozen/)
+  assert.equal((await send(world, 'POST', '/api/workspace/inbox', { bakeryId, action: 'send', id: 'demo-messenger-maya', text: draft.body.draft, paymentLink: '', key: 'one' })).status, 400)
+  const sent = await send(world, 'POST', '/api/workspace/inbox', {
+    bakeryId, action: 'send', id: 'demo-messenger-maya', approved: true, text: draft.body.draft, paymentLink: '', key: 'one',
+  })
+  assert.equal(sent.status, 200, JSON.stringify(sent.body))
+  assert.equal(sent.body.messages.at(-1).from, 'bakery')
+  assert.equal((await send(world, 'POST', '/api/workspace/inbox', {
+    bakeryId, action: 'send', id: 'demo-messenger-maya', approved: true, text: draft.body.draft, paymentLink: '', key: 'one',
+  })).status, 409)
+
+  const closed = await send(world, 'POST', '/api/workspace/inbox', {
+    bakeryId, action: 'send', id: 'demo-messenger-lena', approved: true, text: 'Thanks, I’ll check.', paymentLink: '', key: 'late',
+  })
+  assert.equal(closed.status, 409)
+
+  const products = (await readDemo(world)).snapshot.catalog
+  const croissant = products.find(({ name }) => name === 'Butter croissant')!
+  const location = (await readDemo(world)).snapshot.locations[0]
+  const ordered = await send(world, 'POST', '/api/workspace/inbox', {
+    bakeryId, action: 'order', id: 'demo-messenger-maya', customerName: 'Maya Sample', email: '', phone: '',
+    preferredDate: world.today, fulfillment: 'pickup', locationId: location.id, items: [{ catalogItemId: croissant.id, quantity: 12 }], notes: '',
+  })
+  assert.equal(ordered.status, 200, JSON.stringify(ordered.body))
+  assert.ok(ordered.body.conversation.requestId)
+  assert.equal((await readDemo(world)).snapshot.requests.find(({ id }) => id === ordered.body.conversation.requestId)?.customerName, 'Maya Sample')
+
+  await send(world, 'POST', '/api/workspace/inbox', { bakeryId, action: 'manual', id: 'demo-instagram-noah', manual: true })
+  assert.equal((await send(world, 'POST', '/api/workspace/inbox', { bakeryId, action: 'draft', id: 'demo-instagram-noah' })).status, 400)
+  assert.equal((await send(world, 'POST', '/api/workspace/inbox', { bakeryId, action: 'delete', id: 'demo-instagram-noah' })).status, 400)
+  assert.equal((await send(world, 'POST', '/api/workspace/inbox', { bakeryId, action: 'delete', id: 'demo-instagram-noah', approved: true })).body.conversations.length, 2)
+
+  const fresh = await createDemoWorld()
+  assert.equal((await send(fresh, 'POST', '/api/workspace/inbox', { bakeryId: fresh.membership.bakeryId, action: 'list' })).body.conversations.length, 3)
+}))
+
 test('demo requests keep the real rules and refuse everything else', () => withoutNetwork(async () => {
   const world = await createDemoWorld()
   const done = (await readDemo(world)).snapshot.requests.find(({ status }) => status === 'completed')!
@@ -169,7 +220,8 @@ test('Recipe Lab can still fill a sample draft in the tab when live drafting is 
 }))
 
 test('sample data is fictional', async () => {
-  const text = JSON.stringify((await readDemo(await createDemoWorld())).snapshot)
+  const world = await createDemoWorld()
+  const text = JSON.stringify({ snapshot: (await readDemo(world)).snapshot, inbox: world.inbox.chats })
   assert.doesNotMatch(text, /kay|rose\b|dougs/i)
   for (const [email] of text.matchAll(/[\w.+-]+@[\w.-]+/g)) assert.match(email, /@example\.com$/)
   for (const [, phone] of text.matchAll(/"phone":"([^"]*)"/g)) assert.match(phone, /^(555-01\d\d)?$/)
@@ -266,6 +318,9 @@ test('the demo has the real menu, tabs and page names', () => {
   const real = workspaceNavigation('owner')
   const demo = demoNavigation(real)
   assert.deepEqual(demo.map(({ label }) => label), real.map(({ label }) => label))
+  assert.deepEqual(demo.find(({ id }) => id === 'orders')?.pages, [
+    { label: 'Requests and pickups', href: '#orders' }, { label: 'Inbox', href: '#inbox' },
+  ])
   assert.deepEqual(demo.find(({ id }) => id === 'marketing')?.pages, [
     { label: 'Campaigns', href: '#campaigns' }, { label: 'Calendar', href: '#calendar' }, { label: 'Photos', href: '#photos' }, { label: 'Trends and events', href: '#trends' },
   ])
@@ -277,6 +332,8 @@ test('links inside the shared pages stay in the demo', () => {
   assert.equal(demoLink('/workspace/calendar#reminders'), '#reminders')
   assert.equal(demoLink('/workspace/kitchen/recipe-lab?topic=Rye'), '#recipe-lab?topic=Rye')
   assert.equal(demoLink('/workspace/support'), '#overview')
+  assert.equal(demoLink('/workspace/inbox'), '#inbox')
+  assert.equal(demoLink('/workspace/shop#requests'), '#requests')
   assert.equal(sectionFromHash('#campaigns?new=1'), 'campaigns')
   for (const view of ['planner', 'popular', 'videos', 'ideas']) assert.equal(sectionFromHash(`#${view}`), 'trends')
 })
@@ -286,5 +343,5 @@ test('section links and the tour stay in step', () => {
   assert.equal(sectionFromHash('#manual-draft'), 'campaigns')
   assert.equal(sectionFromHash('#early-access'), null)
   assert.equal(sectionFromHash('#constructor'), null)
-  assert.deepEqual(TOUR.map(({ section }) => section), ['overview', 'orders', 'ingredients', 'calendar', 'sales', 'assistant'])
+  assert.deepEqual(TOUR.map(({ section }) => section), ['overview', 'orders', 'inbox', 'ingredients', 'calendar', 'sales', 'assistant'])
 })

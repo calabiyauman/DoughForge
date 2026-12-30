@@ -9,6 +9,7 @@ import { readJsonBody } from '@/lib/workspace/http'
 import { getMongoWorkspaceStore } from '@/lib/workspace/mongoStore'
 import { requireWorkspaceSession } from '@/lib/workspace/session'
 import { parseBakeryId } from '@/lib/workspace/validation'
+import { importInboxHistory } from '@/lib/social/history'
 import { connectionErrorResponse } from './http'
 import { metaConfig, signedMetaUser, type MetaId } from './meta'
 import { bakeryConnections } from './server'
@@ -34,6 +35,7 @@ async function run(provider: MetaId, action: Action, body: Record<string, unknow
       const confirmed = await confirmConnection(store, connections, actor, provider, { bakeryId, connectionId, pageId })
       const { bakeryId: id } = await view()
       const stored = await storeOnConnect(store, settingsStore(await getMongoDb()), connections, actor, id, provider)
+      if (provider === 'facebook') await importInboxHistory(connections, id, actor.userId).catch(() => undefined)
       return { ...confirmed, stored, view: await view() }
     }
     case 'cancel': return { ...await cancelConnection(store, connections, actor, provider, { bakeryId, connectionId }), view: await view() }

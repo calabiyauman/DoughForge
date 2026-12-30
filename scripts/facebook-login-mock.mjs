@@ -2,6 +2,7 @@ import { createServer } from 'node:http'
 
 const port = Number(process.env.FACEBOOK_MOCK_PORT || 4010)
 const pages = [{ id: '900', name: 'Flour House', access_token: 'page-token', tasks: ['CREATE_CONTENT', 'MODERATE'] }]
+const subscribed = new Map()
 const pageScopes = [
   'pages_show_list', 'pages_read_engagement', 'pages_manage_posts',
   'pages_messaging', 'pages_manage_metadata', 'instagram_basic', 'instagram_manage_messages', 'business_management',
@@ -83,7 +84,30 @@ const server = createServer(async (req, res) => {
     return
   }
   if (path === '/900') {
+    if ((params.get('fields') ?? '').startsWith('instagram')) {
+      json(res, { instagram_business_account: { id: '7', username: 'flourhouse' } })
+      return
+    }
     json(res, { id: '900', name: 'Flour House', about: 'Small-batch bread', link: 'https://www.facebook.com/flourhouse', access_token: 'page-token' })
+    return
+  }
+  if (path === '/900/conversations') {
+    json(res, { data: [] })
+    return
+  }
+  if (path === '/900/subscribed_apps') {
+    if (req.method === 'POST') {
+      subscribed.set('900', params.get('subscribed_fields') ?? '')
+      json(res, { success: true })
+      return
+    }
+    if (req.method === 'DELETE') {
+      subscribed.delete('900')
+      json(res, { success: true })
+      return
+    }
+    const fields = subscribed.get('900')
+    json(res, { data: fields ? [{ id: '1111', subscribed_fields: fields.split(',') }] : [] })
     return
   }
   if (path === '/500/permissions' && req.method === 'DELETE') {

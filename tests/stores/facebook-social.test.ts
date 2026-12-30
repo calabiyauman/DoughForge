@@ -6,15 +6,16 @@ import { connectionFixture, DAY } from '../helpers/connectionFixture'
 import { FakeMeta, FB } from '../helpers/FakeMeta'
 import { MemoryAssistantState } from '@/lib/assistant/memoryState'
 import type { Model } from '@/lib/assistant/responses'
-import { FACEBOOK_SCOPES, facebookOAuth, MESSAGING_SCOPES, pictureOf } from '@/lib/connections/meta'
+import { FACEBOOK_SCOPES, facebookOAuth, MESSAGING_SCOPES, PAGE_WEBHOOK_FIELDS, pictureOf } from '@/lib/connections/meta'
 import { confirmConnection, disconnect, finishConnection, removeMetaAccount, startConnection, viewConnection } from '@/lib/connections/service'
 import { draftReply } from '@/lib/social/draft'
 import { preparedDrafts } from '@/lib/social/drafts'
-import { createOrder, listConversations, openConversation, sendReply, setManual } from '@/lib/social/inbox'
+import { createOrder, listConversations, listInbox, openConversation, sendReply, setManual } from '@/lib/social/inbox'
 import { connectedPage } from '@/lib/social/page'
 import { deletePost, editPost, openSocial, publishPost, readEngagement } from '@/lib/social/posts'
 import { paymentLinkOf, replyProblem } from '@/lib/social/rules'
 import { ensureSocialIndexes, SOCIAL_COLLECTIONS, socialStore } from '@/lib/social/store'
+import { importInboxHistory } from '@/lib/social/history'
 import { receiveMetaEvents, sameSecret, signedByMeta } from '@/lib/social/webhook'
 import { WorkspaceForbiddenError } from '@/lib/workspace/errors'
 import { TENANT_COLLECTIONS } from '@/lib/workspace/tenantCollections'
@@ -65,6 +66,10 @@ test('only a Page the owner manages can be picked, and nothing connects before t
   assert.equal(record.page?.id, '900')
   assert.equal(record.page?.instagramId, '7')
   assert.equal(record.page?.messaging, true)
+  const [subscribe] = meta.calls.filter(call => call.path === 'graph.facebook.com/900/subscribed_apps' && call.method === 'POST')
+  assert.equal(subscribe.params.get('subscribed_fields'), PAGE_WEBHOOK_FIELDS)
+  assert.equal(subscribe.params.get('access_token'), 'page-token')
+  assert.equal(meta.subscribed.get('900'), PAGE_WEBHOOK_FIELDS)
   const view = await viewConnection(workspace, connections, actor, 'facebook', bakeryId)
   assert.doesNotMatch(JSON.stringify(view), /tokens|page-token/)
   assert.equal(pictureOf({ data: { url: 'https://evil.example/a.png' } }), '')
@@ -78,6 +83,24 @@ test('a Page can belong to only one bakery', async () => {
   meta.user = '501'
   const pending = await signIn(other.signedIn, other.bakeryId)
   await assert.rejects(confirmConnection(workspace, connections, other.actor, 'facebook', { bakeryId: other.bakeryId, connectionId: pending.connectionId, pageId: '900' }), { code: 'account_in_use' })
+})
+
+test('webhook messages stay in the bakery that owns the Page', async () => {
+  const { connect, open, signIn, meta, workspace, connections, bakeryId, social } = await setUp()
+  await connect()
+  const other = await open('second')
+  meta.user = '501'
+  const pending = await signIn(other.signedIn, other.bakeryId)
+  await confirmConnection(workspace, connections, other.actor, 'facebook', { bakeryId: other.bakeryId, connectionId: pending.connectionId, pageId: '901' })
+  assert.equal(await receiveMetaEvents(connections, event('page', '900', '600', { mid: 'm-a', text: 'For Flour House' })), 1)
+  assert.equal(await receiveMetaEvents(connections, event('page', '901', '600', { mid: 'm-b', text: 'For Second Shop' })), 1)
+  assert.equal(await receiveMetaEvents(connections, event('instagram', '7', '700', { mid: 'm-ig', text: 'Instagram for Flour House' })), 1)
+  const first = await listConversations(await social())
+  const second = await listConversations(await openSocial(workspace, connections, other.actor, other.bakeryId))
+  assert.deepEqual(first.map(chat => chat.lastText).sort(), ['For Flour House', 'Instagram for Flour House'])
+  assert.deepEqual(second.map(chat => chat.lastText), ['For Second Shop'])
+  assert.equal((await connections.store.forPage('900'))?.bakeryId, bakeryId)
+  assert.equal((await connections.store.forPage('901'))?.bakeryId, other.bakeryId)
 })
 
 test('a post goes out only when approved, exactly as written, and only once', async () => {
@@ -243,7 +266,7 @@ test('a conversation becomes one tracked order', async () => {
 
 test('disconnecting stops webhooks and deletes posts and messages', async () => {
   for (const name of SOCIAL_COLLECTIONS) assert.ok((TENANT_COLLECTIONS as readonly string[]).includes(name), name)
-  const { connect, connections, social, calls, mongo, workspace, actor, bakeryId } = await setUp()
+  const { connect, connections, social, calls, mongo, workspace, actor, bakeryId, meta } = await setUp()
   const fill = async () => {
     await connect()
     await publishPost(await social(), post())
@@ -254,11 +277,14 @@ test('disconnecting stops webhooks and deletes posts and messages', async () => 
   assert.equal((await connections.social!.export(bakeryId)).conversations[0].messages.length, 1)
   await disconnect(workspace, connections, actor, 'facebook', { bakeryId })
   assert.equal(calls('900/subscribed_apps', 'DELETE').length, 1)
+  assert.equal(meta.subscribed.has('900'), false)
   assert.equal(left(), 0)
   assert.equal(mongo.collection('connectionAccounts').docs.length, 0)
   assert.equal(await receiveMetaEvents(connections, event('page', '900', '600', { mid: 'm2', text: 'Again' })), 0)
   await fill()
   await removeMetaAccount(connections, 'facebook', '500')
+  assert.equal(calls('900/subscribed_apps', 'DELETE').length, 2)
+  assert.equal(meta.subscribed.has('900'), false)
   assert.equal(left(), 0)
   assert.equal(mongo.collection('connectionAccounts').docs.length, 0)
 })
@@ -271,6 +297,113 @@ test('without messaging permissions the Page still posts', async () => {
   assert.equal(page?.messaging, false)
   assert.equal(page?.instagramId, '')
   assert.equal(calls('900/subscribed_apps').length, 0)
+})
+
+test('a failed Page subscription keeps posting and leaves the inbox off', async () => {
+  const { meta, workspace, connections, actor, bakeryId, signIn, records } = await setUp()
+  meta.subscribeFail = true
+  const pending = await signIn()
+  const confirmed = await confirmConnection(workspace, connections, actor, 'facebook', { bakeryId, connectionId: pending.connectionId, pageId: '900' })
+  assert.equal(confirmed.inboxFailed, true)
+  const page = await connectedPage(connections, bakeryId)
+  assert.equal(page?.messaging, false)
+  assert.equal(records()[0].status, 'active')
+  assert.equal(await receiveMetaEvents(connections, event('page', '900', '600', { mid: 'm1', text: 'Hi' })), 0)
+  assert.equal(meta.subscribed.has('900'), false)
+})
+
+test('connecting a Page imports earlier Messenger and Instagram conversations', async () => {
+  const { connect, connections, bakeryId, actor, social, meta, workspace, open, mongo } = await setUp()
+  const earlier = new Date(Date.now() - 3 * DAY).toISOString()
+  meta.history.MESSENGER = [{
+    participants: { data: [{ id: '900', name: 'Flour House' }, { id: '600', name: 'Sam Lee' }] },
+    messages: { data: [
+      { id: 'm_old_2', message: 'See you Saturday', from: { id: '900' }, created_time: earlier },
+      { id: 'm_old_1', message: 'Can I order a loaf?', from: { id: '600' }, created_time: new Date(Date.now() - 4 * DAY).toISOString() },
+    ] },
+  }]
+  meta.history.INSTAGRAM = [{
+    participants: { data: [{ id: '7', username: 'flourhouse' }, { id: '700', name: 'Ana Ruiz' }] },
+    messages: { data: [{ id: 'm_ig_old', message: 'Two buns please', from: { id: '700' }, created_time: earlier }] },
+  }]
+  await connect()
+  await importInboxHistory(connections, bakeryId, actor.userId)
+  const owner = await social()
+  const chats = await listConversations(owner)
+  assert.deepEqual(chats.map(chat => [chat.channel, chat.name, chat.lastText, chat.unread]).sort(), [
+    ['instagram', 'Ana Ruiz', 'Two buns please', false],
+    ['messenger', 'Sam Lee', 'See you Saturday', false],
+  ])
+  const messenger = chats.find(chat => chat.channel === 'messenger')!
+  const opened = await openConversation(owner, messenger.id)
+  assert.deepEqual(opened.messages.map(line => line.text), ['Can I order a loaf?', 'See you Saturday'])
+  assert.ok(Date.parse(opened.conversation.replyUntil) < Date.now())
+  const bun = await workspace.createCatalogItem(bakeryId, product(), now)
+  const order = await createOrder(owner, {
+    id: messenger.id, customerName: 'Sam Lee', email: '', preferredDate: new Date(Date.now() + 2 * DAY).toISOString().slice(0, 10),
+    locationId: (await workspace.listLocations(bakeryId))[0].id, items: [{ catalogItemId: bun.id, quantity: 1 }],
+  })
+  assert.equal(order.customerName, 'Sam Lee')
+  assert.equal((await openConversation(owner, messenger.id)).conversation.requestId, order.id)
+  const other = await open('second')
+  assert.equal((await connections.social!.conversations(other.bakeryId)).length, 0)
+  await importInboxHistory(connections, bakeryId, actor.userId)
+  assert.equal(meta.calls.filter(call => call.path === 'graph.facebook.com/900/conversations').length, 2)
+  await disconnect(workspace, connections, actor, 'facebook', { bakeryId })
+  assert.equal(mongo.collection('inboxConversations').docs.length, 0)
+  assert.equal(mongo.collection('inboxMessages').docs.length, 0)
+})
+
+function messengerThread(index: number, messages: Record<string, unknown>[]) {
+  const customer = String(600 + index)
+  return {
+    id: `t_m${index}`,
+    participants: { data: [{ id: '900', name: 'Flour House' }, { id: customer, name: `Customer ${index}` }] },
+    messages,
+  }
+}
+
+test('inbox loads later conversations and older messages with Graph cursors', async () => {
+  const { connect, connections, bakeryId, actor, social, meta, records } = await setUp()
+  const at = (days: number) => new Date(Date.now() - days * DAY).toISOString()
+  meta.history.MESSENGER = Array.from({ length: 26 }, (_, index) => messengerThread(index, [
+    { id: `m_page_${index}`, message: `Hello ${index}`, from: { id: String(600 + index) }, created_time: at(index + 1) },
+  ]))
+  meta.history.MESSENGER[0] = messengerThread(0, Array.from({ length: 26 }, (_, index) => ({
+    id: `m_old_${25 - index}`, message: `Line ${25 - index}`, from: { id: '600' }, created_time: at(index + 1),
+  })))
+  await connect()
+  await importInboxHistory(connections, bakeryId, actor.userId)
+  const owner = await social()
+  const first = await listInbox(owner, 0)
+  assert.equal(first.conversations.length, 25)
+  assert.equal(first.more, true)
+  assert.equal(records()[0].page?.historyAt, undefined)
+  assert.equal(records()[0].page?.history?.messenger, '25')
+  assert.equal(meta.calls.filter(call => call.path === 'graph.facebook.com/900/conversations').length, 2)
+  await importInboxHistory(connections, bakeryId, actor.userId)
+  assert.equal(meta.calls.filter(call => call.path === 'graph.facebook.com/900/conversations').length, 2)
+  const second = await listInbox(owner, 1)
+  assert.equal(second.conversations.length, 1)
+  assert.equal(second.more, false)
+  const later = meta.calls.filter(call => call.path === 'graph.facebook.com/900/conversations')
+  assert.equal(later.length, 3)
+  assert.equal(later[2].params.get('after'), '25')
+  assert.ok(records()[0].page?.historyAt)
+  const chat = (await listInbox(owner, 0)).conversations.find(entry => entry.name === 'Customer 0')!
+  const newest = await openConversation(owner, chat.id)
+  assert.equal(newest.messages.length, 25)
+  assert.equal(newest.older, true)
+  assert.equal(newest.messages[0].text, 'Line 1')
+  assert.equal(newest.messages.at(-1)?.text, 'Line 25')
+  const older = await openConversation(owner, chat.id, 1)
+  assert.equal(older.messages.length, 1)
+  assert.equal(older.messages[0].text, 'Line 0')
+  assert.equal(older.older, false)
+  assert.equal(older.newer, true)
+  const messageCalls = meta.calls.filter(call => call.path === 'graph.facebook.com/t_m0/messages' && call.method === 'GET')
+  assert.equal(messageCalls.length, 1)
+  assert.equal(messageCalls[0].params.get('after'), '25')
 })
 
 test('campaigns and products become drafts to edit', () => {

@@ -17,6 +17,7 @@ import {
   parseProductionDate, parseProductionLocationId, parseRecipeInput, parseRequestStatus, parseStockCorrection,
 } from '@/lib/workspace/validation'
 import { unrestricted } from '@/public/bakery-specialties/preferences.js'
+import { answerDemoInbox, createDemoInbox, type DemoInbox } from './inbox'
 import { demoRecipeDraft } from './recipeDraft'
 import { createSampleBakery, DEMO_ACTOR, DEMO_REPLY_TO, DEMO_SENDER, type SampleBakery } from './sample'
 
@@ -24,7 +25,7 @@ import { createSampleBakery, DEMO_ACTOR, DEMO_REPLY_TO, DEMO_SENDER, type Sample
 // signed-in workspace but with an in-memory store. Never add a network call, a session or
 // a server import here: tests/public-demo.test.ts checks for them.
 
-export type DemoWorld = SampleBakery & { emails: OrderEmails }
+export type DemoWorld = SampleBakery & { emails: OrderEmails; inbox: DemoInbox }
 
 export async function createDemoWorld(now?: Date): Promise<DemoWorld> {
   const sample = await createSampleBakery(now)
@@ -36,6 +37,7 @@ export async function createDemoWorld(now?: Date): Promise<DemoWorld> {
       log: new MemoryEmailLog(sample.store),
       contactEmail: async () => DEMO_REPLY_TO,
     },
+    inbox: createDemoInbox(now),
   }
 }
 
@@ -66,7 +68,7 @@ function parseKind(value: unknown) {
 }
 
 // Follows the routes in app/api/workspace that the demo's components use.
-async function answer({ store, emails, photos, membership }: DemoWorld, method: string, url: URL, body: Record<string, unknown>): Promise<unknown> {
+async function answer({ store, emails, photos, membership, inbox }: DemoWorld, method: string, url: URL, body: Record<string, unknown>): Promise<unknown> {
   const [area, id = '', action = ''] = url.pathname.replace('/api/workspace/', '').split('/')
   const actor = DEMO_ACTOR
   switch (`${method} ${area}`) {
@@ -125,6 +127,7 @@ async function answer({ store, emails, photos, membership }: DemoWorld, method: 
       await deleteIdea(store, actor, id)
       return { deleted: true }
     case 'POST reminders': return { answer: await answerReminder(store, actor, parseReminderAnswer(body)) }
+    case 'POST inbox': return answerDemoInbox(store, membership.bakeryId, inbox, body)
     case 'GET settings':
       if (id === 'specialties') return { bakeryId: membership.bakeryId, editable: false, revision: 0, preferences: unrestricted() }
       break

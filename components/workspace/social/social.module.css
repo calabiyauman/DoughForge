@@ -62,7 +62,8 @@
 
 .inbox { display: grid; grid-template-columns: minmax(220px, 300px) minmax(0, 1fr); gap: 16px; align-items: start; }
 :global(.df-shell.ws) .inbox > section { margin: 0; min-width: 0; }
-.threads ul { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.threads ul { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; max-height: min(70vh, 720px); overflow-y: auto; }
+.moreMark { height: 1px; }
 :global(.df-shell.ws) .thread {
   display: grid;
   gap: 4px;

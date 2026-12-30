@@ -15,7 +15,7 @@ export default function DataDeletionPage() {
         <li>Go to Settings → Connected Accounts.</li>
         <li>Click Disconnect next to your Facebook Page or Instagram account, then confirm.</li>
       </ol>
-      <p>Disconnecting immediately revokes DoughForge’s access tokens for your Page. DoughForge will no longer be able to view your Page list, read engagement, publish posts, or receive and reply to Messenger and Instagram messages. The Page data, post history and inbox messages stored in DoughForge are deleted. Orders you created from a conversation stay in your bakery records until you delete them. Disconnecting the Page does not delete your DoughForge account.</p>
+      <p>Disconnecting immediately revokes DoughForge’s access tokens for your Page. DoughForge will no longer be able to view your Page list, read engagement, publish posts, or receive and reply to Messenger and Instagram messages. The Page data, post history and inbox messages stored in DoughForge, including earlier conversations copied into the inbox, are deleted. Orders you created from a conversation stay in your bakery records until you delete them. Disconnecting the Page does not delete your DoughForge account.</p>
       <p>If you used Facebook Login, DoughForge keeps your Facebook user ID so you can sign in. Unlink Facebook Login from Your account if the account also has a password. If the account has no password, keep Facebook Login to sign in, or request full deletion below.</p>
 
       <h2>Option 2 — Request full data deletion</h2>

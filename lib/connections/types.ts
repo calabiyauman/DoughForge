@@ -42,6 +42,10 @@ export interface SelectedPage extends PageChoice {
   // True once Facebook agreed to send this Page’s messages here.
   messaging: boolean
   tokens: SealedTokens
+  // Set after earlier Messenger and Instagram conversations have been copied into the inbox.
+  historyAt?: Date
+  // Graph `after` cursors for the next page of 25 conversations. Empty means that channel has no further page.
+  history?: { messenger: string; instagram: string }
 }
 
 export interface ConnectionRecord {

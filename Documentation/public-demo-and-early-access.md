@@ -1,5 +1,9 @@
 # Public demo and early access
 
+## December 30, 2026
+
+Orders → Inbox is in the demo. It shows made-up Messenger and Instagram conversations. Visitors can open a thread, suggest a reply, review and approve it, take over, create a sample order, and delete a conversation. Nothing is sent to Facebook, Instagram or a customer, and the demo never connects a Page. Suggested replies are written for the sample bakery. They do not call OpenAI.
+
 ## December 28, 2026
 
 The home page and `/about` point independent bakers to the DoughForge story and the early-access form. Optional landing-page Meta measurement is described in `Documentation/landing-page.md`. Early-access form fields still stay off Meta.
@@ -12,18 +16,19 @@ The demo assistant and Recipe Lab answer with the same OpenAI models as the sign
 
 Visitors try the signed-in workspace with a made-up bakery, Sample Street Bakery. No account is needed. It is the only demo: the Studio closed on December 27, 2026, and its links lead here. See [Where the Studio went](workspace-layout.md#where-the-studio-went).
 
-- **Same screens and rules.** `components/demo/DemoWorkspace.tsx` uses the same menu, tabs and page names as the workspace, and shows the real order, kitchen, product, cookie cutter, Recipe Lab, campaign, calendar, photo, trends, report and sales-import components. They run on `lib/workspace/service.ts` with the in-memory store, all inside the visitor's tab.
+- **Same screens and rules.** `components/demo/DemoWorkspace.tsx` uses the same menu, tabs and page names as the workspace, and shows the real order, inbox, kitchen, product, cookie cutter, Recipe Lab, campaign, calendar, photo, trends, report and sales-import components. They run on `lib/workspace/service.ts` with the in-memory store, all inside the visitor's tab.
 - **Temporary.** Changes last until the page is reloaded, closed or reset. Nothing is saved in the browser. Photos a visitor adds stay in the tab.
 - **Links.** `#campaigns`, `#calendar`, `#reminders`, `#photos`, `#popular`, `#videos`, `#planner`, `#ideas`, `#cutter`, `#recipe-lab` and the other sections in `components/demo/sections.ts` open directly.
 - **Trends, events and videos** show real public readings from the same public addresses as before. An event search sends the ZIP code and distance the visitor typed.
-- **Not in the demo:** Bakery site, most Settings pages and bakery specialties. The pictures in `public/demo/` were drawn for it.
-- **Try it:** confirm an order and see the email, mark it ready, record waste, change a price, add a photo, plan a post, read a report for either of the two made-up locations, check a sample sales file, ask the sample assistant, draft a sample recipe, or confirm an assistant change.
+- **Not in the demo:** Bakery site, Facebook posts, most Settings pages and bakery specialties. The pictures in `public/demo/` were drawn for it.
+- **Try it:** confirm an order and see the email, mark it ready, answer a sample Messenger or Instagram message, record waste, change a price, add a photo, plan a post, read a report for either of the two made-up locations, check a sample sales file, ask the sample assistant, draft a sample recipe, or confirm an assistant change.
+- **Inbox.** Orders → Inbox shows three sample conversations. One is past the 24-hour reply window. Suggested replies are written for this bakery. Approving a reply adds it to the sample thread. Creating an order adds a request on Requests and pickups. Reset demo puts the conversations back.
 - **Assistant.** Home has a free-text chat and starter questions. Other demo pages have **Ask DoughForge**. `/api/demo/assistant` sends the question and a short picture of the sample bakery to OpenAI. The picture has no emails or phone numbers, and it includes the last 7 days of imported sales and completed DoughForge orders. A matching change still opens the same review card, and nothing changes until it is confirmed. If the model cannot answer, the earlier sample reply is used. Each visitor is limited to 30 questions an hour on one server.
 - **Recipe Lab.** The visitor describes a bake or asks for a change. `/api/demo/recipe` drafts or revises the recipe with OpenAI. Prices are still typed in. If drafting is unavailable, the sample recipe is used. Each visitor is limited to 12 drafts an hour on one server.
 - **Campaigns** says DoughForge doesn't post to Facebook or Instagram, so posts are copied and shared by hand. The signed-in Campaigns page says the same.
 - **One demo bakery.** `/demo` and `/shop` both use Sample Street Bakery in Exampleville. `tests/plain-claims.test.ts` fails if they drift apart.
-- **Connections** shows where each one stands: Square in testing, Toast by file upload, and Google, Facebook and Instagram not available yet. Update `components/demo/DemoWorkspace.tsx` and `components/workspace/OtherConnections.tsx` when that changes.
-- **Tour.** Six optional steps. Escape closes it and returns to the button that opened it.
+- **Connections** shows where each one stands: a sample Messenger and Instagram inbox, Square in testing, Toast by file upload, and Google, Facebook and Instagram not available yet. Update `components/demo/DemoSection.tsx` and `components/workspace/OtherConnections.tsx` when that changes.
+- **Tour.** Seven optional steps. Escape closes it and returns to the button that opened it.
 
 **How it is kept separate.** Workspace components call `useWorkspaceBackend()` (`components/workspace/backend.tsx`) instead of `fetch`. The signed-in pages use the normal routes. The demo supplies `lib/demo/backend.ts`, which answers in the tab and returns "This isn't part of the demo" for anything it doesn't know. There is no demo account and no exception in workspace sign-in. The page still sends a page view, reads the public trend feeds, asks for a drawing if someone uses **Generate with AI** in the cookie cutter, and sends the early access form when someone submits it.
 
@@ -126,7 +131,7 @@ Better Auth has a similar option, `callbackURL`. Our pages don't send it, and Be
 
 ## Tests
 
-- `tests/public-demo.test.ts`: demo actions with the network blocked, including campaigns, photos, ideas and reminders, what the demo code can import, the browser stand-ins, and that workspace routes still check who is signed in.
+- `tests/public-demo.test.ts`: demo actions with the network blocked, including campaigns, photos, ideas, reminders and the sample inbox, what the demo code can import, the browser stand-ins, and that workspace routes still check who is signed in.
 - `tests/stores/early-access.test.ts`: the opening rules, consent wording and versions, unsubscribing, validation, limits across servers, repeat requests, storage failures, owner access and what the export includes.
 - `tests/stores/early-access-confirmation.test.ts`: the exact email, sending once, trying again, failures and the switches, each limit, the same reply and timing for everyone, and the emailed demo link. `tests/stores/admin.test.ts` covers **Send again**.
 - `tests/stores/demo-booking.test.ts`: see [Demo booking](demo-booking.md).

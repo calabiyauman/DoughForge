@@ -32,6 +32,10 @@ export interface Conversation {
   manual: boolean
   requestId: string
   paymentLink: string
+  // Meta conversation ID, used only to fetch later message pages.
+  graphId?: string
+  // Graph `after` cursor for older messages. Empty when Meta has no further page.
+  messagesAfter?: string
 }
 
 export interface InboxMessage {
@@ -91,7 +95,8 @@ export function socialStore(db: Db) {
       await posts.deleteOne({ _id, bakeryId })
     },
 
-    conversations: (bakeryId: string, limit = 100) => conversations.find({ bakeryId }).sort({ lastAt: -1 }).limit(limit).toArray(),
+    conversations: (bakeryId: string, skip = 0, limit = 25) => conversations.find({ bakeryId }).sort({ lastAt: -1 }).skip(skip).limit(limit).toArray(),
+    conversationCount: (bakeryId: string) => conversations.countDocuments({ bakeryId }),
     conversation: (bakeryId: string, _id: string) => conversations.findOne({ _id, bakeryId }),
     unread: (bakeryId: string) => conversations.countDocuments({ bakeryId, unread: true }),
     async updateConversation(bakeryId: string, _id: string, change: Partial<Conversation>) {
@@ -100,29 +105,33 @@ export function socialStore(db: Db) {
     async claimOrder(bakeryId: string, _id: string, requestId: string) {
       return (await conversations.updateOne({ _id, bakeryId, requestId: '' }, { $set: { requestId } })).matchedCount === 1
     },
-    async thread(bakeryId: string, conversationId: string, limit = 100) {
-      return (await messages.find({ bakeryId, conversationId }).sort({ at: -1 }).limit(limit).toArray()).reverse()
+    threadCount: (bakeryId: string, conversationId: string) => messages.countDocuments({ bakeryId, conversationId }),
+    async thread(bakeryId: string, conversationId: string, limit = 25, skip = 0) {
+      return (await messages.find({ bakeryId, conversationId }).sort({ at: -1 }).skip(skip).limit(limit).toArray()).reverse()
     },
     // Meta may deliver the same message twice, so the message ID decides.
-    async receive(input: { bakeryId: string; pageId: string; channel: Channel; customerId: string; mid: string; from: InboxMessage['from']; text: string; at: Date; sentBy?: string }) {
-      const { bakeryId, pageId, channel, customerId, mid, from, text, at, sentBy = '' } = input
+    async receive(input: { bakeryId: string; pageId: string; channel: Channel; customerId: string; mid: string; from: InboxMessage['from']; text: string; at: Date; sentBy?: string; imported?: boolean; name?: string }) {
+      const { bakeryId, pageId, channel, customerId, mid, from, text, at, sentBy = '', imported = false, name = '' } = input
       const conversationId = conversationKey(bakeryId, channel, customerId)
       const existing = await conversations.findOne({ _id: conversationId, bakeryId })
-      // Only a customer can start a conversation here.
-      if (!existing && from === 'bakery') return false
+      // Only a customer can start a conversation here, unless this is earlier history.
+      if (!existing && from === 'bakery' && !imported) return false
       const _id = `${bakeryId}:${mid}`
       if (!await once(messages.insertOne({ _id, bakeryId, conversationId, from, text, at, sentBy }))) {
         if (sentBy) await messages.updateOne({ _id, bakeryId }, { $set: { sentBy } })
         return false
       }
-      const fresh = { lastText: text.slice(0, 200), lastAt: at, ...(from === 'customer' ? { customerAt: at, unread: true } : { unread: false }) }
+      const unread = !imported && from === 'customer'
+      const fresh = { lastText: text.slice(0, 200), lastAt: at, unread, ...(from === 'customer' ? { customerAt: at } : {}) }
       if (!existing) {
         const created = await once(conversations.insertOne({
-          _id: conversationId, bakeryId, pageId, channel, customerId, name: '', lastText: fresh.lastText, lastAt: at, customerAt: at,
-          unread: true, manual: false, requestId: '', paymentLink: '',
+          _id: conversationId, bakeryId, pageId, channel, customerId, name: name.slice(0, 120), lastText: fresh.lastText, lastAt: at,
+          customerAt: from === 'customer' ? at : new Date(0),
+          unread, manual: false, requestId: '', paymentLink: '',
         }))
         if (created) return true
       }
+      if (name && !existing?.name) await conversations.updateOne({ _id: conversationId, bakeryId, name: '' }, { $set: { name: name.slice(0, 120) } })
       await conversations.updateOne({ _id: conversationId, bakeryId, lastAt: { $lte: at } }, { $set: fresh })
       if (from === 'customer') await conversations.updateOne({ _id: conversationId, bakeryId, customerAt: { $lt: at } }, { $set: { customerAt: at } })
       return true

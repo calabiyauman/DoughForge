@@ -16,6 +16,8 @@ const UPLOAD_TIMEOUT = 30_000
 export const FACEBOOK_SCOPES = ['pages_show_list', 'pages_read_engagement', 'pages_manage_posts'] as const
 export const MESSAGING_SCOPES = ['pages_messaging', 'pages_manage_metadata', 'instagram_basic', 'instagram_manage_messages', 'business_management'] as const
 export const INSTAGRAM_SCOPES = ['instagram_business_basic'] as const
+// Inbox stores incoming messages, attachments, unsends and Page echoes. Other Messenger fields are left off.
+export const PAGE_WEBHOOK_FIELDS = 'messages,message_echoes'
 
 const PAGE_FIELDS = [
   'id', 'name', 'about', 'description', 'category', 'phone', 'emails', 'website', 'link', 'username',
@@ -56,6 +58,35 @@ export interface PostStats {
   published: boolean
 }
 
+export interface PageThreadMessage {
+  id: string
+  fromId: string
+  text: string
+  attachments: string[]
+  unsupported: boolean
+  at: Date
+}
+
+export interface PageThread {
+  id: string
+  customerId: string
+  name: string
+  messages: PageThreadMessage[]
+  // Graph `after` cursor for older messages in this conversation. Empty when this page is the last.
+  messagesAfter: string
+}
+
+export interface PageConversationList {
+  threads: PageThread[]
+  // Graph `after` cursor for the next page of conversations. Empty when this page is the last.
+  after: string
+}
+
+export interface PageMessageList {
+  messages: PageThreadMessage[]
+  after: string
+}
+
 export interface PageStats {
   followers: number | null
   likes: number | null
@@ -76,6 +107,8 @@ export interface Facebook extends Meta {
   deletePost(postId: string, pageToken: string): Promise<void>
   sendMessage(pageId: string, pageToken: string, recipient: string, message: string): Promise<string>
   customerName(customerId: string, pageToken: string, channel: 'messenger' | 'instagram'): Promise<string>
+  pageConversations(pageId: string, pageToken: string, channel: 'messenger' | 'instagram', pageIds: readonly string[], after?: string): Promise<PageConversationList>
+  pageMessages(threadId: string, pageToken: string, after?: string): Promise<PageMessageList>
 }
 
 export function isFacebook(provider: Meta | null | undefined): provider is Facebook {
@@ -203,6 +236,72 @@ function client(send: typeof fetch, describe: (status: number, body: Json) => Pr
 const count = (value: unknown): number | null => typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : null
 const total = (value: unknown): number | null => count(object(object(value).summary).total_count)
 const isPostId = (value: string) => /^\d{1,30}(_\d{1,30})?$/.test(value)
+const MAX_THREADS = 25
+const MAX_THREAD_MESSAGES = 25
+const MESSAGE_FIELDS = 'id,message,from,created_time,attachments,sticker'
+const THREAD_FIELDS = `id,participants,messages.limit(${MAX_THREAD_MESSAGES}){${MESSAGE_FIELDS}}`
+const isThreadId = (value: string) => /^[A-Za-z0-9._:-]{1,120}$/.test(value)
+const graphCursor = (value: unknown): string => {
+  const cursor = text(value)
+  return cursor && cursor.length <= 500 && !/\s/.test(cursor) ? cursor : ''
+}
+
+function pagingAfter(body: Json): string {
+  const paging = object(body.paging)
+  if (!text(paging.next)) return ''
+  const after = graphCursor(object(paging.cursors).after)
+  if (after) return after
+  try {
+    return graphCursor(new URL(text(paging.next)).searchParams.get('after'))
+  } catch {
+    return ''
+  }
+}
+
+function threadKey(value: string): string {
+  if (!isThreadId(value)) throw new ProviderError('unexpected', 'missing')
+  return value
+}
+
+function nested(value: unknown): Json[] {
+  return Array.isArray(value) ? list(value) : list(object(value).data)
+}
+
+function graphTime(value: unknown): Date {
+  const at = new Date(text(value))
+  return Number.isFinite(at.getTime()) ? at : new Date()
+}
+
+function threadMessage(entry: Json): PageThreadMessage | null {
+  const id = text(entry.id).slice(0, 300)
+  if (!id) return null
+  const attachments = nested(entry.attachments).map(item => text(item.mime_type).split('/')[0] || text(item.type) || 'file')
+    .map(kind => kind.replace(/[^a-z_]/g, '').slice(0, 20) || 'file').slice(0, 5)
+  if (text(entry.sticker) && !attachments.length) attachments.push('image')
+  return {
+    id, fromId: text(object(entry.from).id), text: text(entry.message).slice(0, 8_000), attachments,
+    unsupported: entry.is_unsupported === true, at: graphTime(entry.created_time),
+  }
+}
+
+function asMessages(value: unknown): PageThreadMessage[] {
+  return nested(value).flatMap(item => {
+    const parsed = threadMessage(item)
+    return parsed ? [parsed] : []
+  }).sort((left, right) => left.at.getTime() - right.at.getTime())
+}
+
+function asThread(entry: Json, pageIds: readonly string[]): PageThread | null {
+  const people = nested(entry.participants)
+  const customer = people.find(person => isId(text(person.id)) && !pageIds.includes(text(person.id)))
+  if (!customer) return null
+  const id = text(entry.id).slice(0, 120)
+  return {
+    id: isThreadId(id) ? id : '', customerId: text(customer.id),
+    name: (text(customer.name) || text(customer.username)).trim().slice(0, 120),
+    messages: asMessages(entry.messages), messagesAfter: pagingAfter(object(entry.messages)),
+  }
+}
 
 function postId(value: unknown): string {
   const id = text(value)
@@ -319,7 +418,7 @@ export function facebookOAuth(config: MetaConfig, send: typeof fetch = fetch): F
       return isId(id) ? { id, name: text(linked.username).slice(0, 100) } : null
     },
     async subscribe(pageId, token) {
-      const body = await onPage(`${metaId(pageId)}/subscribed_apps`, token, { subscribed_fields: 'messages,message_echoes' }, 'POST')
+      const body = await onPage(`${metaId(pageId)}/subscribed_apps`, token, { subscribed_fields: PAGE_WEBHOOK_FIELDS }, 'POST')
       if (body.success !== true) throw new ProviderError('unexpected', 'messages')
     },
     async unsubscribe(pageId, token) {
@@ -373,6 +472,31 @@ export function facebookOAuth(config: MetaConfig, send: typeof fetch = fetch): F
       const body = await onPage(metaId(customerId), token, { fields })
       const name = channel === 'instagram' ? text(body.name) || (text(body.username) && `@${text(body.username)}`) : `${text(body.first_name)} ${text(body.last_name)}`
       return name.trim().slice(0, 120)
+    },
+    async pageConversations(pageId, token, channel, pageIds, after) {
+      const cursor = graphCursor(after)
+      const body = await onPage(`${metaId(pageId)}/conversations`, token, {
+        platform: channel === 'instagram' ? 'INSTAGRAM' : 'MESSENGER',
+        fields: THREAD_FIELDS,
+        limit: String(MAX_THREADS),
+        ...(cursor && { after: cursor }),
+      })
+      return {
+        threads: list(body.data).slice(0, MAX_THREADS).flatMap(entry => {
+          const thread = asThread(entry, pageIds)
+          return thread ? [thread] : []
+        }),
+        after: pagingAfter(body),
+      }
+    },
+    async pageMessages(id, token, after) {
+      const cursor = graphCursor(after)
+      const body = await onPage(`${threadKey(id)}/messages`, token, {
+        fields: MESSAGE_FIELDS,
+        limit: String(MAX_THREAD_MESSAGES),
+        ...(cursor && { after: cursor }),
+      })
+      return { messages: asMessages(body.data ?? body), after: pagingAfter(body) }
     },
   }
 }

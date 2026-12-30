@@ -10,6 +10,32 @@ export const FB = metaConfig('facebook', META_ENV)!
 export const IG = metaConfig('instagram', META_ENV)!
 export const IG_ID = '17841405793187219'
 
+const object = (value: unknown): Record<string, unknown> => value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {}
+
+function threadMessages(entry: Record<string, unknown> | undefined): unknown[] {
+  if (!entry) return []
+  if (Array.isArray(entry.messages)) return entry.messages
+  const nested = object(entry.messages).data
+  return Array.isArray(nested) ? nested : []
+}
+
+function pageGraph(all: unknown[], params: URLSearchParams, map: (entry: unknown) => unknown = entry => entry) {
+  const size = 25
+  const start = Math.max(0, Number(params.get('after') || 0) || 0)
+  const data = all.slice(start, start + size).map(map)
+  const next = start + data.length
+  return {
+    data,
+    ...(next < all.length ? { paging: { cursors: { after: String(next) }, next: `https://graph.facebook.com/next?after=${next}` } } : {}),
+  }
+}
+
+function withMessagePage(entry: unknown) {
+  const thread = object(entry)
+  const paged = pageGraph(threadMessages(thread), new URLSearchParams())
+  return { ...thread, messages: paged }
+}
+
 export class FakeMeta {
   calls: { method: string; path: string; params: URLSearchParams; file?: Blob }[] = []
   permissions: string[] = [...FACEBOOK_SCOPES]
@@ -19,6 +45,9 @@ export class FakeMeta {
   fail: { status: number; code: number; subcode?: number } | null = null
   noBio = false
   noComments = false
+  subscribeFail = false
+  subscribed = new Map<string, string>()
+  history: Record<string, unknown[]> = { MESSENGER: [], INSTAGRAM: [] }
   user = '500'
   email = 'pat@example.test'
   emailVerified: boolean | undefined = undefined
@@ -45,6 +74,30 @@ export class FakeMeta {
       if (this.noComments && params.get('fields')?.includes('comments')) return Response.json({ error: { code: 10 } }, { status: 400 })
       return reply({ is_published: true, shares: { count: 2 }, reactions: { summary: { total_count: 12 } }, ...(this.noComments ? {} : { comments: { summary: { total_count: 3 } } }) })
     }
+    if (/^graph\.facebook\.com\/\d+\/conversations$/.test(path)) {
+      const platform = (params.get('platform') ?? 'MESSENGER').toUpperCase()
+      return reply(pageGraph(this.history[platform] ?? [], params, entry => withMessagePage(entry)))
+    }
+    if (/^graph\.facebook\.com\/[A-Za-z0-9._:-]+\/messages$/.test(path) && method === 'GET') {
+      const threadId = path.split('/')[1]
+      const thread = [...(this.history.MESSENGER ?? []), ...(this.history.INSTAGRAM ?? [])].map(object).find(entry => entry.id === threadId)
+      const messages = threadMessages(thread)
+      return reply(pageGraph(messages, params))
+    }
+    if (/^graph\.facebook\.com\/\d+\/subscribed_apps$/.test(path)) {
+      const pageId = path.split('/')[1]
+      if (method === 'POST') {
+        if (this.subscribeFail) return Response.json({ error: { code: 200, message: 'secret detail' } }, { status: 403 })
+        this.subscribed.set(pageId, params.get('subscribed_fields') ?? '')
+        return reply({ success: true })
+      }
+      if (method === 'DELETE') {
+        this.subscribed.delete(pageId)
+        return reply({ success: true })
+      }
+      const fields = this.subscribed.get(pageId)
+      return reply({ data: fields ? [{ id: '1111', subscribed_fields: fields.split(',') }] : [] })
+    }
     switch (path) {
       case 'graph.facebook.com/oauth/access_token':
         return params.get('grant_type') ? reply({ access_token: 'fb-long', expires_in: 60 * 86400 }) : reply({ access_token: 'fb-short' })
@@ -63,7 +116,6 @@ export class FakeMeta {
         return params.get('fields')?.startsWith('instagram')
           ? reply({ instagram_business_account: { id: '7', username: 'flourhouse' } })
           : reply({ id: '900', name: 'Flour House', about: 'Small-batch bread', phone: '+16175550142', link: 'https://www.facebook.com/flourhouse', access_token: 'page-token', followers_count: 340, fan_count: 300 })
-      case 'graph.facebook.com/900/subscribed_apps': return reply({ success: true })
       case 'graph.facebook.com/900/photos': return reply({ id: '4242' })
       case 'graph.facebook.com/900/feed': return reply({ id: `900_${++this.next}` })
       case 'graph.facebook.com/900/messages': return reply({ recipient_id: '1', message_id: `m_out_${++this.next}` })

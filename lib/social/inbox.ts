@@ -5,8 +5,9 @@ import { WorkspaceError, WorkspaceNotFoundError, WorkspaceValidationError } from
 import { locationLabel } from '@/lib/workspace/locations'
 import { calendarDateInTimeZone } from '@/lib/workspace/service'
 import type { ShopRequest } from '@/lib/workspace/types'
+import { importNextConversations, importOlderMessages, inboxHasMore } from './history'
 import { approvalKey, field, onPage, requireApproval, type Social } from './posts'
-import { channelName, paymentLinkOf, REPLY_WINDOW, replyProblem, type ConversationView, type MessageView } from './rules'
+import { channelName, INBOX_PAGE, paymentLinkOf, REPLY_WINDOW, replyProblem, type ConversationView, type MessageView } from './rules'
 import type { Conversation } from './store'
 
 export function conversationView(chat: Conversation): ConversationView {
@@ -23,11 +24,29 @@ export async function ownConversation(social: Social, id: unknown): Promise<Conv
   return chat
 }
 
-export async function listConversations(social: Social): Promise<ConversationView[]> {
-  return (await social.store.conversations(social.bakeryId)).map(conversationView)
+export function inboxPage(value: unknown): number {
+  const page = typeof value === 'number' ? value : typeof value === 'string' ? Number(value) : 0
+  return Number.isInteger(page) && page >= 0 && page <= 10_000 ? page : 0
 }
 
-export async function openConversation(social: Social, id: unknown): Promise<{ conversation: ConversationView; messages: MessageView[] }> {
+export async function listConversations(social: Social): Promise<ConversationView[]> {
+  return (await listInbox(social, 0)).conversations
+}
+
+export async function listInbox(social: Social, page = 0): Promise<{ conversations: ConversationView[]; more: boolean; page: number }> {
+  const skip = page * INBOX_PAGE
+  let stored = await social.store.conversationCount(social.bakeryId)
+  const live = await social.connections.store.get(social.bakeryId, 'facebook', 'live')
+  if (skip >= stored && live?.page && inboxHasMore(stored, Math.max(page - 1, 0), live.page)) {
+    await importNextConversations(social.connections, social.bakeryId, social.actor.userId)
+    stored = await social.store.conversationCount(social.bakeryId)
+  }
+  const current = await social.connections.store.get(social.bakeryId, 'facebook', 'live')
+  const conversations = (await social.store.conversations(social.bakeryId, skip, INBOX_PAGE)).map(conversationView)
+  return { conversations, more: inboxHasMore(stored, page, current?.page), page }
+}
+
+export async function openConversation(social: Social, id: unknown, page = 0): Promise<{ conversation: ConversationView; messages: MessageView[]; older: boolean; newer: boolean }> {
   let chat = await ownConversation(social, id)
   if (chat.unread) {
     await social.store.updateConversation(social.bakeryId, chat._id, { unread: false })
@@ -41,8 +60,20 @@ export async function openConversation(social: Social, id: unknown): Promise<{ c
       chat = { ...chat, name }
     }
   }
-  const lines = await social.store.thread(social.bakeryId, chat._id)
-  return { conversation: conversationView(chat), messages: lines.map(line => ({ id: line._id, from: line.from, text: line.text, at: line.at.toISOString() })) }
+  const skip = page * INBOX_PAGE
+  let stored = await social.store.threadCount(social.bakeryId, chat._id)
+  if (skip >= stored && chat.messagesAfter) {
+    await importOlderMessages(social.connections, social.bakeryId, social.actor.userId, chat)
+    chat = await ownConversation(social, chat._id)
+    stored = await social.store.threadCount(social.bakeryId, chat._id)
+  }
+  const lines = await social.store.thread(social.bakeryId, chat._id, INBOX_PAGE, skip)
+  return {
+    conversation: conversationView(chat),
+    messages: lines.map(line => ({ id: line._id, from: line.from, text: line.text, at: line.at.toISOString() })),
+    older: skip + lines.length < stored || (skip + lines.length >= stored && !!chat.messagesAfter),
+    newer: page > 0,
+  }
 }
 
 export function windowOpen(chat: Pick<Conversation, 'customerAt'>, now = Date.now()): boolean {

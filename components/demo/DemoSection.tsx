@@ -13,13 +13,16 @@ import { KitchenHistory, KitchenIngredients, KitchenRecipes } from '@/components
 import { SalesReport } from '@/components/workspace/SalesReport'
 import { BakeryReport, Recommendations, Today } from '@/components/workspace/WorkspaceOverview'
 import { WorkspaceProductionList } from '@/components/workspace/WorkspaceProductionList'
+import { Inbox } from '@/components/workspace/social/Inbox'
 import { WorkspaceRequestInbox } from '@/components/workspace/WorkspaceRequestInbox'
 import { WorkspaceSalesImport } from '@/components/workspace/WorkspaceSalesImport'
 import type { DemoAssistant as DemoAssistantSession } from '@/lib/demo/assistant'
 import type { DemoView, DemoWorld } from '@/lib/demo/backend'
+import { listDemoInbox } from '@/lib/demo/inbox'
 import { DEMO_ACTOR } from '@/lib/demo/sample'
 import { planningCalendar } from '@/lib/trends/planner'
 import { greeting } from '@/lib/workspace/dailyWork'
+import { locationLabel } from '@/lib/workspace/locations'
 import { labBakery, labStart } from '@/lib/workspace/recipeLabStart'
 import { buildSalesReport } from '@/lib/workspace/salesReport'
 import { DemoAssistant, type DemoChat } from './DemoAssistant'
@@ -55,6 +58,15 @@ export function DemoSection({ section, query, demo: { world, view, assistant }, 
       <div className="card" id="requests">
         <WorkspaceRequestInbox key={revision} requests={snapshot.requests} canWrite canMarkReady emailOn emailResults={emailResults} />
       </div>
+    </>
+    case 'inbox': return <>
+      <Heading>Inbox</Heading>
+      <p>Answer sample Messenger and Instagram messages and turn them into orders. You approve every reply. This demo never connects a Facebook Page or sends a real message.</p>
+      <Inbox
+        bakeryId={world.membership.bakeryId} initial={listDemoInbox(world.inbox)} timeZone={bakery.timezone} today={today} sample
+        products={catalog.map(({ id, name, priceCents }) => ({ id, name, priceCents }))}
+        locations={snapshot.locations.map(location => ({ id: location.id, name: locationLabel(location) }))}
+      />
     </>
     case 'kitchen': return <>
       <Heading>What to make</Heading>
@@ -140,6 +152,11 @@ export function DemoSection({ section, query, demo: { world, view, assistant }, 
     case 'connections': return <>
       <Heading>Connected Accounts</Heading>
       <p>Bring in information from the other tools your bakery uses. This is where each one stands today.</p>
+      <section className="card" aria-label="Inbox">
+        <h2>Messenger and Instagram</h2>
+        <p><strong>Sample inbox</strong></p>
+        <p>This demo shows a made-up inbox with Messenger and Instagram conversations. You can’t connect a Facebook Page here, and no real message is sent. <a href="#inbox">Open Inbox</a></p>
+      </section>
       <section className="card" aria-label="Square">
         <h2>Square</h2>
         <p><strong>In testing</strong></p>

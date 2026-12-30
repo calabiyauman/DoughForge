@@ -1,4 +1,5 @@
 export const MAX_POST_LENGTH = 5_000
+export const INBOX_PAGE = 25
 export const REPLY_WINDOW = 24 * 60 * 60 * 1000
 export const SCHEDULE_MIN = 10 * 60 * 1000
 export const SCHEDULE_MAX = 30 * 24 * 60 * 60 * 1000

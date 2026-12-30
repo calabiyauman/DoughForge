@@ -21,7 +21,7 @@ Added December 29, 2026. Bakery owners can sign in with Facebook, and the same F
 
 ## Customer-facing copy
 
-Sign-in, sign-up, account settings, and the Page picker use short labels only, such as **Continue with Facebook**, **Choose a Page**, and **Connect this Page**. Those screens do not explain sharing, invite rules, token handling, or when a Page is connected. Failed or cancelled sign-in still shows a short error. The implementation rules stay in this file, the code, and the tests. Privacy, terms, and data deletion stay factual for Meta App Review.
+Sign-in, sign-up, account settings, and the Page picker use short labels only, such as **Continue with Facebook**, **Choose the bakery Page**, and **Connect this Page**. Those screens do not explain sharing, invite rules, token handling, or when a Page is connected. Failed or cancelled sign-in still shows a short error. The implementation rules stay in this file, the code, and the tests. Privacy, terms, and data deletion stay factual for Meta App Review.
 
 ## App Review
 

@@ -23,7 +23,7 @@ export const LEGAL: LegalDetails = {
   reviewed: false,
 }
 
-export const PRIVACY_UPDATED = 'December 29, 2026'
+export const PRIVACY_UPDATED = 'December 30, 2026'
 
 export function missingLegalDetails({ businessName, businessNameApproved, contactEmail, effectiveDate, reviewed }: LegalDetails = LEGAL): string[] {
   return [

@@ -14,7 +14,7 @@ Added December 29, 2026. A bakery owner can connect Facebook and Instagram on `/
 | Access lasts | 60 days, then the owner reconnects | 60 days, then the owner reconnects |
 | Disconnecting | DoughForge asks Facebook to remove its access | Instagram has no way for an app to remove itself, so the owner is told where to do it |
 
-The Facebook connection also publishes approved posts and runs the Messenger and Instagram inbox. See [Facebook posts and inbox](facebook-posts-and-inbox.md). The separate Instagram connection is read-only and only imports the profile. The account needs to manage a Facebook Page, or be an Instagram business or creator account.
+The Facebook connection also publishes approved posts and runs the Messenger and Instagram inbox. See [Facebook posts and inbox](facebook-posts-and-inbox.md). Connected Accounts labels that path **Connect Facebook & Instagram**. A bakery still connects the one Page the owner picks. After that pick, DoughForge subscribes that Page to message webhooks. The Meta app webhook URL and field list are set once. The separate Instagram connection is read-only and only imports the profile. The account needs to manage a Facebook Page, or be an Instagram business or creator account.
 
 The same rules as [Square](bakery-connections.md) apply: owners connect, owners and managers import, the owner agrees first and confirms the account afterwards, access keys are encrypted, and one outside account serves one bakery.
 
@@ -66,7 +66,7 @@ Until Meta approves Advanced Access through App Review, only people with a role 
 
 ## Removal requests from Meta
 
-When someone removes DoughForge in their Facebook or Instagram settings, Meta sends a request signed with the app secret. DoughForge checks the signature, deletes that account's connection and keys, and clears the account ID from the connection history. The reply links to `/connection-removed` with a confirmation code. Business details the owner chose to save stay in the bakery until they clear them or ask for deletion.
+When someone removes DoughForge in their Facebook or Instagram settings, Meta sends a request signed with the app secret. DoughForge checks the signature, tries to unsubscribe a connected Facebook Page, deletes that account's connection and keys, and clears the account ID from the connection history. The reply links to `/connection-removed` with a confirmation code. Business details the owner chose to save stay in the bakery until they clear them or ask for deletion.
 
 ## Limits
 

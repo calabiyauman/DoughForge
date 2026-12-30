@@ -12,7 +12,7 @@ import social from './social/social.module.css'
 import styles from './reconnect.module.css'
 import { ReconnectIcon, reconnectDay } from './ReconnectIcon'
 
-type Reply = { url?: string; view?: ConnectionView; revoked?: boolean; previousRevoked?: boolean; stored?: SavedOnConnect; error?: string }
+type Reply = { url?: string; view?: ConnectionView; revoked?: boolean; previousRevoked?: boolean; inboxFailed?: boolean; stored?: SavedOnConnect; error?: string }
 
 const COPY: Record<MetaId, { name: string; reads: string; remove: string; needs: string }> = {
   facebook: {
@@ -150,9 +150,10 @@ export function MetaConnection({ provider, view, result, timeZone }: { provider:
   }
 
   const connect = () => act('start', ({ url }) => window.location.assign(String(url)))
-  const confirm = () => act('confirm', ({ view: next, previousRevoked, stored }) => show(
-    next, `${storedMessage(name, stored)}${previousRevoked ? '' : ` Remove DoughForge from the previous ${name} account’s settings too.`}`,
-  ))
+  const confirm = () => act('confirm', ({ view: next, previousRevoked, stored, inboxFailed }) => {
+    show(next, `${storedMessage(name, stored)}${previousRevoked ? '' : ` Remove DoughForge from the previous ${name} account’s settings too.`}`)
+    if (inboxFailed) setError('Messages aren’t arriving. Reconnect Facebook.')
+  })
   const cancel = () => act('cancel', ({ view: next, revoked }) => show(next, revoked ? 'Nothing was connected.' : `Nothing was connected. ${notRevoked}`))
   const disconnect = () => act('disconnect', ({ view: next, revoked }) => show(
     next, revoked ? `${name} is disconnected and our access has ended. Details added to Business details are still there.` : `${name} is disconnected. ${notRevoked}`,
@@ -165,7 +166,7 @@ export function MetaConnection({ provider, view, result, timeZone }: { provider:
 
   return (
     <section className="card" id={provider} aria-label={name}>
-      <h2 ref={heading} tabIndex={-1}>{facebook ? 'Facebook Page' : name}</h2>
+      <h2 ref={heading} tabIndex={-1}>{facebook ? 'Facebook & Instagram' : name}</h2>
       <p><strong>{stateLabel(state)}</strong>{current.accountName && state !== 'confirm' && !page ? ` · ${current.accountName}` : ''}</p>
       {page && state !== 'confirm' ? (
         <div className={social.identity}>
@@ -173,7 +174,7 @@ export function MetaConnection({ provider, view, result, timeZone }: { provider:
           <div>
             <strong>{page.name}</strong>
             <div className="muted">
-              {page.messaging ? `Messenger inbox on${page.instagramId ? ` · Instagram ${page.instagramName ? `@${page.instagramName}` : 'inbox on'}` : ''}` : 'Messaging is off. Reconnect and allow messages to use the inbox.'}
+              {page.messaging ? `Messenger inbox on${page.instagramId ? ` · Instagram ${page.instagramName ? `@${page.instagramName}` : 'inbox on'}` : ''}` : 'Inbox off. Reconnect Facebook.'}
             </div>
           </div>
         </div>
@@ -190,10 +191,10 @@ export function MetaConnection({ provider, view, result, timeZone }: { provider:
 
       {state === 'confirm' && pending?.pages ? (
         <div>
-          <h3>Choose a Page</h3>
+          <h3>Choose the bakery Page</h3>
           {pending.pages.length ? (
             <>
-              <fieldset className={social.picker} aria-label="Facebook Pages you manage">
+              <fieldset className={social.picker} aria-label="Choose the bakery Page">
                 {pending.pages.map(choice => (
                   <label key={choice.id} className={social.choice}>
                     <input type="radio" name="facebook-page" value={choice.id} checked={pageId === choice.id} disabled={busy} onChange={() => setPageId(choice.id)} />
@@ -226,7 +227,7 @@ export function MetaConnection({ provider, view, result, timeZone }: { provider:
             <ul>
               <li><strong>We read</strong> {reads}</li>
               <li><strong>We post only what you approve.</strong> You review the exact text and photo, then click Publish or Schedule.</li>
-              <li><strong>Messages:</strong> if you allow it, new Messenger and linked Instagram messages appear in your DoughForge inbox. AI can draft a reply, and nothing is sent until you approve it.</li>
+              <li><strong>Messages:</strong> if you allow it, Messenger and linked Instagram conversations appear in your DoughForge inbox. AI can draft a reply, and nothing is sent until you approve it.</li>
               <li><strong>We store</strong> the Page you pick, its details, an encrypted access key, the posts you publish here and your inbox messages. We fill in empty fields in Business details. Your address is added only if you choose to import it.</li>
               <li><strong>How long:</strong> until you disconnect. You’ll reconnect every 60 days, and we’ll remind you a week before. A record of connecting is kept for 24 months.</li>
             </ul>
@@ -242,7 +243,7 @@ export function MetaConnection({ provider, view, result, timeZone }: { provider:
             <span>I’m allowed to share this {name} account’s data, and I agree to DoughForge storing it as described here.</span>
           </label>
           <p>
-            <button type="button" disabled={busy || !consent} onClick={connect}>{reconnecting ? `Reconnect ${facebook ? 'Facebook Page' : name}` : `Connect ${facebook ? 'Facebook Page' : name}`}</button>
+            <button type="button" disabled={busy || !consent} onClick={connect}>{reconnecting ? `Reconnect ${facebook ? 'Facebook & Instagram' : name}` : `Connect ${facebook ? 'Facebook & Instagram' : name}`}</button>
             {early ? <> <button type="button" className="secondary" disabled={busy} onClick={() => setEarly(false)}>Not now</button></> : null}
           </p>
         </div>
@@ -253,7 +254,7 @@ export function MetaConnection({ provider, view, result, timeZone }: { provider:
         <p>Review or refresh your {name} details in <a href="/workspace/settings">Business details</a>.</p>
       ) : null}
       {state === 'connected' && canManage && !early && reconnect?.state === 'soon' ? (
-        <p><button type="button" disabled={busy} onClick={() => setEarly(true)}>Reconnect {name} now</button></p>
+        <p><button type="button" disabled={busy} onClick={() => setEarly(true)}>Reconnect {facebook ? 'Facebook & Instagram' : name} now</button></p>
       ) : null}
       {state === 'connected' && facebook && canManage ? (
         <p><a href="/workspace/facebook">Write a Facebook post</a>{page?.messaging ? <> · <a href="/workspace/inbox">Open inbox</a></> : null}</p>
@@ -267,7 +268,7 @@ export function MetaConnection({ provider, view, result, timeZone }: { provider:
             <button type="button" disabled={busy} onClick={disconnect}>{busy ? 'Disconnecting…' : 'Yes, disconnect'}</button>{' '}
             <button type="button" className="secondary" disabled={busy} onClick={() => setLeaving(false)}>Keep connected</button>
           </div>
-        ) : <p><button type="button" className="secondary" disabled={busy} onClick={() => setLeaving(true)} aria-label={`Disconnect ${name}`}>Disconnect</button></p>
+        ) : <p><button type="button" className="secondary" disabled={busy} onClick={() => setLeaving(true)} aria-label={`Disconnect ${facebook ? 'Facebook & Instagram' : name}`}>Disconnect</button></p>
       ) : null}
     </section>
   )

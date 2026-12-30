@@ -257,7 +257,7 @@ async function releasePage(connections: Connections, record: ConnectionRecord, u
   const { page } = record
   if (!page) return
   const facebook = connections.providers.facebook
-  if (unsubscribe && page.messaging && isFacebook(facebook)) {
+  if (unsubscribe && isFacebook(facebook)) {
     const tokens = connections.vault?.open(pageOwner(record, page.id), page.tokens)
     if (tokens) await facebook.unsubscribe(page.id, tokens.accessToken).catch(() => undefined)
   }
@@ -266,7 +266,7 @@ async function releasePage(connections: Connections, record: ConnectionRecord, u
 
 export async function confirmConnection(
   workspace: WorkspaceStore, connections: Connections, actor: WorkspaceActor, provider: ProviderId, input: { bakeryId?: string; connectionId: string; pageId?: string },
-): Promise<{ previousRevoked: boolean }> {
+): Promise<{ previousRevoked: boolean; inboxFailed?: boolean }> {
   const { bakeryId } = await requireConnectionRole(workspace, actor, input.bakeryId, 'manage-connections')
   available(connections, provider)
   const { store } = connections
@@ -293,8 +293,15 @@ export async function confirmConnection(
       await releasePage(connections, previous, true)
       await connections.social?.clear(bakeryId)
     }
+    let inboxFailed = false
     if (facebook && chosen?.canMessage) {
-      chosen.page.messaging = await facebook.subscribe(chosen.page.id, chosen.token).then(() => true, () => false)
+      try {
+        await facebook.subscribe(chosen.page.id, chosen.token)
+        chosen.page.messaging = true
+      } catch {
+        chosen.page.messaging = false
+        inboxFailed = true
+      }
     } else if (facebook && chosen && samePage && previous?.page?.messaging) {
       await facebook.unsubscribe(chosen.page.id, chosen.token).catch(() => undefined)
     }
@@ -309,7 +316,7 @@ export async function confirmConnection(
       previousRevoked = await endAccess(connections, previous)
       await store.releaseAccount(previous, bakeryId)
     }
-    return { value: { previousRevoked }, detail: { revoked: previousRevoked } }
+    return { value: { previousRevoked, ...(inboxFailed && { inboxFailed: true }) }, detail: { revoked: previousRevoked } }
   })
 }
 
@@ -392,7 +399,7 @@ export async function removeMetaAccount(connections: Connections, provider: Meta
   const records = await store.forAccount(provider, accountId)
   for (const record of records) {
     await audited(connections, record, 'disconnect', null, async () => {
-      await releasePage(connections, record, false)
+      await releasePage(connections, record, true)
       await store.releaseAccount(record, record.bakeryId)
       await store.remove(record)
       if (provider === 'facebook' && record.status !== 'pending') await connections.social?.clear(record.bakeryId)

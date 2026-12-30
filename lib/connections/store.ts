@@ -47,8 +47,8 @@ export function connectionStore(db: Db) {
     get: (bakeryId: string, provider: ProviderId, slot: 'live' | 'pending') => records.findOne({ _id: connectionKey(bakeryId, provider, slot), bakeryId }),
     list: (bakeryId: string) => records.find({ bakeryId }).sort({ _id: 1 }).toArray(),
     forAccount: (provider: ProviderId, accountId: string) => records.find({ provider, accountId }).toArray(),
-    forPage: (id: string) => records.findOne({ provider: 'facebook', 'page.id': id }),
-    forInstagram: (id: string) => records.findOne({ provider: 'facebook', 'page.instagramId': id }),
+    forPage: (id: string) => records.findOne({ provider: 'facebook', status: 'active', 'page.id': id }),
+    forInstagram: (id: string) => records.findOne({ provider: 'facebook', status: 'active', 'page.instagramId': id }),
     // Includes refused connections until their access runs out, so one bad day on either side can recover.
     due: (refreshedBefore: Date, now: Date) => records.find({
       status: { $in: ['active', 'needs-reconnecting'] }, refreshedAt: { $lt: refreshedBefore }, expiresAt: { $gt: now },

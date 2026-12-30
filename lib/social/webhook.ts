@@ -22,7 +22,7 @@ export function sameSecret(given: string, expected: string): boolean {
   return !!expected && timingSafeEqual(hash(given), hash(expected))
 }
 
-function messageText(message: Json, channel: Channel): string {
+export function messageText(message: Json, channel: Channel): string {
   const words = text(message.text).slice(0, 8_000)
   const kinds = list(message.attachments).map(entry => text(entry.type).replace(/[^a-z_]/g, '').slice(0, 20) || 'file').slice(0, 5)
   const app = channel === 'instagram' ? 'Instagram' : 'Messenger'
@@ -44,7 +44,9 @@ export async function receiveMetaEvents(connections: Connections, raw: string): 
     if (!account) continue
     if (!seen.has(account)) seen.set(account, await (channel === 'messenger' ? connections.store.forPage(account) : connections.store.forInstagram(account)))
     const record = seen.get(account)
-    if (!record?.page?.messaging || record.status !== 'active' || reconnectBy(record).getTime() <= Date.now()) continue
+    if (!record?.page) continue
+    const owned = channel === 'messenger' ? record.page.id === account : record.page.instagramId === account
+    if (!owned || !record.page.messaging || record.status !== 'active' || reconnectBy(record).getTime() <= Date.now()) continue
     for (const event of list(entry.messaging).slice(0, 100)) {
       const message = object(event.message)
       const mid = text(message.mid).slice(0, 300)
