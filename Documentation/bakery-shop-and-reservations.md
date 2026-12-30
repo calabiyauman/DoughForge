@@ -8,6 +8,8 @@ This work does not change a live bakery website or live bakery production system
 
 - `/shop` sample request shop that works without sign-in. It uses the demo bakery, Sample Street Bakery in the made-up town of Exampleville, and every button says “Add to request”. Its three sample photos still load from another bakery's website
 - `/shop/[slug]` live bakery shop after onboarding
+- `/shop/[slug]/order/[token]` order status page, offered when the bakery saved [Venmo or Cash App](venmo-cash-app-payments.md). Payment links appear there only after confirmation
+- Open shops show a [Messenger chat button](shop-messenger-chat.md) when the bakery's Facebook Page has messaging on
 - Requests need a real calendar date that meets item lead time and the shop earliest-request date in the bakery timezone
 - When a bakery has more than one location, requests must include a public location ID
 - Duplicate line items in one request are combined before the capacity check

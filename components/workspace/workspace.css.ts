@@ -29,6 +29,9 @@ body:has(.ws),body:has(.df-shell){margin:0;background:#fbfaf6;color:#202435}
 .ws .order-email dd{margin:0}
 .ws .order-email .order-email-text{white-space:pre-wrap;margin:0;color:#202435;border-top:1px solid #e4e2d8;padding-top:10px}
 .ws .email-actions{display:flex;flex-wrap:wrap;gap:10px;margin:10px 0}
+.ws .payment-links{margin:10px 0}
+.ws .payment-links .buttons{margin:4px 0 8px}
+.ws .payment-links p:empty{display:none}
 .ws ul{padding-left:18px}
 .ws .checklist{padding-left:18px}
 .ws .thumb{width:56px;height:56px;object-fit:cover;border-radius:8px;margin-right:8px;vertical-align:middle}

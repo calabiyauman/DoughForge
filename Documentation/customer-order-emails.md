@@ -25,7 +25,7 @@ All bakeries share one sender. Replies go to the bakery's own business email fro
 
 ## What the email says
 
-Bakery name, customer name, short order reference, items and quantities, date, and pickup location. Delivery orders say “ready for local delivery”. It never includes prices, payment status, phone numbers or order notes, and has no marketing.
+Bakery name, customer name, short order reference, items and quantities, date, and pickup location. Delivery orders say “ready for local delivery”. It never includes phone numbers or order notes, and has no marketing. It includes no prices or payment status, with one exception: if the bakery saved [Venmo or Cash App](venmo-cash-app-payments.md), the confirmation email adds the amount due, those payment links and the order status link.
 
 Customers type their own names, so a name that looks like a link or contact is replaced with “Hello,”. HTML is escaped, line breaks can't reach the subject or addresses, and a plain-text version is always included.
 

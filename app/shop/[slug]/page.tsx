@@ -5,6 +5,8 @@ import { AppChrome } from '@/components/brand/AppChrome'
 import { PublicClosedLink } from '@/components/brand/PublicClosedLink'
 import { ShopClient } from '@/components/shop/ShopClient'
 import { shopStyles } from '@/components/shop/shop.css'
+import { bakeryConnections } from '@/lib/connections/server'
+import { publicChatLinks } from '@/lib/social/chat'
 import { isWorkspaceConfigured } from '@/lib/workspace/config'
 import { getMongoWorkspaceStore } from '@/lib/workspace/mongoStore'
 import { getPublicBakeryAdsTags, getPublicStorefront } from '@/lib/workspace/service'
@@ -34,12 +36,15 @@ export default async function BakeryShopPage({ params }: { params: { slug: strin
     const slug = parseStorefrontSlug(params.slug)
     const store = await getMongoWorkspaceStore()
     const storefront = await getPublicStorefront(store, slug)
-    const adsTags = await getPublicBakeryAdsTags(store, slug, 'shop')
+    const [adsTags, chat] = await Promise.all([
+      getPublicBakeryAdsTags(store, slug, 'shop'),
+      publicChatLinks(store, bakeryConnections, slug, 'shop'),
+    ])
     return (
       <>
         <FirstPartyAnalyticsBeacon path={`/shop/${slug}`} surface="shop" slug={slug} />
         <BakeryAdsTags slug={slug} tags={adsTags} />
-        <ShopClient storefront={storefront} slug={slug} />
+        <ShopClient storefront={storefront} slug={slug} chat={chat} />
       </>
     )
   } catch (error) {

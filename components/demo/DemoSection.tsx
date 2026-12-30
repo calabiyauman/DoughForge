@@ -20,6 +20,7 @@ import type { DemoAssistant as DemoAssistantSession } from '@/lib/demo/assistant
 import type { DemoView, DemoWorld } from '@/lib/demo/backend'
 import { listDemoInbox } from '@/lib/demo/inbox'
 import { DEMO_ACTOR } from '@/lib/demo/sample'
+import { PAYMENT_SERVICES } from '@/lib/payments/handles'
 import { planningCalendar } from '@/lib/trends/planner'
 import { greeting } from '@/lib/workspace/dailyWork'
 import { locationLabel } from '@/lib/workspace/locations'
@@ -63,7 +64,7 @@ export function DemoSection({ section, query, demo: { world, view, assistant }, 
       <Heading>Inbox</Heading>
       <p>Sample conversations</p>
       <Inbox
-        bakeryId={world.membership.bakeryId} initial={listDemoInbox(world.inbox)} timeZone={bakery.timezone} today={today} sample
+        bakeryId={world.membership.bakeryId} initial={listDemoInbox(world.inbox)} timeZone={bakery.timezone} today={today} sample payWith={PAYMENT_SERVICES}
         products={catalog.map(({ id, name, priceCents }) => ({ id, name, priceCents }))}
         locations={snapshot.locations.map(location => ({ id: location.id, name: locationLabel(location) }))}
       />

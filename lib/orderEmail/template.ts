@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto'
 import { customerName } from '@/lib/assistant/domain'
+import { dueLabel, paymentMoney, type OrderPayment } from '@/lib/payments/handles'
 import { orderReference } from '@/lib/workspace/orderReference'
 import type { Location, ShopRequest } from '@/lib/workspace/types'
 import type { EmailKind } from './types'
@@ -32,10 +33,27 @@ function headline(kind: EmailKind, bakery: string, order: ShopRequest): { subjec
   }
 }
 
-// Only what the saved order says. No prices or payment status, because DoughForge
-// takes no payments and an amount could read as a bill or a receipt.
-export function composeOrderEmail(kind: EmailKind, { order, bakeryName, location, from, replyTo }: {
+type EmailPayment = OrderPayment & { statusUrl?: string | null }
+
+// Only for a bakery that saved Venmo or Cash App. Every link here was built on the server.
+function paymentBlock({ kind, amountCents, links, statusUrl }: EmailPayment) {
+  const heading = `${dueLabel(kind)}: ${paymentMoney(amountCents)}`
+  const rows = [
+    ...links.map(({ name, handle, url }) => ({ label: `Pay with ${name} (${handle})`, url })),
+    ...(statusUrl ? [{ label: 'Order status', url: statusUrl }] : []),
+  ]
+  return {
+    text: [heading, ...rows.map(({ label, url }) => `${label}: ${url}`)].join('\n'),
+    html: [escapeHtml(heading), ...rows.map(({ label, url }) => `<a href="${escapeHtml(url)}">${escapeHtml(label)}</a>`)].join('<br>'),
+  }
+}
+
+// Only what the saved order says. Unless the bakery saved Venmo or Cash App there are no
+// prices or payment status, because DoughForge takes no payments and an amount could read
+// as a bill or a receipt.
+export function composeOrderEmail(kind: EmailKind, { order, bakeryName, location, from, replyTo, payment }: {
   order: ShopRequest; bakeryName: string; location: Location | null; from: string; replyTo: string | null
+  payment?: EmailPayment | null
 }) {
   const bakery = oneLine(bakeryName)
   const { subject, opening } = headline(kind, bakery, order)
@@ -44,15 +62,18 @@ export function composeOrderEmail(kind: EmailKind, { order, bakeryName, location
   const date = new Date(`${order.preferredDate}T12:00:00Z`)
     .toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' })
   const place = [order.locationName || location?.name, location?.city, location?.region].flatMap(part => part ? [oneLine(part)] : []).join(', ')
-  const text = [
-    name ? `Hi ${name},` : 'Hello,',
-    opening,
-    [`${order.fulfillment === 'pickup' ? 'Pickup' : 'Local delivery'}: ${date}`, ...(place ? [`Location: ${place}`] : [])].join('\n'),
-    ['Items:', ...order.items.map(item => `${item.quantity} × ${oneLine(item.name)}`)].join('\n'),
-    replyTo ? `Questions? Reply to this email to reach ${bakery}.` : `Questions? Contact ${bakery} directly. Replies to this email may not reach the bakery.`,
-  ].join('\n\n')
+  const plain = (part: string) => ({ text: part, html: escapeHtml(part).replace(/\n/g, '<br>') })
+  const parts = [
+    plain(name ? `Hi ${name},` : 'Hello,'),
+    plain(opening),
+    plain([`${order.fulfillment === 'pickup' ? 'Pickup' : 'Local delivery'}: ${date}`, ...(place ? [`Location: ${place}`] : [])].join('\n')),
+    plain(['Items:', ...order.items.map(item => `${item.quantity} × ${oneLine(item.name)}`)].join('\n')),
+    ...(payment ? [paymentBlock(payment)] : []),
+    plain(replyTo ? `Questions? Reply to this email to reach ${bakery}.` : `Questions? Contact ${bakery} directly. Replies to this email may not reach the bakery.`),
+  ]
+  const text = parts.map(part => part.text).join('\n\n')
   const html = `<div style="font-family:Arial,sans-serif;font-size:16px;line-height:1.5;color:#202435">${
-    text.split('\n\n').map(part => `<p>${escapeHtml(part).replace(/\n/g, '<br>')}</p>`).join('')}</div>`
+    parts.map(part => `<p>${part.html}</p>`).join('')}</div>`
   const message = { from, to: order.email, replyTo, subject, text, html }
   return { ...message, fingerprint: createHash('sha256').update(JSON.stringify(message)).digest('hex') }
 }

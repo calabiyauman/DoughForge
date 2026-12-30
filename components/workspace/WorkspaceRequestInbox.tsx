@@ -3,7 +3,9 @@
 import { useState, type ReactNode } from 'react'
 import { useWorkspaceBackend } from '@/components/workspace/backend'
 import { OrderEmailPreview } from '@/components/workspace/OrderEmailPreview'
+import { PaymentLinks } from '@/components/workspace/PaymentLinks'
 import { emailKind, type EmailKind, type EmailPreview, type EmailStatus } from '@/lib/orderEmail/types'
+import type { StaffPayment } from '@/lib/payments/handles'
 import { friendlyDate } from '@/lib/workspace/calendarDate'
 import { orderReference } from '@/lib/workspace/orderReference'
 import type { FulfillmentType, RequestStatus, ShopRequest } from '@/lib/workspace/types'
@@ -74,9 +76,10 @@ type InboxProps = {
   canMarkReady: boolean
   emailOn: boolean
   emailResults: Record<string, EmailStatus>
+  payments?: Record<string, StaffPayment>
 }
 
-export function WorkspaceRequestInbox({ requests, canWrite, canMarkReady, emailOn, emailResults }: InboxProps) {
+export function WorkspaceRequestInbox({ requests, canWrite, canMarkReady, emailOn, emailResults, payments = {} }: InboxProps) {
   const { request: call, refresh } = useWorkspaceBackend()
   const [items, setItems] = useState(requests)
   const [error, setError] = useState('')
@@ -200,6 +203,7 @@ export function WorkspaceRequestInbox({ requests, canWrite, canMarkReady, emailO
             ${(request.estimatedSubtotalCents / 100).toFixed(2)}
             {request.notes ? <><br /><span className="muted">{request.notes}</span></> : null}
             {emailLine(request)}
+            {payments[request.id] ? <PaymentLinks {...payments[request.id]} /> : null}
             {review?.id === request.id ? reviewPanel(review) : available(request).length > 0 ? (
               <div className="email-actions">
                 {available(request).map((action) => (

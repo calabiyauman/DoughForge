@@ -45,12 +45,14 @@ The list starts with 25 conversations and loads the next 25 as the owner scrolls
 
 - **Suggest a reply** asks OpenAI for a draft using the recent messages, menu, prices, lead times and remaining capacity. It uses the bakery's assistant budget. The suggestion appears above the reply box. Tap it to fill the box. Nothing is sent.
 - **Take over** turns suggestions off for that conversation.
-- The owner can add their own deposit or payment link to the reply. DoughForge doesn't process customer payments.
+- The owner can add their own deposit or payment link to the reply. If the bakery saved [Venmo or Cash App](venmo-cash-app-payments.md), **Add payment link** inserts that link with an optional amount. DoughForge doesn't process customer payments.
 - The owner types a reply or taps a suggestion, then **Send**. That sends the reply as a response, only within 24 hours of the customer's last message. Nothing is sent until the owner presses Send.
 - **Create order** adds a request to Requests and pickups. Email is optional for these orders. Importing a conversation does not create an order.
 - Attachments are noted in the thread and viewed in Messenger or Instagram. A message the customer unsends is removed.
 
 Only the bakery owner can post or use the inbox.
+
+While messaging is on, the public shop and site show a [chat button](shop-messenger-chat.md) that opens Messenger with this Page.
 
 The public demo at `/demo` has Orders → Inbox with made-up conversations. Suggested replies there are sample text and appear above the reply box. Sending a reply stays in the visitor's tab and appears in the sample thread. The demo does not pretend a real Facebook message arrived. See [Public demo and early access](public-demo-and-early-access.md).
 

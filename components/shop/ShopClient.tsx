@@ -2,7 +2,9 @@
 
 import { FormEvent, useMemo, useState } from 'react'
 import { AppChrome } from '@/components/brand/AppChrome'
+import { ChatBubble, ChatOpener } from '@/components/shop/ChatBubble'
 import { shopStyles } from '@/components/shop/shop.css'
+import { SAMPLE_CHAT, type ChatLink } from '@/lib/social/chatLinks'
 import type { FulfillmentType, PublicCatalogItem, PublicStorefront } from '@/lib/workspace/types'
 
 interface CartLine {
@@ -23,11 +25,14 @@ export function ShopClient({
   storefront,
   slug,
   demo = false,
+  chat = [],
 }: {
   storefront: PublicStorefront
   slug?: string
   demo?: boolean
+  chat?: ChatLink[]
 }) {
+  const chatLinks = demo ? SAMPLE_CHAT : chat
   const [category, setCategory] = useState('all')
   const [occasion, setOccasion] = useState('all')
   const [fulfillmentFilter, setFulfillmentFilter] = useState('all')
@@ -41,6 +46,7 @@ export function ShopClient({
   const [notes, setNotes] = useState('')
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
+  const [statusPath, setStatusPath] = useState('')
   const [pending, setPending] = useState(false)
 
   const categories = useMemo(() => ['all', ...new Set(storefront.catalog.map((item) => item.category).filter(Boolean))], [storefront.catalog])
@@ -70,6 +76,7 @@ export function ShopClient({
     event.preventDefault()
     setError('')
     setSuccess('')
+    setStatusPath('')
     if (!fulfillment) {
       setError('Choose pickup or local delivery.')
       return
@@ -107,6 +114,7 @@ export function ShopClient({
     setSuccess(payload.request?.status === 'waitlisted'
       ? 'This date is at capacity, so the request was waitlisted. The bakery will follow up if space opens. No payment was taken.'
       : 'Request sent. The bakery will confirm availability and pricing. No payment was taken.')
+    setStatusPath(typeof payload.statusPath === 'string' ? payload.statusPath : '')
     setCart([])
   }
 
@@ -207,10 +215,13 @@ export function ShopClient({
             <label htmlFor="shop-request-notes">Flavor, colors, message and size<textarea id="shop-request-notes" value={notes} onChange={(event) => setNotes(event.target.value)} placeholder="Chocolate, pink and white, “Happy birthday Sam”, serves 12. Add any allergies." /></label>
             {error ? <p className="error" role="alert">{error}</p> : null}
             {success ? <p className="ok" role="status">{success}</p> : null}
+            {statusPath ? <a className="shop-action" href={statusPath}>View order status</a> : null}
             <button type="submit" disabled={pending || cart.length === 0}>{pending ? 'Sending…' : 'Request this order'}</button>
+            {chatLinks.length ? <ChatOpener /> : null}
           </form>
         </div>
       </main>
+      <ChatBubble name={storefront.bakery.name} links={chatLinks} sample={demo} avoid="form.request" />
     </AppChrome>
   )
 }

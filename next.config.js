@@ -14,6 +14,16 @@ const nextConfig = {
         { key: 'X-Frame-Options', value: 'DENY' },
       ],
     }, {
+      // The address itself opens the order, so keep it out of search, caches and referrers.
+      source: '/shop/:slug/order/:token',
+      headers: [
+        { key: 'Content-Security-Policy', value: "frame-ancestors 'none'" },
+        { key: 'X-Frame-Options', value: 'DENY' },
+        { key: 'X-Robots-Tag', value: 'noindex, nofollow' },
+        { key: 'Referrer-Policy', value: 'no-referrer' },
+        { key: 'Cache-Control', value: 'private, no-store' },
+      ],
+    }, {
       source: '/admin/:path*',
       headers: [
         { key: 'Content-Security-Policy', value: "frame-ancestors 'none'" },

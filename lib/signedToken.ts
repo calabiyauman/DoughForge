@@ -1,7 +1,7 @@
 import { createHmac, timingSafeEqual } from 'node:crypto'
 
 // What a link lets its holder do. A token made for one never works for another.
-export type TokenPurpose = 'unsubscribe' | 'demo-booking' | 'demo-invitation' | 'demo-manage'
+export type TokenPurpose = 'unsubscribe' | 'demo-booking' | 'demo-invitation' | 'demo-manage' | 'order-status'
 
 function signature(secret: string, purpose: TokenPurpose, payload: string): Buffer {
   return createHmac('sha256', secret).update(`${purpose}:${payload}`).digest()

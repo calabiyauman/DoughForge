@@ -11,7 +11,7 @@ import { applyInventoryDelta, STOCK_CHANGED } from '@/lib/workspace/inventory'
 import { reconcileLocations } from '@/lib/workspace/locations'
 import { DEFAULT_BAKERY_ADS, defaultStorefront, normalizeBakery, normalizeCatalogItem, normalizeShopRequest, PRODUCT_CHANGED } from '@/lib/workspace/profile'
 import { OWNER_ONLY_COLLECTIONS, TENANT_COLLECTIONS } from '@/lib/workspace/tenantCollections'
-import type { AdSpendRecord, AiContextImportRecord, AnalyticsEvent, Bakery, BakeryAdsSettings, BakeryTenantRestoreSnapshot, Campaign, CampaignPlan, CatalogItem, CatalogItemInput, CatalogPhoto, CatalogPhotoUpload, Idea, Ingredient, IngredientInput, InventoryEvent, Invoice, Location, Membership, OnboardingInput, Recipe, ReminderAnswer, RequestStatus, SalesRow, ShopRequest, StorefrontSettings } from '@/lib/workspace/types'
+import type { AdSpendRecord, AiContextImportRecord, AnalyticsEvent, Bakery, BakeryAdsSettings, BakeryPaymentHandles, BakeryTenantRestoreSnapshot, Campaign, CampaignPlan, CatalogItem, CatalogItemInput, CatalogPhoto, CatalogPhotoUpload, Idea, Ingredient, IngredientInput, InventoryEvent, Invoice, Location, Membership, OnboardingInput, Recipe, ReminderAnswer, RequestStatus, SalesRow, ShopRequest, StorefrontSettings } from '@/lib/workspace/types'
 
 type BakeryDoc = Bakery & { _id: string; businessSettings?: unknown; bakerySpecialties?: unknown; setupGuide?: unknown; googlePlaceId?: unknown }
 type MembershipDoc = Membership & { _id: string }
@@ -223,6 +223,14 @@ export class MongoWorkspaceStore implements WorkspaceStore {
 
   async setBakeryLogo(bakeryId: string, logoId: string, now: string) {
     await this.collection('bakeries').updateOne({ id: bakeryId }, { $set: { logoId, updatedAt: now } })
+  }
+
+  async setBakeryPayments(bakeryId: string, payments: BakeryPaymentHandles, now: string) {
+    await completeWrite(this.collection('bakeries').updateOne({ id: bakeryId }, { $set: { payments, updatedAt: now } }))
+  }
+
+  async setBakeryChatButton(bakeryId: string, on: boolean, now: string) {
+    await completeWrite(this.collection('bakeries').updateOne({ id: bakeryId }, { $set: { chatButton: on, updatedAt: now } }))
   }
 
   async updateBakeryAds(bakeryId: string, ads: BakeryAdsSettings, now: string) {

@@ -2,7 +2,9 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useWorkspaceBackend } from '@/components/workspace/backend'
+import { paymentServiceName, type PaymentService } from '@/lib/payments/handles'
 import { channelName, paymentLinkOf, replyProblem, type ConversationView, type MessageView } from '@/lib/social/rules'
+import { typedCents } from '@/lib/workspace/typedNumber'
 import { messageOf, newKey, when } from './helpers'
 import styles from './social.module.css'
 
@@ -54,9 +56,10 @@ function initials(name: string): string {
   return ((parts[0]?.[0] ?? '') + (parts[1]?.[0] ?? '')).toUpperCase() || '?'
 }
 
-export function Inbox({ bakeryId, initial, more: initialMore = false, products, locations, today, timeZone, sample }: {
+export function Inbox({ bakeryId, initial, more: initialMore = false, products, locations, today, timeZone, sample, payWith = [] }: {
   bakeryId: string; initial: ConversationView[]; more?: boolean; products: InboxProduct[]; locations: InboxLocation[]; today: string; timeZone: string
   sample?: boolean
+  payWith?: readonly PaymentService[]
 }) {
   const { request } = useWorkspaceBackend()
   const [conversations, setConversations] = useState(initial)
@@ -233,7 +236,7 @@ export function Inbox({ bakeryId, initial, more: initialMore = false, products, 
         {loadingMore ? <p className={styles.empty}>Loading</p> : null}
       </section>
       {opened ? (
-        <Conversation key={opened.conversation.id} bakeryId={bakeryId} opened={opened} live={live} products={products} locations={locations} today={today} timeZone={timeZone} sample={sample}
+        <Conversation key={opened.conversation.id} bakeryId={bakeryId} opened={opened} live={live} products={products} locations={locations} today={today} timeZone={timeZone} sample={sample} payWith={payWith}
           known={remember}
           updated={updated} removed={id => { openId.current = ''; known.current = []; setOpened(null); setThreadOpen(false); setConversations(current => current.filter(chat => chat.id !== id)) }}
           back={() => setThreadOpen(false)} />
@@ -242,9 +245,10 @@ export function Inbox({ bakeryId, initial, more: initialMore = false, products, 
   )
 }
 
-function Conversation({ bakeryId, opened, live, products, locations, today, timeZone, sample, known, updated, removed, back }: {
+function Conversation({ bakeryId, opened, live, products, locations, today, timeZone, sample, payWith, known, updated, removed, back }: {
   bakeryId: string; opened: Opened; live: LivePatch | null; products: InboxProduct[]; locations: InboxLocation[]; today: string; timeZone: string
   sample?: boolean
+  payWith: readonly PaymentService[]
   known: (ids: string[]) => void
   updated: (data: Opened) => void; removed: (id: string) => void; back: () => void
 }) {
@@ -252,6 +256,8 @@ function Conversation({ bakeryId, opened, live, products, locations, today, time
   const { conversation: chat } = opened
   const [text, setText] = useState('')
   const [link, setLink] = useState('')
+  const [amount, setAmount] = useState('')
+  const [savedLink, setSavedLink] = useState('')
   const [suggestions, setSuggestions] = useState<string[]>([])
   const [busy, setBusy] = useState('')
   const [error, setError] = useState('')
@@ -373,6 +379,13 @@ function Conversation({ bakeryId, opened, live, products, locations, today, time
     if (!text.includes(paymentLink)) setText(`${text.trimEnd()}${text.trim() ? '\n\n' : ''}You can pay the deposit here: ${paymentLink}`)
   }
 
+  const addSavedLink = (service: PaymentService) => run('payment', async () => {
+    const amountCents = amount.trim() ? typedCents(amount) : null
+    const added = await send<{ line: string; url: string }>(request, { bakeryId, action: 'payment', id, service, amountCents })
+    setSavedLink(added.url)
+    setText(current => current.includes(added.line) ? current : `${current.trimEnd()}${current.trim() ? '\n\n' : ''}${added.line}`)
+  })
+
   const sendNow = () => {
     const problem = replyProblem(chat.channel, text)
     if (problem) return setError(problem)
@@ -380,9 +393,12 @@ function Conversation({ bakeryId, opened, live, products, locations, today, time
     if (paymentLink === null) return setError('Use a payment link that starts with https://.')
     if (paymentLink && !text.includes(paymentLink)) return setError('Add the payment link to the reply text before sending.')
     void run('send', async () => {
-      updated(await send<Opened>(request, { bakeryId, action: 'send', id, approved: true, key: newKey(), text, paymentLink }))
+      const recorded = paymentLink || (savedLink && text.includes(savedLink) ? savedLink : '')
+      updated(await send<Opened>(request, { bakeryId, action: 'send', id, approved: true, key: newKey(), text, paymentLink: recorded }))
       setText('')
       setLink('')
+      setAmount('')
+      setSavedLink('')
       setSuggestions([])
       setStatus(sample ? 'Reply added' : 'Sent')
     })
@@ -397,6 +413,15 @@ function Conversation({ bakeryId, opened, live, products, locations, today, time
     await send<InboxList>(request, { bakeryId, action: 'delete', id, approved: true })
     removed(id)
   })
+
+  const customLink = (
+    <div className={styles.row}>
+      <label>Payment link
+        <input type="url" placeholder="https://" value={link} disabled={!!busy} onChange={event => setLink(event.target.value)} />
+      </label>
+      <button type="button" className="secondary" disabled={!!busy || !link.trim()} onClick={addLink}>Add link</button>
+    </div>
+  )
 
   return (
     <section className={styles.pane} aria-label={`Conversation with ${chat.name}`}>
@@ -421,7 +446,7 @@ function Conversation({ bakeryId, opened, live, products, locations, today, time
       {error ? <p className="error" role="alert">{error}</p> : null}
       {status ? <p className="ok" role="status">{status}</p> : null}
 
-      <div className={styles.composer}>
+      <div className={payWith.length ? `${styles.composer} ${styles.composerScrolls}` : styles.composer}>
         {!canReply ? (
           <p className={styles.empty}>Reply closed</p>
         ) : (
@@ -444,12 +469,20 @@ function Conversation({ bakeryId, opened, live, products, locations, today, time
             <label className={styles.replyLabel}>Reply
               <textarea rows={3} value={text} disabled={!!busy} onChange={event => setText(event.target.value)} />
             </label>
-            <div className={styles.row}>
-              <label>Payment link
-                <input type="url" placeholder="https://" value={link} disabled={!!busy} onChange={event => setLink(event.target.value)} />
-              </label>
-              <button type="button" className="secondary" disabled={!!busy || !link.trim()} onClick={addLink}>Add link</button>
-            </div>
+            {payWith.length ? (
+              <details className={styles.pay}>
+                <summary>Add payment link</summary>
+                <div className={styles.payRow} role="group" aria-label="Saved payment options">
+                  <input aria-label="Amount in dollars (optional)" placeholder="$ Amount" inputMode="decimal" value={amount} disabled={!!busy} onChange={event => setAmount(event.target.value)} />
+                  {payWith.map(service => (
+                    <button key={service} type="button" className="secondary" disabled={!!busy} aria-label={`Add ${paymentServiceName(service)} link`} onClick={() => void addSavedLink(service)}>
+                      {paymentServiceName(service)}
+                    </button>
+                  ))}
+                </div>
+                {customLink}
+              </details>
+            ) : customLink}
             <div className={styles.actions}>
               <button type="button" disabled={!!busy || !text.trim()} onClick={sendNow}>{busy === 'send' ? 'Sending…' : 'Send'}</button>
             </div>

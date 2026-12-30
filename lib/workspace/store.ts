@@ -1,5 +1,6 @@
 import type {
   Bakery,
+  BakeryPaymentHandles,
   BakeryTenantRestoreSnapshot,
   Campaign,
   CampaignPlan,
@@ -39,6 +40,8 @@ export interface WorkspaceStore {
   updateBakeryAds(bakeryId: string, ads: BakeryAdsSettings, now: string): Promise<Bakery>
   // An empty ID clears it.
   setBakeryLogo(bakeryId: string, logoId: string, now: string): Promise<void>
+  setBakeryPayments(bakeryId: string, payments: BakeryPaymentHandles, now: string): Promise<void>
+  setBakeryChatButton(bakeryId: string, on: boolean, now: string): Promise<void>
   listAdSpend(bakeryId: string): Promise<AdSpendRecord[]>
   createAdSpend(record: AdSpendRecord): Promise<AdSpendRecord>
   listAiContextImports(bakeryId: string): Promise<AiContextImportRecord[]>

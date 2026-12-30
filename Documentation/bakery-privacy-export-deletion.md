@@ -13,6 +13,7 @@ Owners and managers can download a tenant-scoped bakery backup at `GET /api/work
 - Recipes, ingredients, and inventory events
 - Site settings, including shop and site availability dates and the seasonal checkout window
 - Bakery tracking IDs and local ad-spend records
+- Saved Venmo and Cash App handles and the chat button setting
 - Imported AI account context, including conversation excerpts and operational cues
 - First-party analytics summary and retained events
 - Computed local bakery report for profit, repeat sales, lost orders, local ad spend, and hours-saved estimates

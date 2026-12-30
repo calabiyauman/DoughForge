@@ -190,6 +190,12 @@ export interface StorefrontSettings {
   seasonalHeadline: string
 }
 
+// Handles only, without "@" or "$". Empty means not offered.
+export interface BakeryPaymentHandles {
+  venmo: string
+  cashApp: string
+}
+
 export interface Bakery {
   id: string
   name: string
@@ -204,6 +210,10 @@ export interface Bakery {
   ads?: BakeryAdsSettings
   // The one picture or logo shown beside the name. It's kept with the photos. Empty or missing means none.
   logoId?: string
+  // Where customers may pay the bakery outside DoughForge. Missing means nowhere.
+  payments?: BakeryPaymentHandles
+  // The chat button on the public shop and site. Missing means on.
+  chatButton?: boolean
   onboardingComplete: boolean
   createdAt: string
   updatedAt: string

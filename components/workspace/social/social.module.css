@@ -155,6 +155,12 @@
 :global(.df-shell.ws) .suggestion:hover,
 :global(.df-shell.ws) .suggestion:focus-visible { border-color: var(--accent, #344bc4); }
 .orderNote { margin: 0; }
+.composerScrolls { min-height: 0; overflow-y: auto; }
+.messages:has(~ .composerScrolls) { min-height: 96px; }
+:global(.df-shell.ws) main .pay > summary { padding: 6px 0; border: 0; font-size: 15px; color: var(--accent, #344bc4); }
+.payRow { display: flex; align-items: center; gap: 8px; margin: 4px 0 10px; }
+:global(.df-shell.ws) .payRow input { flex: 1 1 90px; min-width: 0; max-width: 160px; }
+:global(.df-shell.ws) .payRow button { flex: none; padding: 8px 14px; white-space: nowrap; }
 
 @media (max-width: 860px) {
   .inbox { grid-template-columns: minmax(0, 1fr); height: min(82vh, 720px); }

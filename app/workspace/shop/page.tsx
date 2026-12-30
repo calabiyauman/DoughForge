@@ -1,6 +1,7 @@
 import { WorkspaceRequestInbox } from '@/components/workspace/WorkspaceRequestInbox'
 import { orderEmails } from '@/lib/orderEmail/server'
 import { listOrderEmails } from '@/lib/orderEmail/service'
+import { orderLinkKeys, staffPayments } from '@/lib/payments/orderStatus'
 import { roleAllows } from '@/lib/workspace/authorization'
 import { isWorkspaceConfigured } from '@/lib/workspace/config'
 import { openWorkspacePage } from '@/lib/workspace/page'
@@ -23,6 +24,7 @@ export default async function WorkspaceShopPage() {
           canMarkReady={roleAllows(role, 'mark-orders-ready')}
           emailOn={emails.channel !== null}
           emailResults={emailResults}
+          payments={roleAllows(role, 'write-requests') ? staffPayments(snapshot.bakery, snapshot.requests, snapshot.invoices, orderLinkKeys()) : undefined}
         />
       </div>
     </main>

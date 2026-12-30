@@ -1,3 +1,4 @@
+import { isPaymentService, MAX_LINK_CENTS, paymentLine, paymentServiceName } from '@/lib/payments/handles'
 import { dailyCapacityForLocation, reservedQuantity } from '@/lib/workspace/capacity'
 import { WorkspaceError, WorkspaceNotFoundError, WorkspaceValidationError } from '@/lib/workspace/errors'
 import { locationLabel } from '@/lib/workspace/locations'
@@ -229,6 +230,18 @@ export async function answerDemoInbox(store: MemoryWorkspaceStore, bakeryId: str
       chat.lastAt = at
       if (paymentLink) chat.paymentLink = paymentLink
       return { ...opened(chat), ...demoList(inbox, demoPage(input.page)) }
+    }
+    case 'payment': {
+      chatOf(inbox, input.id)
+      const { service, amountCents } = input
+      if (!isPaymentService(service)) throw new WorkspaceValidationError(['Choose Venmo or Cash App.'])
+      const amount = amountCents ?? null
+      if (amount !== null && (typeof amount !== 'number' || !Number.isInteger(amount) || amount < 1 || amount > MAX_LINK_CENTS)) {
+        throw new WorkspaceValidationError(['Enter an amount from $0.01 to $10,000, or leave it empty.'])
+      }
+      // A reserved example address, so a sample link never pays a real person.
+      const url = `https://example.com/${service === 'venmo' ? 'venmo' : 'cash-app'}/sample-bakery${amount ? `/${(amount / 100).toFixed(2)}` : ''}`
+      return { line: paymentLine({ service, name: paymentServiceName(service), handle: '', url }, amount), url }
     }
     case 'manual': {
       const chat = chatOf(inbox, input.id)

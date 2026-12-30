@@ -6,7 +6,7 @@ import type { WorkspaceStore } from '@/lib/workspace/store'
 import { analyticsEventIsRetained, analyticsRetentionCutoffIso } from '@/lib/workspace/analytics'
 import { reconcileLocations } from '@/lib/workspace/locations'
 import { DEFAULT_BAKERY_ADS, defaultStorefront, normalizeBakery, normalizeCatalogItem, normalizeShopRequest, PRODUCT_CHANGED } from '@/lib/workspace/profile'
-import type { AdSpendRecord, AiContextImportRecord, AnalyticsEvent, Bakery, BakeryAdsSettings, BakeryTenantRestoreSnapshot, Campaign, CampaignPlan, CatalogItem, CatalogItemInput, CatalogPhoto, CatalogPhotoUpload, Idea, Ingredient, IngredientInput, InventoryEvent, Invoice, Location, Membership, OnboardingInput, Recipe, ReminderAnswer, RequestStatus, SalesRow, ShopRequest, StorefrontSettings } from '@/lib/workspace/types'
+import type { AdSpendRecord, AiContextImportRecord, AnalyticsEvent, Bakery, BakeryAdsSettings, BakeryPaymentHandles, BakeryTenantRestoreSnapshot, Campaign, CampaignPlan, CatalogItem, CatalogItemInput, CatalogPhoto, CatalogPhotoUpload, Idea, Ingredient, IngredientInput, InventoryEvent, Invoice, Location, Membership, OnboardingInput, Recipe, ReminderAnswer, RequestStatus, SalesRow, ShopRequest, StorefrontSettings } from '@/lib/workspace/types'
 
 export class MemoryWorkspaceStore implements WorkspaceStore {
   // Records kept outside this store, such as assistant chats, that must go with the bakery.
@@ -68,6 +68,18 @@ export class MemoryWorkspaceStore implements WorkspaceStore {
     const bakery = await this.getBakery(bakeryId)
     if (!bakery) throw new Error('Bakery missing from memory store.')
     this.bakeries.set(bakeryId, { ...bakery, logoId, updatedAt: now })
+  }
+
+  async setBakeryPayments(bakeryId: string, payments: BakeryPaymentHandles, now: string) {
+    const bakery = await this.getBakery(bakeryId)
+    if (!bakery) throw new Error('Bakery missing from memory store.')
+    this.bakeries.set(bakeryId, { ...bakery, payments: { ...payments }, updatedAt: now })
+  }
+
+  async setBakeryChatButton(bakeryId: string, on: boolean, now: string) {
+    const bakery = await this.getBakery(bakeryId)
+    if (!bakery) throw new Error('Bakery missing from memory store.')
+    this.bakeries.set(bakeryId, { ...bakery, chatButton: on, updatedAt: now })
   }
 
   async updateBakeryAds(bakeryId: string, ads: BakeryAdsSettings, now: string) {

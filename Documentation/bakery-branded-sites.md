@@ -54,3 +54,7 @@ npm run typecheck
 ## Out of scope
 
 Custom domains, card payments, ads tracking, live bakery hosting changes, and production deploy. Seasonal request checkout stays local and does not take payment.
+
+## Chat button
+
+Open sites show a [Messenger chat button](shop-messenger-chat.md) when the bakery's Facebook Page has messaging on.

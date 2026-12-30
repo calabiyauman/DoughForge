@@ -1,11 +1,14 @@
 'use client'
 
 import { FormEvent, useState } from 'react'
+import { PaymentLinks } from '@/components/workspace/PaymentLinks'
+import type { StaffPayment } from '@/lib/payments/handles'
 import { typedCents } from '@/lib/workspace/typedNumber'
 import type { Invoice } from '@/lib/workspace/types'
 
-export function WorkspaceInvoiceList({ invoices, canWrite }: { invoices: Invoice[]; canWrite: boolean }) {
+export function WorkspaceInvoiceList({ invoices, canWrite, payments = {} }: { invoices: Invoice[]; canWrite: boolean; payments?: Record<string, StaffPayment> }) {
   const [items, setItems] = useState(invoices)
+  const [links, setLinks] = useState(payments)
   const [amounts, setAmounts] = useState<Record<string, string>>({})
   const [error, setError] = useState('')
 
@@ -25,6 +28,9 @@ export function WorkspaceInvoiceList({ invoices, canWrite }: { invoices: Invoice
     }
     setItems((current) => current.map((entry) => entry.id === invoice.id ? payload.invoice : entry))
     setAmounts((current) => ({ ...current, [invoice.id]: '' }))
+    if ('links' in payload) {
+      setLinks(({ [invoice.requestId]: _old, ...rest }) => payload.links ? { ...rest, [invoice.requestId]: payload.links } : rest)
+    }
   }
 
   return (
@@ -39,6 +45,7 @@ export function WorkspaceInvoiceList({ invoices, canWrite }: { invoices: Invoice
             <span className="muted">
               {invoice.depositDueCents ? `Deposit due $${(invoice.depositDueCents / 100).toFixed(2)} · ` : ''}received ${(invoice.depositRecordedCents / 100).toFixed(2)} · still owed ${(invoice.balanceDueCents / 100).toFixed(2)}
             </span>
+            {links[invoice.requestId] ? <PaymentLinks {...links[invoice.requestId]} /> : null}
             {canWrite && invoice.status !== 'void' && invoice.balanceDueCents > 0 ? (
               <details>
               <summary>Record money received</summary>

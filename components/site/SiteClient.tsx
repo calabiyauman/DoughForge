@@ -1,5 +1,7 @@
 import { AppChrome } from '@/components/brand/AppChrome'
+import { ChatBubble } from '@/components/shop/ChatBubble'
 import { siteStyles } from '@/components/site/site.css'
+import { SAMPLE_CHAT, type ChatLink } from '@/lib/social/chatLinks'
 import type { PublicBakerySite, PublicCatalogItem } from '@/lib/workspace/types'
 
 function money(cents: number) {
@@ -20,10 +22,12 @@ export function SiteClient({
   site,
   slug,
   demo = false,
+  chat = [],
 }: {
   site: PublicBakerySite
   slug?: string
   demo?: boolean
+  chat?: ChatLink[]
 }) {
   const shopHref = demo ? '/shop' : `/shop/${slug}`
   return (
@@ -69,6 +73,7 @@ export function SiteClient({
           </div>
         )}
       </main>
+      <ChatBubble name={site.bakery.name} links={demo ? SAMPLE_CHAT : chat} sample={demo} />
     </AppChrome>
   )
 }

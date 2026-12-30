@@ -2,6 +2,8 @@
 
 ## December 30, 2026
 
+The demo inbox has sample [Venmo and Cash App links](venmo-cash-app-payments.md) that point to `example.com`. The [chat button](shop-messenger-chat.md) on the sample shop and site opens the demo inbox.
+
 The early access form asks for an email and an optional bakery name. The name field is gone from the form. The server still accepts a name, and earlier records keep theirs. After joining, people see "You're on the list. We'll email you when your spot opens." The demo window repeats it. Confirmations always come from `DoughForge <hello@doughforge.com>`.
 
 **Campaign tags.** `utm_source`, `utm_medium`, `utm_campaign`, `utm_term` and `utm_content` are saved with the request as `utm` (`lib/earlyAccess/utm.ts`).

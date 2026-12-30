@@ -2,7 +2,7 @@ import { assistantState } from '@/lib/assistant/mongo'
 import { responsesModel } from '@/lib/assistant/responses'
 import { draftReply } from '@/lib/social/draft'
 import { socialAction } from '@/lib/social/http'
-import { createOrder, deleteConversation, inboxPage, listInbox, openConversation, sendReply, setManual } from '@/lib/social/inbox'
+import { createOrder, deleteConversation, inboxPage, inboxPaymentLine, listInbox, openConversation, sendReply, setManual } from '@/lib/social/inbox'
 import { liveInbox } from '@/lib/social/live'
 import { WorkspaceError, WorkspaceValidationError } from '@/lib/workspace/errors'
 import { isKillSwitchSurfaceDisabled } from '@/lib/workspace/killSwitch'
@@ -28,6 +28,7 @@ export async function POST(request: Request) {
         return { draft, drafts: [draft] }
       }
       case 'send': await sendReply(social, input); return refresh()
+      case 'payment': return inboxPaymentLine(social, input)
       case 'manual': await setManual(social, input); return refresh()
       case 'order': await createOrder(social, input); return refresh()
       case 'delete': await deleteConversation(social, input); return listInbox(social, page)

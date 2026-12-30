@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { orderLinkKeys, receiptStatusPath } from '@/lib/payments/orderStatus'
 import { isWorkspaceConfigured } from '@/lib/workspace/config'
 import { getMongoWorkspaceStore } from '@/lib/workspace/mongoStore'
 import { toPublicShopRequestReceipt } from '@/lib/workspace/profile'
@@ -18,7 +19,9 @@ export async function POST(request: Request, { params }: { params: { slug: strin
     const input = parseShopRequestInput(await readJsonBody(request))
     const store = await getMongoWorkspaceStore()
     const shopRequest = await createPublicShopRequest(store, slug, input)
-    return NextResponse.json({ request: toPublicShopRequestReceipt(shopRequest) }, { status: 201 })
+    // The request is saved, so a problem here must not look like a failure.
+    const statusPath = await receiptStatusPath(store, slug, shopRequest, orderLinkKeys()).catch(() => null)
+    return NextResponse.json({ request: toPublicShopRequestReceipt(shopRequest), ...(statusPath && { statusPath }) }, { status: 201 })
   } catch (error) {
     return workspaceErrorResponse(error)
   }

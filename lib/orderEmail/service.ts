@@ -1,8 +1,9 @@
+import { confirmationPayment, hasPaymentHandles } from '@/lib/payments/handles'
 import { assertMembershipAction } from '@/lib/workspace/authorization'
 import { WorkspaceAuthError, WorkspaceForbiddenError, WorkspaceNotFoundError, WorkspaceValidationError } from '@/lib/workspace/errors'
 import { resolveMembership, updateShopRequestStatus } from '@/lib/workspace/service'
 import type { WorkspaceStore } from '@/lib/workspace/store'
-import type { RequestStatus, ShopRequest, WorkspaceActor } from '@/lib/workspace/types'
+import type { Bakery, RequestStatus, ShopRequest, WorkspaceActor } from '@/lib/workspace/types'
 import { isEmailAddress } from './config'
 import type { OrderEmailLog } from './log'
 import type { EmailProvider } from './resend'
@@ -16,6 +17,8 @@ export type OrderEmails = {
   channel: { from: string; dailyLimit: number; provider: EmailProvider } | null
   log: OrderEmailLog
   contactEmail: (bakeryId: string) => Promise<string | null>
+  // The customer's order status page, added beside payment links.
+  orderLink?: (bakery: Bakery, order: ShopRequest) => string | null
 }
 export type OrderEmailTarget = { orderId: string; kind: EmailKind; bakeryId?: string }
 export type PreparedEmail = { order: ShopRequest; kind: EmailKind; userId: string; message: ComposedEmail }
@@ -43,7 +46,10 @@ async function compose(
   if (!isEmailAddress(order.email)) return { unavailable: 'No email will be sent. This order has no valid email address.' }
   const contact = await emails.contactEmail(bakery.id)
   const locations = await store.listLocations(bakery.id)
+  const due = kind === 'confirmed' && hasPaymentHandles(bakery.payments)
+    ? confirmationPayment(bakery, order, await store.getInvoiceByRequest(order.id)) : null
   const message = composeOrderEmail(kind, {
+    payment: due && { ...due, statusUrl: emails.orderLink?.(bakery, order) ?? null },
     order, bakeryName: bakery.name, from: emails.channel.from,
     location: locations.find(row => row.id === order.locationId && row.bakeryId === bakery.id) ?? null,
     replyTo: contact && isEmailAddress(contact) ? contact : null,

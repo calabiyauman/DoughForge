@@ -3,6 +3,7 @@ import { analyticsEventIsRetained, analyticsRetentionCutoffIso, isAnalyticsEvent
 import { WorkspaceValidationError } from '@/lib/workspace/errors'
 import { normalizeBakery, normalizeCatalogItem, normalizeShopRequest } from '@/lib/workspace/profile'
 import { sanitizeBakeryAds } from '@/lib/workspace/ads'
+import { parsePaymentHandles } from '@/lib/payments/handles'
 import { MAX_IDEAS, MAX_REMINDER_ANSWERS, parseCampaignPlan, parseIdeaInput } from '@/lib/workspace/marketing'
 import { isCalendarDate, PHOTO_TYPES } from '@/lib/workspace/validation'
 import { preferences } from '@/lib/trends/preferences'
@@ -327,6 +328,9 @@ function parseBakery(value: unknown, expectedBakeryId: string): Bakery {
     storefront: parseStorefront(record.storefront, expectedBakeryId),
     ads: parseBakeryAds(record.ads),
     logoId: typeof record.logoId === 'string' ? record.logoId : '',
+    // Always written, so restoring an older backup clears handles saved since. A bad handle stops the restore.
+    payments: record.payments == null ? { venmo: '', cashApp: '' } : parsePaymentHandles(asRecord(record.payments, 'bakery.payments')),
+    chatButton: record.chatButton !== false,
     onboardingComplete: record.onboardingComplete !== false,
     createdAt: typeof record.createdAt === 'string' ? record.createdAt : new Date().toISOString(),
     updatedAt: typeof record.updatedAt === 'string' ? record.updatedAt : new Date().toISOString(),

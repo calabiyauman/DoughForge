@@ -5,6 +5,8 @@ import { AppChrome } from '@/components/brand/AppChrome'
 import { PublicClosedLink } from '@/components/brand/PublicClosedLink'
 import { SiteClient } from '@/components/site/SiteClient'
 import { siteStyles } from '@/components/site/site.css'
+import { bakeryConnections } from '@/lib/connections/server'
+import { publicChatLinks } from '@/lib/social/chat'
 import { isWorkspaceConfigured } from '@/lib/workspace/config'
 import { getMongoWorkspaceStore } from '@/lib/workspace/mongoStore'
 import { getPublicBakeryAdsTags, getPublicBakerySite } from '@/lib/workspace/service'
@@ -34,12 +36,15 @@ export default async function BakerySitePage({ params }: { params: { slug: strin
     const slug = parseStorefrontSlug(params.slug)
     const store = await getMongoWorkspaceStore()
     const site = await getPublicBakerySite(store, slug)
-    const adsTags = await getPublicBakeryAdsTags(store, slug, 'site')
+    const [adsTags, chat] = await Promise.all([
+      getPublicBakeryAdsTags(store, slug, 'site'),
+      publicChatLinks(store, bakeryConnections, slug, 'site'),
+    ])
     return (
       <>
         <FirstPartyAnalyticsBeacon path={`/site/${slug}`} surface="site" slug={slug} />
         <BakeryAdsTags slug={slug} tags={adsTags} />
-        <SiteClient site={site} slug={slug} />
+        <SiteClient site={site} slug={slug} chat={chat} />
       </>
     )
   } catch (error) {

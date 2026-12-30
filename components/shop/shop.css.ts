@@ -24,5 +24,15 @@ body:has(.shop){margin:0;background:#fbfaf6;color:#202435}
 .shop .cart-lines{list-style:none;padding:0;margin:0;display:grid;gap:8px}
 .shop{overflow-x:clip;max-width:100%}
 .shop button{min-height:44px}
+.shop a.shop-action{display:flex;align-items:center;justify-content:center;min-height:44px;border-radius:30px;padding:12px 16px;background:#344ddb;color:white;font:700 15px/1.3 Arial,sans-serif;text-align:center;text-decoration:none}
+.shop a.shop-action:hover{background:#233692}
+.shop main.order-status{max-width:640px;padding:24px 20px}
+.shop .order-status h1{margin-bottom:16px}
+.shop .order-status .card+.card{margin-top:16px}
+.shop .order-status .card p,.shop .order-status .card h2{margin:0}
+.shop .order-status h2{font-size:26px}
+.shop .order-state{justify-self:start;padding:4px 12px;border-radius:999px;background:#eef1ff;color:#2a3fb8;font-weight:700}
+.shop .order-pay{display:grid;gap:6px;text-align:center;overflow-wrap:anywhere}
+.shop .order-back{display:inline-flex;align-items:center;min-height:44px;margin-top:12px;color:#354edb;font-weight:600}
 @media(max-width:860px){.shop .layout,.shop .grid{grid-template-columns:1fr}.shop main{padding-left:5vw;padding-right:5vw}}
 `

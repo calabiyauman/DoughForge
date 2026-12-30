@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { ProviderError } from '@/lib/connections/types'
+import { replyPaymentLine } from '@/lib/payments/service'
 import { dailyCapacityForLocation, reservedQuantity } from '@/lib/workspace/capacity'
 import { WorkspaceError, WorkspaceNotFoundError, WorkspaceValidationError } from '@/lib/workspace/errors'
 import { locationLabel } from '@/lib/workspace/locations'
@@ -108,6 +109,12 @@ export async function sendReply(social: Social, input: Record<string, unknown>):
     })
     if (paymentLink) await social.store.updateConversation(social.bakeryId, chat._id, { paymentLink })
   }, chat.pageId)
+}
+
+// Builds a Venmo or Cash App line for the reply. Nothing is sent.
+export async function inboxPaymentLine(social: Social, input: Record<string, unknown>) {
+  const chat = await ownConversation(social, input.id)
+  return replyPaymentLine(social.workspace, social.bakeryId, chat.requestId, { service: input.service, amountCents: input.amountCents })
 }
 
 export async function setManual(social: Social, input: Record<string, unknown>): Promise<void> {

@@ -39,6 +39,8 @@ Statuses:
 - `recorded_paid` when the recorded amount covers the invoice total
 - `void`
 
+Owners and managers can copy [Venmo and Cash App links](venmo-cash-app-payments.md) for the amount due on an invoice. Opening a link records nothing.
+
 ## Routes
 
 - `/workspace/shop`

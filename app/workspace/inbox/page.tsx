@@ -1,6 +1,7 @@
 import { ConnectFirst } from '@/components/workspace/social/ConnectFirst'
 import { Inbox } from '@/components/workspace/social/Inbox'
 import { bakeryConnections } from '@/lib/connections/server'
+import { paymentServices } from '@/lib/payments/handles'
 import { importInboxHistory } from '@/lib/social/history'
 import { listInbox } from '@/lib/social/inbox'
 import { connectedPage } from '@/lib/social/page'
@@ -29,6 +30,7 @@ export default async function InboxPage() {
       {listed ? (
         <Inbox
           bakeryId={bakery.id} initial={listed.conversations} more={listed.more} timeZone={bakery.timezone} today={calendarDateInTimeZone(new Date(), bakery.timezone)}
+          payWith={paymentServices(bakery.payments)}
           products={snapshot.catalog.map(({ id, name, priceCents }) => ({ id, name, priceCents }))}
           locations={snapshot.locations.map(location => ({ id: location.id, name: locationLabel(location) }))}
         />
