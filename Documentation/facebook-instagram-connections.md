@@ -11,14 +11,26 @@ Added December 29, 2026. A bakery owner can connect Facebook and Instagram on `/
 | Sign-in | Facebook Login for Business | Business Login for Instagram, so no Facebook Page is needed |
 | Permissions | `pages_show_list`, `pages_read_engagement` | `instagram_business_basic` |
 | Imports | Name, description, business type, phone, email, address, hours, products, website, Facebook link and the linked Instagram username | Name, bio, website and Instagram link |
-| Access lasts | About 60 days. The owner reconnects after that | About 60 days, renewed automatically |
+| Access lasts | 60 days, then the owner reconnects | 60 days, then the owner reconnects |
 | Disconnecting | DoughForge asks Facebook to remove its access | Instagram has no way for an app to remove itself, so the owner is told where to do it |
 
 Both are read-only. DoughForge doesn't read posts, messages or followers and can't post. The account needs to manage a Facebook Page, or be an Instagram business or creator account.
 
 The same rules as [Square](bakery-connections.md) apply: owners connect, owners and managers import, the owner agrees first and confirms the account afterwards, access keys are encrypted, and one outside account serves one bakery.
 
-Importing shows what was found and saves nothing until the user confirms. Up to 10 Facebook Pages are offered to choose from. Page access keys are used only during the import and aren't stored.
+## Saved details
+
+When the owner confirms a connection, DoughForge reads the details and saves a cleaned copy with the connection. It also fills in empty fields in Business details. Existing entries stay as they are, and the address and any unclear values wait for the owner to import them. With several Facebook Pages, nothing is filled in automatically and the owner picks a Page in Business details.
+
+If reading the details fails, the connection stays and the owner is told to try importing later. Importing from Business details refreshes the saved copy and shows what was found before anything is saved. Up to 10 Facebook Pages are offered. Page access keys are used only during the read and aren't stored.
+
+The saved copy stays after access expires and can still be used in Business details. Disconnecting, deleting the bakery or a removal request from Meta deletes it. The bakery backup includes it.
+
+## Reconnecting every 60 days
+
+Both connections are due 60 days after connecting, or sooner if Meta ends access first. The connection card shows a small calendar icon with that date.
+
+From a week before, the owner sees a reminder at the top of the workspace and a small icon beside Settings and Connections. Once access has expired, the reminder and icon turn red. The owner can hide the reminder for the current browser session.
 
 ## Setup
 
@@ -72,5 +84,6 @@ When someone removes DoughForge in their Facebook or Instagram settings, Meta se
 - `lib/connections/meta.ts`: settings and Meta calls, Graph API v27.0.
 - `lib/connections/metaRoutes.ts` and `app/api/workspace/connections/{facebook,instagram}/`.
 - `components/workspace/MetaConnection.tsx`, `components/workspace/BusinessSettingsForm.tsx`.
-- `lib/business-settings/importProfile.ts` and `providerListings.ts`.
+- `lib/business-settings/importProfile.ts`, `metaDetails.ts` and `providerListings.ts`.
+- `lib/connections/reconnect.ts` and `components/workspace/ReconnectNotices.tsx`.
 - `tests/stores/meta-connections.test.ts`.

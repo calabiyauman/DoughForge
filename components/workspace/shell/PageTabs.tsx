@@ -1,10 +1,11 @@
+import type { ReactNode } from 'react'
 import type { NavGroup } from '@/lib/workspace/navigation'
 import styles from './shell.module.css'
 
 // The pages inside one menu item, for the signed-in workspace and the demo.
-export function PageTabs({ group, current }: { group: NavGroup | undefined; current: string }) {
+export function PageTabs({ group, current, marks }: { group: NavGroup | undefined; current: string; marks?: Record<string, ReactNode> }) {
   if (!group || group.pages.length < 2) return null
-  const links = group.pages.map(({ href, label }) => <a key={href} href={href} aria-current={href === current ? 'page' : undefined}>{label}</a>)
+  const links = group.pages.map(({ href, label }) => <a key={href} href={href} aria-current={href === current ? 'page' : undefined}>{label}{marks?.[href]}</a>)
   return (
     <>
       <nav className={styles.tabs} aria-label={`${group.label} pages`}>{links}</nav>

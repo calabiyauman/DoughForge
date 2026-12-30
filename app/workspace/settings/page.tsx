@@ -39,8 +39,8 @@ async function metaStatuses(actor: WorkspaceActor, bakeryId: string): Promise<Me
     if (!connections.vault) return []
     const store = await getMongoWorkspaceStore()
     return await Promise.all(META_IDS.filter(provider => connections.providers[provider]).map(async provider => {
-      const { state, canManage, environment } = await viewConnection(store, connections, actor, provider, bakeryId)
-      return { provider, state, canManage, environment }
+      const { state, canManage, environment, reconnect, details } = await viewConnection(store, connections, actor, provider, bakeryId)
+      return { provider, state, canManage, environment, saved: !!details, ...(reconnect && { reconnect }) }
     }))
   } catch {
     console.error('The Facebook and Instagram status could not be read for business settings.')

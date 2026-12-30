@@ -7,11 +7,12 @@ import { resolveMembership } from '@/lib/workspace/service'
 import type { WorkspaceStore } from '@/lib/workspace/store'
 import type { Membership, WorkspaceActor } from '@/lib/workspace/types'
 import type { Meta, MetaId } from './meta'
+import { isMeta, reconnectBy, reconnectOf, type Reconnect } from './reconnect'
 import type { Square } from './square'
 import { connectionKey, type ConnectionStore } from './store'
 import {
   ProviderError, providerName,
-  type ConnectionAction, type ConnectionAudit, type ConnectionEnvironment, type ConnectionRecord, type OAuthProvider, type ProviderId, type TokenGrant,
+  type ConnectionAction, type ConnectionAudit, type ConnectionEnvironment, type ConnectionRecord, type OAuthProvider, type ProviderId, type SavedDetails, type TokenGrant,
 } from './types'
 import type { TokenVault } from './vault'
 
@@ -200,6 +201,7 @@ export async function confirmConnection(
     await store.put({
       ...rest, _id: connectionKey(bakeryId, provider, 'live'), status: 'active', updatedAt: new Date(),
       locations: sameAccount ? previous.locations : [], lastSync: sameAccount ? previous.lastSync : null,
+      ...(sameAccount && previous.details && { details: previous.details }),
     })
     let previousRevoked = true
     if (previous && !sameAccount) {
@@ -296,9 +298,9 @@ export async function removeMetaAccount(connections: Connections, provider: Meta
   return records.length
 }
 
-// Facebook can’t renew a sign-in, so once it has run out the owner has to connect again.
+// Facebook and Instagram are reconnected by the owner every 60 days.
 function ranOut(record: ConnectionRecord): boolean {
-  return record.provider !== 'square' && record.expiresAt.getTime() <= Date.now()
+  return isMeta(record.provider) && reconnectBy(record).getTime() <= Date.now()
 }
 
 // ---- Using a connection ----
@@ -326,8 +328,9 @@ export async function renewConnection(connections: Connections, record: Connecti
     if (!tokens) throw new ProviderError('rejected')
     const grant = await service.refresh(tokens.refreshToken)
     if (grant.accountId !== record.accountId) throw new ProviderError('rejected')
+    const expiresAt = isMeta(record.provider) ? reconnectBy({ createdAt: record.createdAt, expiresAt: grant.expiresAt }) : grant.expiresAt
     const saved = await store.update(record, {
-      tokens: vault.seal(record, grant), expiresAt: grant.expiresAt, refreshedAt: now, status: 'active', ...unlocked,
+      tokens: vault.seal(record, grant), expiresAt, refreshedAt: now, status: 'active', ...unlocked,
     }, lockId)
     return saved ? 'renewed' : 'busy'
   } catch (error) {
@@ -437,6 +440,9 @@ export interface ConnectionView {
   pending: { connectionId: string; accountName: string } | null
   // Owners and managers.
   lastSync: { at: string; from: string; to: string; added: number } | null
+  // Facebook and Instagram, for owners and managers.
+  reconnect?: Reconnect
+  details?: { at: string; profiles: SavedDetails['profiles'] }
 }
 
 export async function viewConnection(
@@ -467,5 +473,9 @@ export async function viewConnection(
     accountName: canManage ? live?.accountName ?? null : null,
     pending: pending && { connectionId: pending.connectionId, accountName: pending.accountName },
     lastSync: canSync && live?.lastSync ? { ...live.lastSync, at: live.lastSync.at.toISOString() } : null,
+    ...(canSync && live && isMeta(provider) && live.status !== 'disconnecting' && {
+      reconnect: reconnectOf(live),
+      ...(live.details && { details: { at: live.details.at.toISOString(), profiles: live.details.profiles } }),
+    }),
   }
 }

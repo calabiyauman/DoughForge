@@ -44,7 +44,7 @@ export default async function ConnectionsPage({ searchParams }: { searchParams: 
         result={resultOf(searchParams.square)}
       />
       {meta.map(({ provider, view: shown }) => (
-        <MetaConnection key={provider} provider={provider} view={shown} result={resultOf(searchParams[provider])} />
+        <MetaConnection key={provider} provider={provider} view={shown} result={resultOf(searchParams[provider])} timeZone={bakery.timezone} />
       ))}
       <OtherConnections hidden={meta.map(({ provider }) => providerName(provider))} links={{
         settings: '/workspace/settings', campaigns: '/workspace/campaigns',

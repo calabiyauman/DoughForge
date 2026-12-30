@@ -80,9 +80,9 @@ export default function PrivacyPage() {
       <ul>
         <li>We store the account’s ID and name, the permissions granted, who connected it, and access keys. The keys are encrypted and are never shown to anyone or sent to the assistant.</li>
         <li>For Square, we ask for read-only access to orders and business details. We save the item, quantity, amount and date of each sale, and any business details you choose to import. Square can send customer and payment details along with an order. We discard them.</li>
-        <li>For Facebook, we ask for read-only access to the Pages you manage and their business details, such as the name, description, contact details, address and hours. For Instagram, we ask for read-only access to your professional profile’s name, username, bio and website. We save these details only if you choose to import them. We don’t read your posts or messages, and we can’t post for you.</li>
+        <li>For Facebook, we ask for read-only access to the Pages you manage and their business details, such as the name, description, contact details, address and hours. For Instagram, we ask for read-only access to your professional profile’s name, username, bio and website. When you connect, we save a copy of these details and use them to fill in empty fields in your Business details. We don’t read your posts or messages, and we can’t post for you. These connections need to be renewed every 60 days.</li>
         <li>Disconnecting deletes our copy of the keys and asks the other service to cancel our access. If that request fails, or the service doesn’t offer it, we tell you so you can remove access there. Sales and business details you already imported stay in your workspace.</li>
-        <li>If you remove DoughForge in your Facebook or Instagram settings, we delete that connection and its access keys.</li>
+        <li>If you remove DoughForge in your Facebook or Instagram settings, we delete that connection, its access keys and the copy of your details saved with it.</li>
       </ul>
 
       <h2 id="google">Google user data</h2>
@@ -98,7 +98,7 @@ export default function PrivacyPage() {
           <tr><th scope="row">Assistant change history and usage totals</th><td>{ASSISTANT_RETENTION_MONTHS} months</td></tr>
           <tr><th scope="row">Page views and actions</th><td>{ANALYTICS_RETENTION_DAYS} days</td></tr>
           <tr><th scope="row">Record that an order email was sent</th><td>Until the bakery is deleted. It has no address or message.</td></tr>
-          <tr><th scope="row">Access keys for a connected account</th><td>Until it is disconnected or the bakery is deleted</td></tr>
+          <tr><th scope="row">Access keys for a connected account, and the copy of Facebook or Instagram details saved with it</th><td>Until it is disconnected or the bakery is deleted</td></tr>
           <tr><th scope="row">Early access requests</th><td>{RETENTION_MONTHS} months, or until you ask us to delete them</td></tr>
           <tr><th scope="row">Demo bookings and requests</th><td>{DEMO_RETENTION_MONTHS} months after the demo or request, or until you ask us to delete them</td></tr>
           <tr><th scope="row">Record that you unsubscribed</th><td>With no end date, so we don’t email you again. It’s a scrambled code with no name or address.</td></tr>

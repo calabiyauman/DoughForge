@@ -22,6 +22,12 @@ export interface LocationChoice {
   locationId: string
 }
 
+// Business details read from Facebook or Instagram, cleaned the same way as an import.
+export interface SavedDetails {
+  at: Date
+  profiles: { name: string; found: { key: string; value: string; source: string; from?: string; unsure?: boolean }[] }[]
+}
+
 export interface ConnectionRecord {
   // One live record and one waiting for confirmation per bakery and provider.
   _id: string
@@ -44,6 +50,8 @@ export interface ConnectionRecord {
   lockedUntil: Date
   locations: LocationChoice[]
   lastSync: { at: Date; from: string; to: string; added: number } | null
+  // Facebook and Instagram only. Kept after access runs out, until the connection is removed.
+  details?: SavedDetails
   // Only on unconfirmed connections. MongoDB removes them if nothing else has.
   purgeAt?: Date
 }

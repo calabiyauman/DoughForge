@@ -6,7 +6,11 @@ import { connectionFixture, DAY } from '../helpers/connectionFixture'
 import { FakeWeb } from '../helpers/FakeWeb'
 import { ensureImportLimitIndexes, mongoImportLimits } from '@/lib/business-settings/importLimits'
 import { importProfile } from '@/lib/business-settings/importProfile'
+import { fillEmpty, storeOnConnect } from '@/lib/business-settings/metaDetails'
+import { facebookListing } from '@/lib/business-settings/providerListings'
+import type { BusinessSettings, SettingsStore } from '@/lib/business-settings/store'
 import { facebookOAuth, GRAPH_VERSION, instagramOAuth, metaConfig, parseMeta, signedMetaUser, type MetaId } from '@/lib/connections/meta'
+import { reconnectNotices, reconnectOf } from '@/lib/connections/reconnect'
 import {
   confirmConnection, disconnect, finishConnection, removeMetaAccount, renewDueConnections, startConnection, viewConnection,
 } from '@/lib/connections/service'
@@ -211,4 +215,63 @@ test('only a request signed by Meta removes a connection', async () => {
   assert.deepEqual(records().map(record => record.provider), ['instagram'])
   assert.doesNotMatch(JSON.stringify(mongo.collection('connectionAudit').docs), /"500"/)
   assert.equal(mongo.collection('connectionAccounts').docs.length, 1)
+})
+
+function memorySettings() {
+  let saved: BusinessSettings | null = null
+  const settings: SettingsStore = {
+    read: async () => saved,
+    write: async (_id, revision, profile) => (saved = { revision: revision + 1, profile }),
+  }
+  return { settings, saved: () => saved }
+}
+
+test('connecting saves the details and fills only empty business fields', async () => {
+  const { connect, workspace, connections, bakery, records, view, run } = await setUp()
+  const { settings, saved } = memorySettings()
+  await connect('facebook')
+  const stored = await storeOnConnect(workspace, settings, connections, bakery.actor, bakery.bakeryId, 'facebook')
+  assert.equal(stored.saved, true)
+  assert.ok(stored.filled > 0)
+  assert.equal(saved()?.profile.values.name, 'Little Loaves')
+  assert.equal(saved()?.profile.values.about, 'Small-batch bread')
+  assert.equal(saved()?.profile.sources.about, 'Facebook')
+  assert.equal(records()[0].details?.profiles[0].name, 'Flour House')
+  assert.equal((await view('facebook')).details?.profiles.length, 1)
+
+  records()[0].expiresAt = new Date(Date.now() - 1000)
+  const [choice] = (await run('facebook')).choices
+  assert.equal(byKey(choice.found).about, 'Small-batch bread')
+  assert.match(choice.notes[0], /saved earlier/)
+
+  await connect('facebook')
+  assert.ok(records()[0].details)
+})
+
+test('an address and unclear values wait for the owner', () => {
+  const listing = facebookListing({ name: 'X', about: 'Bread', single_line_address: '1 High St, Salem, MA', hours: 'Most days' })
+  const { profile } = fillEmpty({ values: { name: 'Mine' }, sources: {} }, listing)
+  assert.deepEqual(profile.values, { name: 'Mine', about: 'Bread' })
+})
+
+test('a failed read leaves the connection in place', async () => {
+  const { connect, meta, workspace, connections, bakery, view } = await setUp()
+  await connect('instagram')
+  meta.fail = { status: 500, code: 2 }
+  const stored = await storeOnConnect(workspace, memorySettings().settings, connections, bakery.actor, bakery.bakeryId, 'instagram')
+  assert.deepEqual(stored, { saved: false, filled: 0, pages: 0 })
+  assert.equal((await view('instagram')).state, 'connected')
+})
+
+test('owners are reminded a week before the 60 days run out', async () => {
+  const { connect, records, bakery } = await setUp()
+  await bakery.connect()
+  await connect('instagram')
+  const instagram = records().find(record => record.provider === 'instagram')!
+  const start = instagram.createdAt.getTime()
+  assert.equal(reconnectOf(instagram, start).state, 'fine')
+  assert.deepEqual(reconnectNotices(records(), start), [])
+  assert.deepEqual(reconnectNotices(records(), start + 55 * DAY).map(({ name, state }) => [name, state]), [['Instagram', 'soon']])
+  instagram.expiresAt = new Date(start + 120 * DAY)
+  assert.equal(reconnectOf(instagram, start + 61 * DAY).state, 'due')
 })

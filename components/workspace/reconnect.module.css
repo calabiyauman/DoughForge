@@ -1,0 +1,64 @@
+.icon {
+  flex: none;
+  color: #a15c00;
+  vertical-align: -2px;
+}
+
+.due { color: #b42318; }
+.fine { color: var(--quiet, #5b6175); }
+
+.when {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.notices {
+  box-sizing: border-box;
+  display: grid;
+  gap: 8px;
+  width: 100%;
+  max-width: var(--column, 1080px);
+  margin: 0 auto;
+  padding: 16px var(--side, 16px) 0;
+}
+
+.notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 10px 14px;
+  background: #fff6e5;
+  border: 1px solid #f0d29a;
+  border-radius: 12px;
+  color: #3d2a08;
+  font-size: 14px;
+}
+
+.notice.urgent { background: #fdecea; border-color: #f1b5ae; color: #4a1510; }
+.notice p { flex: 1 1 240px; margin: 0; }
+:global(.df-shell.ws) .notice a { font-weight: 700; color: inherit; text-decoration: underline; }
+:global(.df-shell.ws) .notice button {
+  min-height: 36px;
+  padding: 4px 10px;
+  background: transparent;
+  border: 0;
+  color: inherit;
+  font-size: 13px;
+}
+
+.saved { margin: 12px 0; }
+.saved summary { cursor: pointer; font-weight: 600; }
+.saved dl { display: grid; grid-template-columns: minmax(120px, max-content) minmax(0, 1fr); gap: 6px 16px; margin: 10px 0; }
+.pair { display: contents; }
+.saved dt { color: var(--quiet, #5b6175); }
+.saved dd { margin: 0; overflow-wrap: anywhere; white-space: pre-line; }
+
+@media (max-width: 860px) {
+  .notices { padding: 14px 16px 0; }
+}
+
+@media print {
+  .notices { display: none; }
+}

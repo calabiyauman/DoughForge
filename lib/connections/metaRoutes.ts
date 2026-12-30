@@ -1,6 +1,9 @@
 import { randomBytes } from 'node:crypto'
 import { NextResponse } from 'next/server'
+import { storeOnConnect } from '@/lib/business-settings/metaDetails'
+import { settingsStore } from '@/lib/business-settings/store'
 import { isWorkspaceConfigured } from '@/lib/workspace/config'
+import { getMongoDb } from '@/lib/workspace/mongo'
 import { WorkspaceAuthError, WorkspaceForbiddenError, WorkspaceValidationError } from '@/lib/workspace/errors'
 import { readJsonBody } from '@/lib/workspace/http'
 import { getMongoWorkspaceStore } from '@/lib/workspace/mongoStore'
@@ -26,7 +29,12 @@ async function run(provider: MetaId, action: Action, body: Record<string, unknow
   const view = () => viewConnection(store, connections, actor, provider, bakeryId)
   switch (action) {
     case 'start': return { url: await startConnection(store, connections, signedIn, provider, { bakeryId, consent: body.consent === true }) }
-    case 'confirm': return { ...await confirmConnection(store, connections, actor, provider, { bakeryId, connectionId }), view: await view() }
+    case 'confirm': {
+      const confirmed = await confirmConnection(store, connections, actor, provider, { bakeryId, connectionId })
+      const { bakeryId: id } = await view()
+      const stored = await storeOnConnect(store, settingsStore(await getMongoDb()), connections, actor, id, provider)
+      return { ...confirmed, stored, view: await view() }
+    }
     case 'cancel': return { ...await cancelConnection(store, connections, actor, provider, { bakeryId, connectionId }), view: await view() }
     case 'disconnect': return { ...await disconnect(store, connections, actor, provider, { bakeryId }), view: await view() }
     default: {

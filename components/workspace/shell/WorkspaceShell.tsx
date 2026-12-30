@@ -18,6 +18,8 @@ type ShellProps = {
   note?: string
   className?: string
   top?: ReactNode
+  // A small mark after one menu item, such as a reminder.
+  marks?: Partial<Record<NavGroup['id'], ReactNode>>
   foot: ReactNode
   children: ReactNode
 }
@@ -30,7 +32,7 @@ function GroupIcon({ group }: { group: NavGroup }) {
 
 // The workspace frame: a sidebar on a computer and a Menu button on a phone. The public demo
 // uses it too, so everything about the signed-in person arrives through props.
-export function WorkspaceShell({ groups, current, bakery, logo, note, className = '', top, foot, children }: ShellProps) {
+export function WorkspaceShell({ groups, current, bakery, logo, note, className = '', top, marks, foot, children }: ShellProps) {
   const [open, setOpen] = useState(false)
   const button = useRef<HTMLButtonElement>(null)
 
@@ -66,7 +68,7 @@ export function WorkspaceShell({ groups, current, bakery, logo, note, className 
                   key={group.id} href={group.pages[0].href} aria-current={group.id === current ? 'page' : undefined} onClick={() => setOpen(false)}
                   style={group.area ? { '--area': AREA_STYLE[group.area].color, '--soft': AREA_STYLE[group.area].soft } as CSSProperties : undefined}
                 >
-                  <GroupIcon group={group} />{group.label}
+                  <GroupIcon group={group} />{group.label}{marks?.[group.id]}
                 </a>
               ))}
             </nav>

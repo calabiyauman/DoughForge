@@ -7,7 +7,8 @@ import type { WorkspaceStore } from '@/lib/workspace/store'
 import type { WorkspaceActor } from '@/lib/workspace/types'
 import { countImport, type ImportLimits } from './importLimits'
 import type { ImportChoice } from './listing'
-import { facebookListing, instagramListing, squareListing } from './providerListings'
+import { savedChoices, saveMetaDetails } from './metaDetails'
+import { squareListing } from './providerListings'
 import type { Network } from './publicFetch'
 import { resolveBakery } from './service'
 import { importWebsite, parseWebsiteAddress } from './website'
@@ -39,12 +40,20 @@ async function importSquare({ store, connections }: ImportServices, actor: Works
 async function importMeta({ store, connections }: ImportServices, actor: WorkspaceActor, bakeryId: string, provider: MetaId): Promise<ImportChoice[]> {
   await requireConnectionRole(store, actor, bakeryId, 'sync-connections')
   const all = await connections()
-  const record = await liveConnection(all, bakeryId, provider)
-  const profiles = await withAccess(all, record, actor.userId, async token => all.providers[provider]?.profiles(token) ?? [])
-  if (!profiles.length && provider === 'facebook') {
+  let choices: ImportChoice[]
+  try {
+    choices = await saveMetaDetails(all, await liveConnection(all, bakeryId, provider), actor.userId)
+  } catch (error) {
+    // After access runs out, the copy saved earlier still works.
+    const details = error instanceof WorkspaceError && error.code === 'connection_needs_reconnecting'
+      ? (await all.store.get(bakeryId, provider, 'live'))?.details : undefined
+    if (!details) throw error
+    return savedChoices(details)
+  }
+  if (!choices.length && provider === 'facebook') {
     throw new WorkspaceError(404, 'no_facebook_page', 'We didn’t find a Facebook Page on this account. Reconnect Facebook and choose your bakery’s Page.')
   }
-  return profiles.map(provider === 'facebook' ? facebookListing : instagramListing)
+  return choices
 }
 
 // Finds details to review. It never writes to the bakery: saving is a separate request, with its own revision check.

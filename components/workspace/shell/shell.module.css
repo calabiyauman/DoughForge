@@ -122,6 +122,7 @@
   border-bottom: 3px solid transparent;
 }
 
+.shell .tabs a, .shell .tabMenu a { gap: 6px; }
 .shell .tabs a:hover { color: var(--accent); }
 .shell .tabs a[aria-current] { color: var(--accent); border-bottom-color: var(--accent); }
 .tabs + .tabMenu { display: none; }

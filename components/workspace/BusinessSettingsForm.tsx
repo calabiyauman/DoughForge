@@ -3,6 +3,7 @@
 import { useEffect, useRef } from 'react'
 import type { BusinessSettings } from '@/lib/business-settings/store'
 import type { MetaId } from '@/lib/connections/meta'
+import type { Reconnect } from '@/lib/connections/reconnect'
 import type { ConnectionView } from '@/lib/connections/service'
 import { mountEditor } from '@/public/business-settings/editor.js'
 import { addressSuggestions } from '@/public/google-places/address.js'
@@ -18,7 +19,7 @@ async function send<T>(path: string, method: 'POST' | 'PUT', body: unknown, fall
   return result as T
 }
 
-export type MetaStatus = SquareStatus & { provider: MetaId }
+export type MetaStatus = SquareStatus & { provider: MetaId; saved?: boolean; reconnect?: Reconnect }
 
 const META_COPY: Record<MetaId, { title: string; text: string }> = {
   facebook: { title: 'Facebook', text: 'Brings in your name, description, contact details, address, hours and links from your Facebook Page.' },
@@ -72,7 +73,13 @@ export function BusinessSettingsForm({ initial, square, places = false, meta = N
       connectionSource(square, () => find({ source: 'square' })),
       ...meta.map(status => {
         const { title, text } = META_COPY[status.provider]
-        return connectionSource(status, () => find({ source: status.provider }), title, text, `/workspace/connections#${status.provider}`)
+        const run = () => find({ source: status.provider })
+        if (status.state === 'needs-reconnecting' && status.saved) return {
+          title, badge: 'Reconnect needed', button: `Use saved ${title} details`, busy: `Loading your saved ${title} details…`, run,
+          text: `Your ${title} connection has expired. You can still use the details we saved, or reconnect on the Connections page.`,
+        }
+        const source = connectionSource(status, run, title, text, `/workspace/connections#${status.provider}`)
+        return status.reconnect?.state === 'soon' ? { ...source, badge: 'Reconnect soon' } : source
       }),
       ...comingSources.flatMap(source => {
         if (places && source.title === 'Google Business Profile') return [{
