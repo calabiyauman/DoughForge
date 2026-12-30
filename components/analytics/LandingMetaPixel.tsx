@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import { subscriptionEvent } from '@/lib/analytics/subscription'
 import styles from './landing-meta-pixel.module.css'
 
 const PIXEL_ID = '1676988853678523'
@@ -96,6 +97,25 @@ export function trackEarlyAccessLead() {
     })
   } catch {
     // Measurement must never change the result of an early access request.
+  }
+}
+
+// Call on the buyer's clean landing page after verified activation, never from a URL flag.
+export function trackPaidSubscription(receipt: Parameters<typeof subscriptionEvent>[0]) {
+  if (!isProductionLanding() || window.location.search || window.location.hash) return
+  try {
+    const event = subscriptionEvent(receipt, getChoice() === 'allow')
+    if (!event) return
+    const key = 'df-subscribe-' + event.eventID
+    if (window.localStorage.getItem(key)) return
+    applyChoice('allow')
+    const pixel = (window as PixelWindow).fbq
+    if (!enabled || !pixel) return
+    const { value, currency, eventID } = event
+    pixel('trackSingle', PIXEL_ID, 'Subscribe', { value, currency }, { eventID })
+    window.localStorage.setItem(key, '1')
+  } catch {
+    // Ad measurement must never block access.
   }
 }
 
