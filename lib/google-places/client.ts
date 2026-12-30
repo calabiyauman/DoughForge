@@ -87,6 +87,21 @@ export function placesEnabled(env: Record<string, string | undefined> = process.
   return placesKey(env) !== ''
 }
 
+function googleReason(payload: Raw): string {
+  const reasons = list(record(payload.error).details).map(record).map(entry => text(entry.reason, 40)).filter(Boolean)
+  return reasons[0] ?? ''
+}
+
+function googleFailure(status: number | undefined, reason: string): WorkspaceError {
+  if (reason === 'API_KEY_INVALID' || status === 401 || status === 403) {
+    return new WorkspaceError(503, 'places_denied', 'Google Maps isn’t available in DoughForge right now.')
+  }
+  if (status === 429) {
+    return new WorkspaceError(429, 'places_limit', 'You’ve used Google Maps a lot in a short time. Wait a while, then try again.')
+  }
+  return new WorkspaceError(502, 'places_failed', 'Google Maps isn’t answering right now. Try again in a few minutes.')
+}
+
 export function googlePlaces(key: string, fetcher: typeof fetch = fetch): PlacesClient {
   async function call(url: string, fields: string, body?: Raw): Promise<Raw> {
     const response = await fetcher(url, {
@@ -97,14 +112,20 @@ export function googlePlaces(key: string, fetcher: typeof fetch = fetch): Places
       redirect: 'error',
       signal: AbortSignal.timeout(8000),
     }).catch(() => null)
-    if (response?.status === 404 || (response?.status === 400 && !body)) {
+    if (!response) {
+      console.error('Google Places request failed:', 'unreachable')
+      throw googleFailure(undefined, '')
+    }
+    const payload = record(await response.json().catch(() => null))
+    if (response.ok) return payload
+    const google = record(payload.error)
+    const reason = googleReason(payload)
+    console.error('Google Places request failed:', response.status, text(google.status, 40), reason)
+    // Place Details uses GET. A 400 there is a missing place unless Google rejected the key.
+    if (response.status === 404 || (response.status === 400 && !body && reason !== 'API_KEY_INVALID')) {
       throw new WorkspaceError(404, 'places_missing', 'Google Maps couldn’t find that place. Search again.')
     }
-    if (!response?.ok) {
-      console.error('Google Places request failed:', response?.status ?? 'unreachable')
-      throw new WorkspaceError(502, 'places_failed', 'Google Maps isn’t answering right now. Try again in a few minutes.')
-    }
-    return record(await response.json().catch(() => null))
+    throw googleFailure(response.status, reason)
   }
 
   const details = (placeId: string, fields: string, session?: string) => {

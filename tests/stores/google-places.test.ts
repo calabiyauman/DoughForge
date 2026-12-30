@@ -118,3 +118,14 @@ test('lookups are limited, and a link can be removed while Google Maps is off', 
   await assert.rejects(runPlaces(off, bakery.actor, { action: 'search', query: 'Harbor' }), { code: 'places_off' })
   assert.deepEqual(await runPlaces(off, bakery.actor, { action: 'unlink', bakeryId: bakery.bakeryId }), { listing: null })
 })
+
+test('a Google permission failure stays a denied lookup', async () => {
+  const { bakery, services } = await setUp()
+  const denied = {
+    ...services,
+    client: googlePlaces('test-key', (async () => Response.json({
+      error: { status: 'PERMISSION_DENIED', details: [{ reason: 'ACCESS_DENIED' }] },
+    }, { status: 403 })) as typeof fetch),
+  }
+  await assert.rejects(runPlaces(denied, bakery.actor, { action: 'search', query: 'Harbor' }), { status: 503, code: 'places_denied' })
+})

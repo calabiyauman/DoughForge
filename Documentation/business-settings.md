@@ -89,4 +89,4 @@ Listings live in `bakeries.businessSettings`. General bakery reads leave the fie
 
 ## Google Maps
 
-With `GOOGLE_API_KEY` set, Business details also shows a linked Google Maps listing and suggests street addresses. See [Google Places](google-places.md).
+With `GOOGLE_API_KEY` set, Business details also shows a linked Google Maps listing and suggests street addresses. If Google denies that key, the page says Google Maps isn’t available. See [Google Places](google-places.md).

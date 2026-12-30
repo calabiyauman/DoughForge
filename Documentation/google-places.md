@@ -25,12 +25,15 @@ Importing details from Google still needs Google Business Profile access. See [B
 
 ## Setup
 
-1. In a Google Cloud project with billing on, enable **Places API (New)**.
-2. Create an API key and restrict it to **Places API (New)**.
-3. Set daily quotas for Autocomplete, Text Search and Place Details, and a budget alert.
-4. Set `GOOGLE_API_KEY` on the server and redeploy. The key never reaches the browser.
+1. In a Google Cloud project with billing on, enable **Places API (New)** (`places.googleapis.com`). The older **Places API** is a different product and does not serve these requests.
+2. Create an API key and restrict it to **Places API (New)**. Selecting the API on the key does not enable it.
+3. Leave **Application restrictions** as **None**, or restrict the key to the server’s IP addresses. Website or HTTP referrer restrictions block DoughForge’s server requests.
+4. Set daily quotas for Autocomplete, Text Search and Place Details, and a budget alert.
+5. Set `GOOGLE_API_KEY` on the server and redeploy. The key never reaches the browser.
 
 `google-places` in `DOUGHFORGE_KILL_SWITCH` turns both features off.
+
+If Google rejects the key or denies Places API (New), DoughForge answers `POST /api/workspace/places` with 503 and `places_denied`. The screen says Google Maps isn’t available. Server logs show `Google Places request failed:` with Google’s HTTP status. A 403 `ACCESS_DENIED` on `places.googleapis.com` means the project, billing, API enablement, or key restrictions still need a Google Cloud change. After that change, wait a few minutes. Replace the key and redeploy only if you create a new one.
 
 ## Cost
 
@@ -60,4 +63,4 @@ Suggestions, search results and listings sit in their own bordered box with the 
 
 ## Tests
 
-`tests/stores/google-places.test.ts` covers suggestions, refusing business addresses, storing only the place ID, access and limits.
+`tests/stores/google-places.test.ts` covers suggestions, refusing business addresses, storing only the place ID, access and limits. `tests/google-places-errors.test.ts` covers Google key denials, missing places, quota replies and outages without calling Google.
