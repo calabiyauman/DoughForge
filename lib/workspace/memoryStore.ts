@@ -5,6 +5,8 @@ import { applyInventoryDelta, STOCK_CHANGED } from '@/lib/workspace/inventory'
 import type { WorkspaceStore } from '@/lib/workspace/store'
 import { analyticsEventIsRetained, analyticsRetentionCutoffIso } from '@/lib/workspace/analytics'
 import { reconcileLocations } from '@/lib/workspace/locations'
+import { canAutoConfirmFixed, capacityCheckedRequest, requestFitsCapacity, requestFitsDailyLimit } from '@/lib/workspace/capacity'
+import { buildInvoiceFromRequest } from '@/lib/workspace/invoices'
 import { DEFAULT_BAKERY_ADS, defaultStorefront, normalizeBakery, normalizeCatalogItem, normalizeShopRequest, PRODUCT_CHANGED } from '@/lib/workspace/profile'
 import type { AdSpendRecord, AiContextImportRecord, AnalyticsEvent, Bakery, BakeryAdsSettings, BakeryPaymentHandles, BakeryTenantRestoreSnapshot, Campaign, CampaignPlan, CatalogItem, CatalogItemInput, CatalogPhoto, CatalogPhotoUpload, Idea, Ingredient, IngredientInput, InventoryEvent, Invoice, Location, Membership, OnboardingInput, Recipe, ReminderAnswer, RequestStatus, SalesRow, ShopRequest, StorefrontSettings } from '@/lib/workspace/types'
 
@@ -52,6 +54,10 @@ export class MemoryWorkspaceStore implements WorkspaceStore {
   async findBakeryBySlug(slug: string): Promise<Bakery | null> {
     const bakery = [...this.bakeries.values()].map(normalizeBakery).find((entry) => entry.storefront.slug === slug)
     return bakery ?? null
+  }
+
+  async findBakeryForExistingOrder(slug: string): Promise<Bakery | null> {
+    return this.findBakeryBySlug(slug)
   }
 
   async updateStorefront(bakeryId: string, storefront: StorefrontSettings, now: string) {
@@ -363,6 +369,10 @@ export class MemoryWorkspaceStore implements WorkspaceStore {
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
   }
 
+  async listRequestsForDate(bakeryId: string, date: string): Promise<ShopRequest[]> {
+    return this.requests.filter(request => request.bakeryId === bakeryId && request.preferredDate === date).map(normalizeShopRequest)
+  }
+
   async getRequest(requestId: string): Promise<ShopRequest | null> {
     const request = this.requests.find((entry) => entry.id === requestId)
     return request ? normalizeShopRequest(request) : null
@@ -372,6 +382,47 @@ export class MemoryWorkspaceStore implements WorkspaceStore {
     const stored = normalizeShopRequest(request)
     this.requests.push(stored)
     return stored
+  }
+
+  async createCapacityManagedRequest(request: ShopRequest, expectedCatalog: CatalogItem[], allowWaitlist: boolean, displayedPricesMatch: boolean, expectedBakery: Bakery): Promise<ShopRequest> {
+    // No await between the check and write: one in-memory operation.
+    const catalog = [...this.catalog.values()].filter(item => item.bakeryId === request.bakeryId).map(normalizeCatalogItem)
+    const existing = this.requests.filter(item => item.bakeryId === request.bakeryId).map(normalizeShopRequest)
+    const bakery = this.bakeries.get(request.bakeryId)
+    if (!bakery) throw new WorkspaceValidationError(['This bakery is no longer available.'])
+    if (!isDeepStrictEqual(normalizeBakery(bakery).storefront, expectedBakery.storefront) || bakery.timezone !== expectedBakery.timezone || bakery.onboardingComplete !== expectedBakery.onboardingComplete) {
+      throw new WorkspaceValidationError(['Shop settings changed. Reload the shop and review your request.'])
+    }
+    const dailyLimit = bakery.storefront.dailyItemLimits?.[request.locationId] ?? 0
+    const autoConfirm = displayedPricesMatch && canAutoConfirmFixed(request, catalog, bakery.storefront.autoConfirmFixed === true)
+    const stored = normalizeShopRequest(capacityCheckedRequest(request, catalog, expectedCatalog, existing, allowWaitlist, dailyLimit, autoConfirm))
+    this.requests.push(stored)
+    if (stored.status === 'confirmed') this.invoices.push(buildInvoiceFromRequest(bakery, stored, request.createdAt, randomUUID()))
+    return stored
+  }
+
+  async promoteCapacityManagedRequest(request: ShopRequest, now: string): Promise<ShopRequest> {
+    const current = this.requests.find(row => row.id === request.id)
+    if (!current || !isDeepStrictEqual(normalizeShopRequest(current), normalizeShopRequest(request)) || current.status !== 'waitlisted') {
+      throw new WorkspaceValidationError(['This order changed. Check its current status.'])
+    }
+    const catalog = [...this.catalog.values()].filter(item => item.bakeryId === request.bakeryId).map(normalizeCatalogItem)
+    const existing = this.requests.filter(row => row.bakeryId === request.bakeryId)
+    const dailyLimit = this.bakeries.get(request.bakeryId)?.storefront.dailyItemLimits?.[request.locationId] ?? 0
+    if (!requestFitsCapacity(catalog, existing, current) || !requestFitsDailyLimit(current, existing, dailyLimit)) {
+      throw new WorkspaceValidationError(['That waitlisted request still does not fit remaining capacity.'])
+    }
+    const updated = normalizeShopRequest({ ...current, status: 'requested', updatedAt: now })
+    this.requests = this.requests.map(row => row.id === request.id ? updated : row)
+    return updated
+  }
+
+  async updateRequestPickupWindow(request: ShopRequest, window: string, now: string): Promise<ShopRequest> {
+    const current = this.requests.find(row => row.id === request.id)
+    if (!current || !isDeepStrictEqual(normalizeShopRequest(current), normalizeShopRequest(request))) throw new WorkspaceValidationError(['This order changed. Refresh and try again.'])
+    const updated = normalizeShopRequest({ ...current, pickupWindow: window, updatedAt: now })
+    this.requests = this.requests.map(row => row.id === request.id ? updated : row)
+    return updated
   }
 
   async updateRequestStatus(requestId: string, status: RequestStatus, now: string, expected?: ShopRequest) {

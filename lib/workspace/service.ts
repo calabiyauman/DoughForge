@@ -37,10 +37,11 @@ import {
   dailyCapacityForLocation,
   expandLocationCapacities,
   requestFitsCapacity, waitlistPromotions,
-  reservedQuantity,
+  reservedQuantity, remainingDailyItems,
   sanitizeLocationCapacities,
 } from '@/lib/workspace/capacity'
 import { locationLabel, toPublicLocation } from '@/lib/workspace/locations'
+import { isCalendarDate } from '@/lib/workspace/calendarDate'
 import { onlyLocation } from '@/lib/workspace/salesLocations'
 import { applyRecordedDeposit, buildInvoiceFromRequest } from '@/lib/workspace/invoices'
 import { parsePublicWebsiteUrl, parseWebsiteHtml, type WebsitePageReader } from '@/lib/workspace/websiteImport'
@@ -1007,15 +1008,43 @@ function resolveRequestLocation(locations: Location[], locationId: string): Loca
 function publicCatalogForBakery(catalog: CatalogItem[], storefront: Bakery['storefront'], today: string) {
   const seasonalOpen = seasonalWindowIsOpen(storefront, today)
   return catalog
-    .filter((item) => catalogItemIsPubliclyListed(item, seasonalOpen))
+    .filter((item) => catalogItemIsPubliclyListed(item, seasonalOpen) && (!item.orderBy || today <= item.orderBy))
     .map(toPublicCatalogItem)
 }
 
 function publicStorefrontSettings(bakery: Bakery, today: string) {
+  const { dailyItemLimits: _dailyItemLimits, ...publicSettings } = bakery.storefront
   return {
-    ...bakery.storefront,
+    ...publicSettings,
     headline: publicStorefrontHeadline(bakery.storefront, today),
   }
+}
+
+export async function getPublicShopAvailability(store: WorkspaceStore, slug: string, date: string, locationId: string, env: EnvMap = process.env): Promise<Record<string, number | null>> {
+  const storefront = await getPublicStorefront(store, slug, env)
+  if (!isCalendarDate(date) || !storefront.bakery.locations.some(location => location.id === locationId)) {
+    throw new WorkspaceValidationError(['Choose a valid date and bakery location.'])
+  }
+  if (!storefront.bakery.storefront.showRemaining) return {}
+  const bakery = await store.findBakeryBySlug(slug)
+  if (!bakery) throw new WorkspaceValidationError(['Choose a valid bakery.'])
+  const today = calendarDateInTimeZone(new Date(), bakery.timezone)
+  if (date < today) throw new WorkspaceValidationError(['Choose a date that isn’t in the past.'])
+  const [catalog, requests] = await Promise.all([store.listCatalog(bakery.id), store.listRequestsForDate(bakery.id, date)])
+  const sharedRemaining = remainingDailyItems(requests, date, locationId, bakery.storefront.dailyItemLimits?.[locationId] ?? 0)
+  return Object.fromEntries(storefront.catalog.map(publicItem => {
+    const item = catalog.find(row => row.id === publicItem.id)
+    if (!item) return [publicItem.id, null]
+    const day = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'][new Date(`${date}T12:00:00Z`).getUTCDay()]
+    const unavailable = (item.availableFrom && date < item.availableFrom) || (item.availableUntil && date > item.availableUntil)
+      || (item.availableWeekdays?.length && !item.availableWeekdays.includes(day as typeof item.availableWeekdays[number]))
+      || date < addDays(today, Math.ceil(item.leadTimeHours / 24))
+      || (bakery.storefront.earliestRequestDate && date < bakery.storefront.earliestRequestDate)
+    if (unavailable) return [item.id, 0]
+    const capacity = dailyCapacityForLocation(item, locationId)
+    const ownRemaining = capacity ? Math.max(0, capacity - reservedQuantity(requests, item.id, date, locationId)) : null
+    return [item.id, ownRemaining === null ? sharedRemaining : sharedRemaining === null ? ownRemaining : Math.min(ownRemaining, sharedRemaining)]
+  }))
 }
 
 function assertPublicShopOpen(bakery: Bakery, today: string) {
@@ -1166,6 +1195,12 @@ export async function updateStorefrontSettings(
   if (!bakery) {
     throw new WorkspaceNotFoundError('Bakery profile was not found.')
   }
+  if (input.pickupWindows || input.dailyItemLimits) {
+    const locations = await store.listLocations(bakery.id)
+    if ([...Object.keys(input.pickupWindows ?? {}), ...Object.keys(input.dailyItemLimits ?? {})].some(id => !locations.some(location => location.id === id))) {
+      throw new WorkspaceValidationError(['Choose settings for a location belonging to this bakery.'])
+    }
+  }
   return store.updateStorefront(bakery.id, {
     ...bakery.storefront,
     ...input,
@@ -1174,6 +1209,11 @@ export async function updateStorefrontSettings(
     seasonalStartsOn: input.seasonalStartsOn ?? bakery.storefront.seasonalStartsOn,
     seasonalEndsOn: input.seasonalEndsOn ?? bakery.storefront.seasonalEndsOn,
     seasonalHeadline: input.seasonalHeadline ?? bakery.storefront.seasonalHeadline,
+    pickupWindows: input.pickupWindows ?? bakery.storefront.pickupWindows ?? {},
+    dailyItemLimits: input.dailyItemLimits ?? bakery.storefront.dailyItemLimits ?? {},
+    showRemaining: input.showRemaining ?? bakery.storefront.showRemaining ?? false,
+    autoConfirmFixed: input.autoConfirmFixed ?? bakery.storefront.autoConfirmFixed ?? false,
+    pickupReminders: input.pickupReminders ?? bakery.storefront.pickupReminders ?? false,
   }, nowIso())
 }
 
@@ -1256,12 +1296,14 @@ export async function updateShopRequestStatus(
   assertRequestTransition(request.status, status)
   if (request.status === 'waitlisted' && status === 'requested') {
     const catalog = await store.listCatalog(membership.bakeryId)
-    const existing = await store.listRequests(membership.bakeryId)
+    const existing = await store.listRequestsForDate(membership.bakeryId, request.preferredDate)
     if (!requestFitsCapacity(catalog, existing, request)) {
       throw new WorkspaceValidationError(['That waitlisted request still does not fit remaining capacity.'])
     }
   }
-  const updated = await store.updateRequestStatus(request.id, status, nowIso(), expected ?? request)
+  const updated = request.status === 'waitlisted' && status === 'requested'
+    ? await store.promoteCapacityManagedRequest(expected ?? request, nowIso())
+    : await store.updateRequestStatus(request.id, status, nowIso(), expected ?? request)
   if (status === 'confirmed') {
     await ensureInvoiceForRequest(store, membership.bakeryId, updated)
   }
@@ -1339,9 +1381,9 @@ async function voidInvoiceForRequest(store: WorkspaceStore, requestId: string): 
 
 async function promoteWaitlistedRequests(store: WorkspaceStore, bakeryId: string, preferredDate: string): Promise<void> {
   const catalog = await store.listCatalog(bakeryId)
-  for (const request of waitlistPromotions(catalog, await store.listRequests(bakeryId), preferredDate)) {
+  for (const request of waitlistPromotions(catalog, await store.listRequestsForDate(bakeryId, preferredDate), preferredDate)) {
     try {
-      await store.updateRequestStatus(request.id, 'requested', nowIso(), request)
+      await store.promoteCapacityManagedRequest(request, nowIso())
     } catch (error) {
       // Someone else changed this order first. Leave their change alone.
       if (!(error instanceof WorkspaceValidationError)) throw error
@@ -1421,8 +1463,17 @@ export async function createPublicShopRequest(
   const locations = await store.listLocations(bakery.id)
   const location = resolveRequestLocation(locations, input.locationId)
   const catalog = await store.listCatalog(bakery.id)
-  const existing = await store.listRequests(bakery.id)
+  const existing = await store.listRequestsForDate(bakery.id, input.preferredDate)
   const issues: string[] = []
+  const displayedPricesMatch = input.items.every(line => typeof line.expectedUnitPriceCents === 'number'
+    && catalog.some(item => item.id === line.catalogItemId && item.priceCents === line.expectedUnitPriceCents))
+  if (input.items.some(line => line.expectedUnitPriceCents != null && !catalog.some(item => item.id === line.catalogItemId && item.priceCents === line.expectedUnitPriceCents))) {
+    issues.push('A product price changed. Reload the shop and review your request.')
+  }
+  const windows = bakery.storefront.pickupWindows?.[location.id] ?? []
+  if (input.fulfillment === 'pickup' && windows.length && !windows.includes(input.pickupWindow || '')) {
+    issues.push('Choose one of the pickup windows offered at this location.')
+  }
   if (bakery.storefront.earliestRequestDate && input.preferredDate < bakery.storefront.earliestRequestDate) {
     issues.push(`Requests are open for ${bakery.storefront.earliestRequestDate} or later.`)
   }
@@ -1435,7 +1486,7 @@ export async function createPublicShopRequest(
   let waitlisted = false
   const items = requestedItems.map((requested) => {
     const item = catalog.find((entry) => entry.id === requested.catalogItemId)
-    if (!item || !catalogItemIsPubliclyListed(item, seasonalOpen)) {
+    if (!item || !catalogItemIsPubliclyListed(item, seasonalOpen) || (item.orderBy && today > item.orderBy)) {
       issues.push('One of the requested items is not available in this shop.')
       return { catalogItemId: requested.catalogItemId, name: '', quantity: requested.quantity, unitPriceCents: 0, leadTimeHours: 0, dailyCapacity: 0, fulfillment: 'both' as const }
     }
@@ -1449,6 +1500,12 @@ export async function createPublicShopRequest(
     const earliest = addDays(today, leadDays)
     if (input.preferredDate < earliest) {
       issues.push(`${item.name} needs notice through ${earliest}.`)
+    }
+    if (item.availableFrom && input.preferredDate < item.availableFrom) issues.push(`${item.name} is available from ${item.availableFrom}.`)
+    if (item.availableUntil && input.preferredDate > item.availableUntil) issues.push(`${item.name} is available through ${item.availableUntil}.`)
+    if (item.availableWeekdays?.length) {
+      const day = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'][new Date(`${input.preferredDate}T12:00:00Z`).getUTCDay()]
+      if (!item.availableWeekdays.includes(day as typeof item.availableWeekdays[number])) issues.push(`${item.name} is not offered on that day.`)
     }
     const capacity = dailyCapacityForLocation(item, location.id)
     const reserved = reservedQuantity(existing, item.id, input.preferredDate, location.id)
@@ -1467,7 +1524,7 @@ export async function createPublicShopRequest(
   })
 
   const fingerprint = requestFingerprint({ ...input, locationId: location.id, items: requestedItems })
-  const duplicate = existing.some((request) => (request.status === 'requested' || request.status === 'waitlisted') && requestFingerprint({
+  const duplicate = existing.some((request) => ['requested', 'waitlisted', 'confirmed', 'ready'].includes(request.status) && requestFingerprint({
     email: request.email,
     fulfillment: request.fulfillment,
     preferredDate: request.preferredDate,
@@ -1475,7 +1532,10 @@ export async function createPublicShopRequest(
     items: request.items.map((item) => ({ catalogItemId: item.catalogItemId, quantity: item.quantity })),
   }) === fingerprint)
   if (duplicate) {
-    issues.push('A matching request is already waiting for confirmation.')
+    issues.push('A matching request is already on file. Contact the bakery to change it.')
+  }
+  if (waitlisted && input.allowWaitlist === false) {
+    issues.push('This date is at capacity. Choose another date or opt in to the waitlist.')
   }
 
   if (issues.length > 0) {
@@ -1487,7 +1547,7 @@ export async function createPublicShopRequest(
     ? (estimatedSubtotalCents >= bakery.storefront.freeDeliveryOverCents ? 0 : bakery.storefront.deliveryFeeCents)
     : 0
   const now = nowIso()
-  const created = await store.createRequest({
+  const created = await store.createCapacityManagedRequest({
     id: randomUUID(),
     bakeryId: bakery.id,
     customerName: input.customerName,
@@ -1495,6 +1555,7 @@ export async function createPublicShopRequest(
     phone: input.phone,
     fulfillment: input.fulfillment,
     preferredDate: input.preferredDate,
+    pickupWindow: input.fulfillment === 'pickup' ? input.pickupWindow || '' : '',
     locationId: location.id,
     locationName: locationLabel(location),
     notes: input.notes,
@@ -1504,13 +1565,13 @@ export async function createPublicShopRequest(
     status: waitlisted ? 'waitlisted' : 'requested',
     createdAt: now,
     updatedAt: now,
-  })
+  }, catalog, input.allowWaitlist !== false, displayedPricesMatch, bakery)
   await recordAnalyticsEvent(store, {
     bakeryId: bakery.id,
     name: 'order_started',
     path: `/shop/${slug}`,
     surface: 'shop',
-  })
+  }).catch(() => undefined) // The request is already saved; analytics must not hide that fact.
   return created
 }
 

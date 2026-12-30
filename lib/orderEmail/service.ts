@@ -9,7 +9,7 @@ import type { OrderEmailLog } from './log'
 import type { EmailProvider } from './resend'
 import { composeOrderEmail, type ComposedEmail } from './template'
 import {
-  emailKind, emailStatus, settled, type EmailKind, type EmailPreview, type EmailStatus, type OrderEmailRecord,
+  emailKind, emailStatus, settled, type EmailKind, type EmailPreview, type EmailStatus, type OrderEmailRecord, type PickupReminderKind, type StoredEmailKind,
 } from './types'
 
 export type OrderEmails = {
@@ -21,7 +21,7 @@ export type OrderEmails = {
   orderLink?: (bakery: Bakery, order: ShopRequest) => string | null
 }
 export type OrderEmailTarget = { orderId: string; kind: EmailKind; bakeryId?: string }
-export type PreparedEmail = { order: ShopRequest; kind: EmailKind; userId: string; message: ComposedEmail }
+export type PreparedEmail = { order: ShopRequest; kind: StoredEmailKind; userId: string; message: ComposedEmail }
 
 const PREVIEWED_FROM: Record<EmailKind, readonly RequestStatus[]> = {
   confirmed: ['requested', 'confirmed'],
@@ -50,11 +50,56 @@ async function compose(
     ? confirmationPayment(bakery, order, await store.getInvoiceByRequest(order.id)) : null
   const message = composeOrderEmail(kind, {
     payment: due && { ...due, statusUrl: emails.orderLink?.(bakery, order) ?? null },
+    statusUrl: kind === 'confirmed' ? emails.orderLink?.(bakery, order) ?? null : null,
     order, bakeryName: bakery.name, from: emails.channel.from,
     location: locations.find(row => row.id === order.locationId && row.bakeryId === bakery.id) ?? null,
     replyTo: contact && isEmailAddress(contact) ? contact : null,
   })
   return { order, kind, userId: actor.userId, message }
+}
+
+// The owner enabled automatic fixed-price orders, and this customer just placed one.
+// No public input can choose the recipient or message other than the saved order.
+export async function sendAutomaticOrderConfirmation(store: WorkspaceStore, emails: OrderEmails, order: ShopRequest, takeRecipient: () => Promise<boolean>): Promise<EmailStatus | null> {
+  if (order.status !== 'confirmed' || !emails.channel || !isEmailAddress(order.email)) return null
+  const bakery = await store.getBakery(order.bakeryId)
+  if (!bakery) return null
+  const previous = await emails.log.find(bakery.id, recordId(order, 'confirmed'))
+  if (previous) return emailStatus(settled(previous).state, settled(previous).failure)
+  if (!await takeRecipient()) return null
+  const locations = await store.listLocations(bakery.id)
+  const contact = await emails.contactEmail(bakery.id)
+  const due = hasPaymentHandles(bakery.payments) ? confirmationPayment(bakery, order, await store.getInvoiceByRequest(order.id)) : null
+  const statusUrl = emails.orderLink?.(bakery, order) ?? null
+  const message = composeOrderEmail('confirmed', {
+    order, bakeryName: bakery.name, location: locations.find(row => row.id === order.locationId) ?? null,
+    from: emails.channel.from, replyTo: contact && isEmailAddress(contact) ? contact : null,
+    payment: due && { ...due, statusUrl }, statusUrl,
+  })
+  return deliverOrderEmail(emails, { order, kind: 'confirmed', userId: 'automatic-order', message })
+}
+
+export async function sendAutomaticPickupReminder(store: WorkspaceStore, emails: OrderEmails, orderId: string, kind: PickupReminderKind, takeRecipient: (order: ShopRequest) => Promise<boolean>): Promise<EmailStatus | null> {
+  if (!emails.channel) return null
+  const order = await store.getRequest(orderId)
+  if (!order || order.fulfillment !== 'pickup' || !['confirmed', 'ready'].includes(order.status) || !isEmailAddress(order.email)) return null
+  const bakery = await store.getBakery(order.bakeryId)
+  if (!bakery?.storefront.pickupReminders) return null
+  const previous = await emails.log.find(bakery.id, recordId(order, kind))
+  if (previous) return emailStatus(settled(previous).state, settled(previous).failure)
+  if (!await takeRecipient(order)) {
+    const now = new Date()
+    await emails.log.claim({ _id: recordId(order, kind), bakeryId: bakery.id, orderId: order.id, kind, state: 'failed', failure: 'recipient-limit', attempt: 1, generation: 1, messageId: null, userId: 'automatic-reminder', createdAt: now, updatedAt: now }, null)
+    return emailStatus('failed', 'recipient-limit')
+  }
+  const locations = await store.listLocations(bakery.id)
+  const contact = await emails.contactEmail(bakery.id)
+  const message = composeOrderEmail(kind, {
+    order, bakeryName: bakery.name, location: locations.find(row => row.id === order.locationId) ?? null,
+    from: emails.channel.from, replyTo: contact && isEmailAddress(contact) ? contact : null,
+    statusUrl: emails.orderLink?.(bakery, order) ?? null,
+  })
+  return deliverOrderEmail(emails, { order, kind, userId: 'automatic-reminder', message })
 }
 
 export async function previewOrderEmail(
@@ -77,7 +122,7 @@ export async function prepareOrderEmail(
   return result
 }
 
-function recordId({ bakeryId, id }: ShopRequest, kind: EmailKind): string {
+function recordId({ bakeryId, id }: ShopRequest, kind: StoredEmailKind): string {
   return `${bakeryId}:${id}:${kind}`
 }
 

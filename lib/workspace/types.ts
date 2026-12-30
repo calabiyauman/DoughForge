@@ -46,6 +46,8 @@ export type FulfillmentType = (typeof FULFILLMENT_TYPES)[number]
 export const ITEM_FULFILLMENT = ['pickup', 'local_delivery', 'both'] as const
 export type ItemFulfillment = (typeof ITEM_FULFILLMENT)[number]
 
+export type CatalogPricing = 'fixed' | 'starting_at'
+
 export const REQUEST_STATUSES = ['waitlisted', 'requested', 'confirmed', 'ready', 'completed', 'declined'] as const
 export type RequestStatus = (typeof REQUEST_STATUSES)[number]
 
@@ -188,6 +190,12 @@ export interface StorefrontSettings {
   seasonalStartsOn: string
   seasonalEndsOn: string
   seasonalHeadline: string
+  // Optional pickup window labels for each public location. The bakery confirms the request.
+  pickupWindows?: Record<string, string[]>
+  dailyItemLimits?: Record<string, number>
+  showRemaining?: boolean
+  autoConfirmFixed?: boolean
+  pickupReminders?: boolean
 }
 
 // Handles only, without "@" or "$". Empty means not offered.
@@ -239,6 +247,11 @@ export interface CatalogItem {
   listedOnShop: boolean
   seasonal: boolean
   ctaLabel: string
+  pricingType?: CatalogPricing
+  availableWeekdays?: Weekday[]
+  availableFrom?: string
+  availableUntil?: string
+  orderBy?: string
   createdAt: string
   updatedAt: string
 }
@@ -258,6 +271,7 @@ export interface ShopRequest {
   phone: string
   fulfillment: FulfillmentType
   preferredDate: string
+  pickupWindow?: string
   locationId: string
   locationName: string
   notes: string
@@ -633,6 +647,11 @@ export interface PublicCatalogItem {
   noticeLabel: string
   fulfillment: ItemFulfillment
   ctaLabel: string
+  pricingType?: CatalogPricing
+  availableWeekdays?: Weekday[]
+  availableFrom?: string
+  availableUntil?: string
+  orderBy?: string
 }
 
 export interface PublicBakerySite {
@@ -696,6 +715,7 @@ export interface PublicShopRequestReceipt {
   customerName: string
   fulfillment: FulfillmentType
   preferredDate: string
+  pickupWindow?: string
   locationName: string
   items: ShopRequestItem[]
   estimatedSubtotalCents: number
@@ -733,6 +753,11 @@ export interface CatalogItemInput {
   listedOnShop?: boolean
   seasonal?: boolean
   ctaLabel?: string
+  pricingType?: CatalogPricing
+  availableWeekdays?: Weekday[]
+  availableFrom?: string
+  availableUntil?: string
+  orderBy?: string
 }
 
 export interface StorefrontInput {
@@ -752,6 +777,11 @@ export interface StorefrontInput {
   seasonalStartsOn?: string
   seasonalEndsOn?: string
   seasonalHeadline?: string
+  pickupWindows?: Record<string, string[]>
+  dailyItemLimits?: Record<string, number>
+  showRemaining?: boolean
+  autoConfirmFixed?: boolean
+  pickupReminders?: boolean
 }
 
 export interface ShopRequestInput {
@@ -760,9 +790,11 @@ export interface ShopRequestInput {
   phone: string
   fulfillment: FulfillmentType
   preferredDate: string
+  pickupWindow?: string
+  allowWaitlist?: boolean
   locationId: string
   notes: string
-  items: Array<{ catalogItemId: string; quantity: number }>
+  items: Array<{ catalogItemId: string; quantity: number; expectedUnitPriceCents?: number }>
 }
 
 export interface CatalogPhotoUpload {

@@ -189,6 +189,15 @@ function parseStorefront(value: unknown, bakeryId: string): StorefrontSettings {
     seasonalStartsOn: typeof record.seasonalStartsOn === 'string' ? record.seasonalStartsOn : '',
     seasonalEndsOn: typeof record.seasonalEndsOn === 'string' ? record.seasonalEndsOn : '',
     seasonalHeadline: typeof record.seasonalHeadline === 'string' ? record.seasonalHeadline : '',
+    pickupWindows: record.pickupWindows && typeof record.pickupWindows === 'object' && !Array.isArray(record.pickupWindows)
+      ? Object.fromEntries(Object.entries(record.pickupWindows as Record<string, unknown>).filter(([id, rows]) => /^[a-zA-Z0-9_-]{1,80}$/.test(id) && Array.isArray(rows)).map(([id, rows]) => [id, (rows as unknown[]).filter((row): row is string => typeof row === 'string' && row.length <= 60 && !/[\p{C}]/u.test(row)).slice(0, 16)]))
+      : {},
+    dailyItemLimits: record.dailyItemLimits && typeof record.dailyItemLimits === 'object' && !Array.isArray(record.dailyItemLimits)
+      ? Object.fromEntries(Object.entries(record.dailyItemLimits as Record<string, unknown>).filter(([id, limit]) => /^[a-zA-Z0-9_-]{1,80}$/.test(id) && typeof limit === 'number' && Number.isInteger(limit) && limit >= 0 && limit <= 10000).map(([id, limit]) => [id, limit as number]))
+      : {},
+    showRemaining: record.showRemaining === true,
+    autoConfirmFixed: record.autoConfirmFixed === true,
+    pickupReminders: record.pickupReminders === true,
   }
 }
 
@@ -462,6 +471,11 @@ function parseCatalogItem(value: unknown, expectedBakeryId: string, index: numbe
     listedOnShop: record.listedOnShop !== false,
     seasonal: record.seasonal === true,
     ctaLabel: typeof record.ctaLabel === 'string' ? record.ctaLabel : 'Add to request',
+    pricingType: record.pricingType === 'fixed' ? 'fixed' : 'starting_at',
+    availableWeekdays: Array.isArray(record.availableWeekdays) ? record.availableWeekdays.filter(isWeekday) : [],
+    availableFrom: typeof record.availableFrom === 'string' && isCalendarDate(record.availableFrom) ? record.availableFrom : '',
+    availableUntil: typeof record.availableUntil === 'string' && isCalendarDate(record.availableUntil) ? record.availableUntil : '',
+    orderBy: typeof record.orderBy === 'string' && isCalendarDate(record.orderBy) ? record.orderBy : '',
     createdAt: typeof record.createdAt === 'string' ? record.createdAt : new Date().toISOString(),
     updatedAt: typeof record.updatedAt === 'string' ? record.updatedAt : new Date().toISOString(),
   })
@@ -532,6 +546,7 @@ function parseRequest(value: unknown, expectedBakeryId: string, index: number): 
     phone: typeof record.phone === 'string' ? record.phone : '',
     fulfillment,
     preferredDate: readString(record, 'preferredDate', `requests[${index}]`),
+    pickupWindow: typeof record.pickupWindow === 'string' ? record.pickupWindow.slice(0, 60) : '',
     locationId: typeof record.locationId === 'string' ? record.locationId : '',
     locationName: typeof record.locationName === 'string' ? record.locationName : '',
     notes: typeof record.notes === 'string' ? record.notes : '',

@@ -68,7 +68,9 @@ test('marketing menus put early access first, and other pages keep the old menu'
   assert.doesNotMatch(renderToStaticMarkup(createElement(SiteFooter)), /early-access/)
   assert.doesNotMatch(read('components/legal/LegalPage.tsx'), /earlyAccessHref/)
   for (const file of ['app/page.tsx', 'app/about/page.tsx', 'components/Header.tsx']) assert.match(read(file), /earlyAccessHref="/, file)
-  for (const file of ['components/shop/ShopClient.tsx', 'components/site/SiteClient.tsx']) assert.match(read(file), /earlyAccessHref=\{demo \?/, file)
+  assert.match(read('components/site/SiteClient.tsx'), /earlyAccessHref=\{demo \?/)
+  assert.match(read('components/shop/ShopClient.tsx'), /Powered by DoughForge/)
+  assert.doesNotMatch(read('components/shop/ShopClient.tsx'), /<SiteNav|<AppChrome/)
 })
 
 test('the form asks for an email and a bakery name, and reports a lead only after success', () => {

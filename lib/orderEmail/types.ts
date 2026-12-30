@@ -3,6 +3,8 @@ import type { RequestStatus } from '@/lib/workspace/types'
 // Each email belongs to the order status it announces.
 export const EMAIL_KINDS = ['confirmed', 'ready'] as const
 export type EmailKind = (typeof EMAIL_KINDS)[number]
+export type PickupReminderKind = 'pickup_reminder_before' | 'pickup_reminder_day'
+export type StoredEmailKind = EmailKind | PickupReminderKind
 
 export function emailKind(status: RequestStatus): EmailKind | null {
   return EMAIL_KINDS.find(kind => kind === status) ?? null
@@ -11,14 +13,14 @@ export function emailKind(status: RequestStatus): EmailKind | null {
 // queued: nothing has left DoughForge yet. sending: the provider may have it.
 // sent: the provider accepted it, which is not proof of delivery.
 export type EmailState = 'queued' | 'sending' | 'sent' | 'failed' | 'unknown'
-export type EmailFailure = 'settings' | 'rejected' | 'busy' | 'daily-limit' | 'interrupted'
+export type EmailFailure = 'settings' | 'rejected' | 'busy' | 'daily-limit' | 'recipient-limit' | 'interrupted'
 
 // One per order and kind. Never add the recipient, subject or body.
 export type OrderEmailRecord = {
   _id: string
   bakeryId: string
   orderId: string
-  kind: EmailKind
+  kind: StoredEmailKind
   state: EmailState
   failure: EmailFailure | null
   // Goes up with every try, so an older try can't overwrite a newer one.
@@ -57,6 +59,7 @@ function failureMessage(failure: EmailFailure): string {
     case 'rejected': return 'Email not sent: the email service didn’t accept this message.'
     case 'busy': return 'Email not sent: the email service is busy. Try again in a few minutes.'
     case 'daily-limit': return 'Email not sent: your bakery reached its limit for order emails today. It resets at midnight UTC.'
+    case 'recipient-limit': return 'Email not sent: this recipient reached the daily automatic-email limit.'
     case 'interrupted': return 'Email not sent: sending was interrupted.'
     default: {
       const exhaustive: never = failure

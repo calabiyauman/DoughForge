@@ -79,7 +79,7 @@ for (const [name, open] of stores) {
   test(`${name}: the order page offers payment only after confirmation and until it’s recorded`, async () => {
     const store = await open()
     const { actor, bakery, request, slug, status } = await setUp(store)
-    assert.equal(await receiptStatusPath(store, slug, request, keys), null)
+    assert.equal(await receiptStatusPath(store, slug, request, keys), orderStatusPath(keys.secret, slug, request))
     assert.deepEqual(staffPayments(bakery, [request], [], keys, {}), {})
     await savePaymentHandles(store, actor, handles)
     assert.equal(await receiptStatusPath(store, slug, request, keys), orderStatusPath(keys.secret, slug, request))
@@ -109,7 +109,8 @@ for (const [name, open] of stores) {
     assert.equal((await status()).shopHref, null)
     await assert.rejects(status(undefined, { DOUGHFORGE_KILL_SWITCH: 'public-shop' }), WorkspaceKillSwitchError)
     await store.updateStorefront(bakery.id, { ...bakery.storefront, enabled: false }, now)
-    await assert.rejects(status(), WorkspaceNotFoundError)
+    assert.equal((await status()).status, 'confirmed')
+    assert.equal((await status()).shopHref, null)
     await store.updateStorefront(bakery.id, bakery.storefront, now)
 
     await recordInvoiceDeposit(store, actor, invoice.id, 900)
@@ -136,7 +137,8 @@ for (const [name, open] of stores) {
       return result
     }
     const before = await preview('confirmed')
-    assert.doesNotMatch(before.text, /\$|Pay with|Order status/)
+    assert.doesNotMatch(before.text, /\$|Pay with/)
+    assert.match(before.text, /Order status: https:\/\/shop\.example\/shop\//)
     await savePaymentHandles(store, actor, handles)
     await assert.rejects(changeOrderStatus(store, actor, async () => emails, request.id, 'confirmed', { fingerprint: before.fingerprint }), WorkspaceValidationError)
     const reviewed = await preview('confirmed')

@@ -230,6 +230,17 @@ export function parseCatalogItemInput(value: unknown): CatalogItemInput {
   }
   const listedOnShop = record.listedOnShop !== false
   const seasonal = record.seasonal === true
+  const availableWeekdays = Array.isArray(record.availableWeekdays) ? record.availableWeekdays : []
+  if ((record.availableWeekdays != null && !Array.isArray(record.availableWeekdays)) || availableWeekdays.some(day => typeof day !== 'string' || !(WEEKDAYS as readonly string[]).includes(day))) {
+    issues.push('Choose valid days for this product.')
+  }
+  const availableFrom = parseOptionalCalendarDate(record, 'availableFrom', issues)
+  const availableUntil = parseOptionalCalendarDate(record, 'availableUntil', issues)
+  const orderBy = parseOptionalCalendarDate(record, 'orderBy', issues)
+  assertDateOrder(availableFrom, availableUntil, 'availableFrom', 'availableUntil', issues)
+  if (record.pricingType != null && record.pricingType !== 'fixed' && record.pricingType !== 'starting_at') {
+    issues.push('Choose a fixed price or a starting price.')
+  }
   if (issues.length > 0) {
     throw new WorkspaceValidationError(issues)
   }
@@ -251,6 +262,11 @@ export function parseCatalogItemInput(value: unknown): CatalogItemInput {
       listedOnShop,
       seasonal,
       ctaLabel,
+      pricingType: record.pricingType === 'fixed' ? 'fixed' : 'starting_at',
+      availableWeekdays: [...new Set(availableWeekdays as Weekday[])],
+      availableFrom: availableFrom ?? '',
+      availableUntil: availableUntil ?? '',
+      orderBy: orderBy ?? '',
     }),
     costCents,
   }
@@ -293,6 +309,29 @@ export function parseStorefrontInput(value: unknown): StorefrontInput {
   const seasonalStartsOn = parseOptionalCalendarDate(record, 'seasonalStartsOn', issues)
   const seasonalEndsOn = parseOptionalCalendarDate(record, 'seasonalEndsOn', issues)
   const seasonalHeadline = typeof record.seasonalHeadline === 'string' ? record.seasonalHeadline.trim() : undefined
+  let pickupWindows: Record<string, string[]> | undefined
+  if (record.pickupWindows != null) {
+    if (typeof record.pickupWindows !== 'object' || Array.isArray(record.pickupWindows)) {
+      issues.push('Pickup windows must be set by location.')
+    } else {
+      pickupWindows = Object.create(null) as Record<string, string[]>
+      for (const [id, raw] of Object.entries(record.pickupWindows as Record<string, unknown>)) {
+        if (!/^[a-zA-Z0-9_-]{1,80}$/.test(id) || !Array.isArray(raw) || raw.length > 16) {
+          issues.push('Check the pickup windows for each location.')
+          continue
+        }
+        const windows = raw.filter((entry): entry is string => typeof entry === 'string').map(entry => entry.trim()).filter(Boolean)
+        if (windows.length !== raw.length || windows.some(entry => entry.length > 60 || /[\p{C}]/u.test(entry))) {
+          issues.push('Each pickup window must be a short, single-line label.')
+        }
+        pickupWindows[id] = [...new Set(windows)]
+      }
+    }
+  }
+  const dailyItemLimits = record.dailyItemLimits == null ? undefined : parseLocationCapacities(record.dailyItemLimits, issues)
+  if (record.showRemaining != null && typeof record.showRemaining !== 'boolean') issues.push('Choose whether to show remaining quantities.')
+  if (record.autoConfirmFixed != null && typeof record.autoConfirmFixed !== 'boolean') issues.push('Choose whether to automatically confirm fixed-price pickup orders.')
+  if (record.pickupReminders != null && typeof record.pickupReminders !== 'boolean') issues.push('Choose whether to send pickup reminders.')
   if (record.seasonalHeadline != null && typeof record.seasonalHeadline !== 'string') {
     issues.push('seasonalHeadline must be a string.')
   } else if (seasonalHeadline && seasonalHeadline.length > 120) {
@@ -328,6 +367,11 @@ export function parseStorefrontInput(value: unknown): StorefrontInput {
     seasonalStartsOn,
     seasonalEndsOn,
     seasonalHeadline,
+    pickupWindows,
+    dailyItemLimits,
+    showRemaining: typeof record.showRemaining === 'boolean' ? record.showRemaining : undefined,
+    autoConfirmFixed: typeof record.autoConfirmFixed === 'boolean' ? record.autoConfirmFixed : undefined,
+    pickupReminders: typeof record.pickupReminders === 'boolean' ? record.pickupReminders : undefined,
   }
 }
 
@@ -349,6 +393,9 @@ export function parseShopRequestInput(value: unknown): ShopRequestInput {
   if (!isCalendarDate(preferredDate)) {
     issues.push('Choose a date.')
   }
+  const pickupWindow = typeof record.pickupWindow === 'string' ? record.pickupWindow.trim() : ''
+  if (pickupWindow.length > 60 || /[\p{C}]/u.test(pickupWindow)) issues.push('Choose a valid pickup window.')
+  if (record.allowWaitlist != null && typeof record.allowWaitlist !== 'boolean') issues.push('Choose whether to join the waitlist.')
   const locationId = typeof record.locationId === 'string' ? record.locationId.trim() : ''
   if (record.locationId != null && record.locationId !== '' && typeof record.locationId !== 'string') {
     issues.push('locationId must be a string.')
@@ -373,7 +420,11 @@ export function parseShopRequestInput(value: unknown): ShopRequestInput {
     if (!Number.isInteger(quantity) || quantity < 1 || quantity > 100) {
       issues.push(`items[${index}] needs a whole-number quantity between 1 and 100.`)
     }
-    return { catalogItemId, quantity }
+    const expectedUnitPriceCents = item.expectedUnitPriceCents
+    if (expectedUnitPriceCents != null && (!Number.isInteger(expectedUnitPriceCents) || (expectedUnitPriceCents as number) < 0 || (expectedUnitPriceCents as number) > 1_000_000)) {
+      issues.push(`items[${index}] needs a valid displayed price.`)
+    }
+    return { catalogItemId, quantity, ...(typeof expectedUnitPriceCents === 'number' && { expectedUnitPriceCents }) }
   })
   if (issues.length > 0) {
     throw new WorkspaceValidationError(issues)
@@ -384,6 +435,8 @@ export function parseShopRequestInput(value: unknown): ShopRequestInput {
     phone,
     fulfillment: fulfillment as FulfillmentType,
     preferredDate,
+    pickupWindow,
+    allowWaitlist: typeof record.allowWaitlist === 'boolean' ? record.allowWaitlist : undefined,
     locationId,
     notes,
     items: parsedItems,

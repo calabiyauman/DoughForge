@@ -8,7 +8,7 @@ import { emailKind, type EmailKind, type EmailPreview, type EmailStatus } from '
 import type { StaffPayment } from '@/lib/payments/handles'
 import { friendlyDate } from '@/lib/workspace/calendarDate'
 import { orderReference } from '@/lib/workspace/orderReference'
-import type { FulfillmentType, RequestStatus, ShopRequest } from '@/lib/workspace/types'
+import type { FulfillmentType, Invoice, RequestStatus, ShopRequest } from '@/lib/workspace/types'
 
 function readyLabel(fulfillment: FulfillmentType): string {
   switch (fulfillment) {
@@ -77,9 +77,10 @@ type InboxProps = {
   emailOn: boolean
   emailResults: Record<string, EmailStatus>
   payments?: Record<string, StaffPayment>
+  invoices?: Invoice[]
 }
 
-export function WorkspaceRequestInbox({ requests, canWrite, canMarkReady, emailOn, emailResults, payments = {} }: InboxProps) {
+export function WorkspaceRequestInbox({ requests, canWrite, canMarkReady, emailOn, emailResults, payments = {}, invoices = [] }: InboxProps) {
   const { request: call, refresh } = useWorkspaceBackend()
   const [items, setItems] = useState(requests)
   const [error, setError] = useState('')
@@ -193,6 +194,7 @@ export function WorkspaceRequestInbox({ requests, canWrite, canMarkReady, emailO
         {orders.map((request) => (
           <li key={request.id}>
             <strong>{request.customerName}</strong> · {statusLabel(request.status)} · {request.fulfillment === 'pickup' ? 'Pickup' : 'Delivery'} {friendlyDate(request.preferredDate)}{request.locationName ? ` · ${request.locationName}` : ''}
+            {request.pickupWindow ? ` · ${request.pickupWindow}` : ''}
             <br />
             <span className="muted">Order {orderReference(request.id)}</span>
             {' · '}
@@ -202,7 +204,14 @@ export function WorkspaceRequestInbox({ requests, canWrite, canMarkReady, emailO
             {' · '}
             ${(request.estimatedSubtotalCents / 100).toFixed(2)}
             {request.notes ? <><br /><span className="muted">{request.notes}</span></> : null}
+            {invoices.filter(invoice => invoice.requestId === request.id).map(invoice => <p key={invoice.id} className="muted">
+              {invoice.status === 'recorded_paid' ? 'Payment recorded in full' : invoice.status === 'void' ? 'Invoice void' : invoice.depositRecordedCents > 0 ? 'Partial payment recorded' : 'Payment not yet recorded'}
+              {invoice.status !== 'recorded_paid' && invoice.status !== 'void' ? ` · Balance $${(invoice.balanceDueCents / 100).toFixed(2)}` : ''}
+            </p>)}
             {emailLine(request)}
+            {(['pickup_reminder_before', 'pickup_reminder_day'] as const).map(kind => emailResults[`${request.id}:${kind}`] ? <p className="muted" key={kind}>
+              {kind === 'pickup_reminder_before' ? 'Day-before reminder' : 'Pickup-day reminder'}: {emailResults[`${request.id}:${kind}`].message}
+            </p> : null)}
             {payments[request.id] ? <PaymentLinks {...payments[request.id]} /> : null}
             {review?.id === request.id ? reviewPanel(review) : available(request).length > 0 ? (
               <div className="email-actions">

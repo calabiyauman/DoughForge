@@ -226,6 +226,21 @@ class FakeCollection {
 
 export class FakeMongo {
   private readonly collections = new Map<string, FakeCollection>()
+  private transactionQueue: Promise<void> = Promise.resolve()
+
+  // This stand-in serializes callbacks. It does not model MongoDB rollback or retries.
+  readonly client = {
+    startSession: () => ({
+      withTransaction: async <T>(work: () => Promise<T>) => {
+        const previous = this.transactionQueue
+        let release!: () => void
+        this.transactionQueue = new Promise<void>(resolve => { release = resolve })
+        await previous
+        try { return await work() } finally { release() }
+      },
+      endSession: async () => undefined,
+    }),
+  }
 
   collection(name: string): FakeCollection {
     let found = this.collections.get(name)

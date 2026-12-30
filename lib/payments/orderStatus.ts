@@ -1,6 +1,6 @@
 import { readToken, signToken } from '@/lib/signedToken'
 import { getWorkspaceConfig } from '@/lib/workspace/config'
-import { WorkspaceNotFoundError } from '@/lib/workspace/errors'
+import { WorkspaceNotFoundError, WorkspaceValidationError } from '@/lib/workspace/errors'
 import { assertKillSwitchOpen, isKillSwitchSurfaceDisabled } from '@/lib/workspace/killSwitch'
 import { orderReference } from '@/lib/workspace/orderReference'
 import { shopLinkState } from '@/lib/workspace/publicAvailability'
@@ -30,6 +30,8 @@ export type PublicOrderStatus = {
   status: RequestStatus
   fulfillment: FulfillmentType
   date: string
+  pickupWindow?: string
+  pickupWindowOptions?: string[]
   locationName: string
   items: { name: string; quantity: number }[]
   payment: OrderPayment | null
@@ -54,13 +56,13 @@ function readOrderLink(secret: string, token: unknown): { bakeryId: string; orde
   }
 }
 
-// A suspended bakery reads as switched off, so its links stop working too. Dates that
-// only limit new requests don't, because orders taken earlier still have to be paid.
-const linksOpen = (bakery: Bakery) => bakery.onboardingComplete && bakery.storefront.enabled
+// Existing orders remain accessible if the owner closes new ordering. Public lookup
+// separately rejects suspended bakeries.
+const linksOpen = (bakery: Bakery) => bakery.onboardingComplete
 
 export async function receiptStatusPath(store: WorkspaceStore, slug: string, order: ShopRequest, keys: OrderLinkKeys): Promise<string | null> {
   const bakery = await store.getBakery(order.bakeryId)
-  return bakery && hasPaymentHandles(bakery.payments) ? orderStatusPath(keys.secret, slug, order) : null
+  return bakery && keys.secret && linksOpen(bakery) ? orderStatusPath(keys.secret, slug, order) : null
 }
 
 export function emailOrderLink(keys: OrderLinkKeys, env: Env = process.env) {
@@ -74,7 +76,7 @@ export async function getPublicOrderStatus(store: WorkspaceStore, slug: string, 
   const missing = new WorkspaceNotFoundError('This order link isn’t available.')
   const link = readOrderLink(secret, token)
   if (!link) throw missing
-  const bakery = await store.findBakeryBySlug(slug)
+  const bakery = await store.findBakeryForExistingOrder(slug)
   if (!bakery || bakery.id !== link.bakeryId || !linksOpen(bakery)) throw missing
   const order = await store.getRequest(link.orderId)
   if (!order || order.bakeryId !== bakery.id) throw missing
@@ -87,12 +89,34 @@ export async function getPublicOrderStatus(store: WorkspaceStore, slug: string, 
     status: order.status,
     fulfillment: order.fulfillment,
     date: order.preferredDate,
+    pickupWindow: order.pickupWindow || '',
+    pickupWindowOptions: order.fulfillment === 'pickup' && ['requested', 'confirmed', 'waitlisted'].includes(order.status) && order.preferredDate > today
+      ? bakery.storefront.pickupWindows?.[order.locationId] ?? [] : [],
     locationName: order.locationName,
     items: order.items.map(({ name, quantity }) => ({ name, quantity })),
     payment: orderPayment(bakery, order, invoice),
     paid: invoice?.status === 'recorded_paid',
-    shopHref: shopLinkState(bakery.storefront, today) === 'open' ? `/shop/${slug}` : null,
+    shopHref: bakery.storefront.enabled && shopLinkState(bakery.storefront, today) === 'open' ? `/shop/${slug}` : null,
   }
+}
+
+export async function changePublicPickupWindow(store: WorkspaceStore, slug: string, token: unknown, secret: string, value: unknown, env: Env = process.env): Promise<PublicOrderStatus> {
+  assertKillSwitchOpen('public-shop', env)
+  const missing = new WorkspaceNotFoundError('This order link isn’t available.')
+  const link = readOrderLink(secret, token)
+  if (!link) throw missing
+  const bakery = await store.findBakeryForExistingOrder(slug)
+  if (!bakery || bakery.id !== link.bakeryId || !linksOpen(bakery)) throw missing
+  const order = await store.getRequest(link.orderId)
+  if (!order || order.bakeryId !== bakery.id) throw missing
+  const today = calendarDateInTimeZone(new Date(), bakery.timezone)
+  if (order.fulfillment !== 'pickup' || !['requested', 'confirmed', 'waitlisted'].includes(order.status) || order.preferredDate <= today) {
+    throw new WorkspaceValidationError(['This pickup window can no longer be changed online. Contact the bakery.'])
+  }
+  const windows = bakery.storefront.pickupWindows?.[order.locationId] ?? []
+  if (typeof value !== 'string' || !windows.includes(value)) throw new WorkspaceValidationError(['Choose a pickup window offered by this bakery.'])
+  await store.updateRequestPickupWindow(order, value, new Date().toISOString())
+  return getPublicOrderStatus(store, slug, token, secret, env)
 }
 
 // For staff to copy. Empty when the bakery saved no handles.

@@ -1,10 +1,10 @@
 import { FirstPartyAnalyticsBeacon } from '@/components/analytics/FirstPartyAnalyticsBeacon'
 import { ShopClient } from '@/components/shop/ShopClient'
 import { DEMO_SHOP_STOREFRONT } from '@/lib/workspace/demoShop'
+import { shopMetadata, shopOrigin } from '@/lib/workspace/shopMetadata'
 
-export const metadata = {
-  title: 'Shop | DoughForge',
-  description: 'Sample bakery request shop. Customers send a request; the bakery confirms availability and pricing.',
+export function generateMetadata({ searchParams }: { searchParams: { product?: string } }) {
+  return shopMetadata(DEMO_SHOP_STOREFRONT, undefined, searchParams.product, shopOrigin(process.env.BETTER_AUTH_URL))
 }
 
 export default function DemoShopPage() {
