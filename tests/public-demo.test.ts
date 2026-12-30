@@ -121,12 +121,21 @@ test('the demo inbox answers sample Messenger and Instagram messages without the
 
   const draft = await send(world, 'POST', '/api/workspace/inbox', { bakeryId, action: 'draft', id: 'demo-messenger-maya' })
   assert.match(draft.body.draft, /dozen/)
+  assert.ok(Array.isArray(draft.body.drafts) && draft.body.drafts.length >= 2)
+  assert.equal(draft.body.drafts[0], draft.body.draft)
   assert.equal((await send(world, 'POST', '/api/workspace/inbox', { bakeryId, action: 'send', id: 'demo-messenger-maya', text: draft.body.draft, paymentLink: '', key: 'one' })).status, 400)
   const sent = await send(world, 'POST', '/api/workspace/inbox', {
     bakeryId, action: 'send', id: 'demo-messenger-maya', approved: true, text: draft.body.draft, paymentLink: '', key: 'one',
   })
   assert.equal(sent.status, 200, JSON.stringify(sent.body))
   assert.equal(sent.body.messages.at(-1).from, 'bakery')
+  const live = await send(world, 'POST', '/api/workspace/inbox', {
+    bakeryId, action: 'live', id: 'demo-messenger-maya', known: opened.body.messages.map((line: { id: string }) => line.id),
+  })
+  assert.equal(live.status, 200)
+  assert.equal(live.body.messages.at(-1).from, 'bakery')
+  assert.equal(live.body.conversation.lastText, draft.body.draft)
+  assert.equal(live.body.conversations[0].id, 'demo-messenger-maya')
   assert.equal((await send(world, 'POST', '/api/workspace/inbox', {
     bakeryId, action: 'send', id: 'demo-messenger-maya', approved: true, text: draft.body.draft, paymentLink: '', key: 'one',
   })).status, 409)

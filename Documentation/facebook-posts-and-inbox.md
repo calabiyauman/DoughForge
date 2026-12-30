@@ -2,7 +2,7 @@
 
 Added December 29, 2026. A bakery owner connects one Facebook Page, publishes or schedules posts they approve, sees engagement, and answers Messenger and Instagram messages from an inbox.
 
-**Status: built and tested against an invented Meta. Not tried against Meta yet.**
+**Status: built and tested against an invented Meta. Production webhook verification currently succeeds. Live streaming still needs this branch deployed.**
 
 ## Permissions
 
@@ -27,7 +27,7 @@ Settings → Connected Accounts (`/workspace/connections`) has **Connect Faceboo
 
 If the owner allowed messages, confirming the Page also asks Facebook to send that Page’s `messages` and `message_echoes` to the webhook, using the Page access key. The inbox turns on only after Facebook agrees. If Facebook refuses, posting still works, the inbox stays off, and Connected Accounts says messages aren’t arriving. After the inbox is on, DoughForge copies the first 25 Messenger conversations for that Page, and the first 25 linked Instagram conversations when Instagram messaging is available. Each conversation starts with its latest 25 messages. If Meta has more, DoughForge stores the Graph `after` cursor and leaves history unfinished. Scrolling to the end of the conversation list loads the next 25 conversations. Scrolling up in a thread loads the previous 25 messages. Bakery owners stay in DoughForge for this step. The inbox stores incoming messages, attachments, unsends and replies sent through Facebook.
 
-The Meta app uses one webhook, `https://www.doughforge.com/api/webhooks/meta`. Messenger events are routed by Facebook Page ID to the bakery that connected that Page. Instagram message events are routed by the Instagram account ID stored on that same Page connection. A Page ID does not deliver messages into another bakery.
+The Meta app uses one webhook, `https://www.doughforge.com/api/webhooks/meta`. `https://doughforge.com/api/webhooks/meta` redirects there, and Meta should use the `www` address so a POST is not turned into a redirect. Messenger events are routed by Facebook Page ID to the bakery that connected that Page. Instagram message events are routed by the Instagram account ID stored on that same Page connection, including when Meta delivers them on the Page webhook. Standby deliveries and numeric IDs are accepted. A Page ID does not deliver messages into another bakery. If inbox storage is paused, the webhook answers 503 so Meta can try again.
 
 ## Posts
 
@@ -37,18 +37,22 @@ Published posts show reactions, comments and shares, and can be edited or delete
 
 ## Inbox
 
-Orders → Inbox (`/workspace/inbox`) shows Messenger and Instagram conversations for the connected Page, including conversations from before connecting. The list starts with 25 conversations and loads the next 25 as the owner scrolls. Opening a conversation shows the latest 25 messages and loads the previous 25 as the owner scrolls up. The owner opens a conversation and uses **Create order** only for the ones that are new orders. DoughForge does not create orders for every imported conversation.
+Orders → Inbox (`/workspace/inbox`) shows Messenger and Instagram conversations for the connected Page, including conversations from before connecting. The screen is two panes on a wide window: conversations on the left, the open thread on the right. On a narrow screen the list comes first, then the thread, with **Back**. Customer messages sit on the left and bakery messages on the right. The reply box stays at the bottom of the thread. Each conversation row shows the name, last message, time and an unread mark.
 
-- **Suggest a reply** asks OpenAI for a draft using the recent messages, menu, prices, lead times and remaining capacity. It uses the bakery's assistant budget. Nothing is sent.
-- **Take over manually** turns suggestions off for that conversation.
+The signed-in inbox opens a stream at `/api/workspace/inbox/stream`. Webhook events bump a per-bakery pulse. The stream tells the open inbox to refresh, and a short poll covers a dropped stream. New inbound messages, Page echoes and unsends update the conversation preview, unread mark and the open thread without a manual refresh. Older messages already loaded stay in place. If the owner is reading the latest messages, the thread stays pinned to the newest. If they have scrolled up, the view does not jump.
+
+The list starts with 25 conversations and loads the next 25 as the owner scrolls. Opening a conversation shows the latest 25 messages and loads the previous 25 as the owner scrolls up. The owner opens a conversation and uses **Create order** only for the ones that are new orders. DoughForge does not create orders for every imported conversation.
+
+- **Suggest a reply** asks OpenAI for a draft using the recent messages, menu, prices, lead times and remaining capacity. It uses the bakery's assistant budget. The suggestion appears above the reply box. Tap it to fill the box. Nothing is sent.
+- **Take over** turns suggestions off for that conversation.
 - The owner can add their own deposit or payment link to the reply. DoughForge doesn't process customer payments.
-- **Approve and send** sends the exact reviewed text as a response, only within 24 hours of the customer's last message.
+- The owner types a reply or taps a suggestion, then **Send**. That sends the reply as a response, only within 24 hours of the customer's last message. Nothing is sent until the owner presses Send.
 - **Create order** adds a request to Requests and pickups. Email is optional for these orders. Importing a conversation does not create an order.
 - Attachments are noted in the thread and viewed in Messenger or Instagram. A message the customer unsends is removed.
 
 Only the bakery owner can post or use the inbox.
 
-The public demo at `/demo` has Orders → Inbox with made-up conversations. Suggested replies there are sample text. Approving a reply stays in the visitor's tab. See [Public demo and early access](public-demo-and-early-access.md).
+The public demo at `/demo` has Orders → Inbox with made-up conversations. Suggested replies there are sample text and appear above the reply box. Sending a reply stays in the visitor's tab and appears in the sample thread. The demo does not pretend a real Facebook message arrived. See [Public demo and early access](public-demo-and-early-access.md).
 
 ## Disconnecting
 
@@ -77,6 +81,6 @@ Disconnecting unsubscribes the Page from webhooks, ends Facebook access, and del
 
 - `lib/connections/meta.ts`, `lib/connections/service.ts`: Page selection and Page access.
 - `lib/social/`: posts, inbox, conversation import, drafts, webhooks and storage.
-- `app/api/workspace/facebook`, `app/api/workspace/inbox`, `app/api/webhooks/meta`.
+- `app/api/workspace/facebook`, `app/api/workspace/inbox`, `app/api/workspace/inbox/stream`, `app/api/webhooks/meta`.
 - `components/workspace/social/`.
 - `tests/stores/facebook-social.test.ts`.

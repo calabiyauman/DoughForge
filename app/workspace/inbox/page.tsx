@@ -26,7 +26,6 @@ export default async function InboxPage() {
   return (
     <main id="main-content">
       <h1>Inbox</h1>
-      <p>Answer Messenger and Instagram messages from customers and turn them into orders. You approve every reply.</p>
       {listed ? (
         <Inbox
           bakeryId={bakery.id} initial={listed.conversations} more={listed.more} timeZone={bakery.timezone} today={calendarDateInTimeZone(new Date(), bakery.timezone)}

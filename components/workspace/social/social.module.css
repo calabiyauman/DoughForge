@@ -60,29 +60,107 @@
 :global(.df-shell.ws) .timing { margin: 12px 0; padding: 0; border: 0; }
 .timing legend { font-weight: 650; margin-bottom: 6px; }
 
-.inbox { display: grid; grid-template-columns: minmax(220px, 300px) minmax(0, 1fr); gap: 16px; align-items: start; }
+.inbox {
+  display: grid;
+  grid-template-columns: minmax(240px, 320px) minmax(0, 1fr);
+  min-height: min(78vh, 760px);
+  height: min(78vh, 760px);
+  overflow: hidden;
+  border: 1px solid var(--rule, #e3dfd6);
+  border-radius: 16px;
+  background: #fff;
+}
 :global(.df-shell.ws) .inbox > section { margin: 0; min-width: 0; }
-.threads ul { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; max-height: min(70vh, 720px); overflow-y: auto; }
+.threads, .pane {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  background: #fff;
+}
+.threads { border-right: 1px solid var(--rule, #e3dfd6); }
+.threads ul { display: grid; align-content: start; gap: 0; margin: 0; padding: 0; list-style: none; overflow-y: auto; flex: 1; }
 .moreMark { height: 1px; }
+.empty { margin: 16px; color: var(--quiet, #585c69); }
 :global(.df-shell.ws) .thread {
   display: grid;
-  gap: 4px;
+  grid-template-columns: 44px minmax(0, 1fr);
+  gap: 10px;
   width: 100%;
-  padding: 10px 12px;
+  padding: 12px 14px;
   text-align: left;
   font-weight: 400;
   background: #fff;
+  border: 0;
+  border-bottom: 1px solid var(--rule, #e3dfd6);
+  border-radius: 0;
+  min-height: 72px;
 }
-:global(.df-shell.ws) .thread[aria-current='true'] { border-color: var(--accent, #344bc4); background: #f3f5fd; }
-.threadTop { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
-.thread > span { min-width: 0; }
+:global(.df-shell.ws) .thread[aria-current='true'] { background: #eef2ff; }
+.threadBody { display: grid; gap: 3px; min-width: 0; }
+.threadTop { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.threadTop strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.threadTop time, .threadMeta { color: var(--quiet, #585c69); font-size: 12px; }
+.threadMeta { display: flex; align-items: center; gap: 8px; }
+.unread { width: 8px; height: 8px; margin-left: auto; border-radius: 50%; background: #344bc4; }
+.threadHead {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--rule, #e3dfd6);
+}
+.threadHead h2 { margin: 0; font-size: 18px; }
+:global(.df-shell.ws) .back { display: none; min-height: 36px; padding: 6px 12px; }
+.pane { min-height: 0; }
+.messages {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  margin: 0;
+  padding: 16px 14px;
+  list-style: none;
+  background: #f7f8fb;
+}
+.messages li { display: grid; gap: 4px; max-width: min(78%, 420px); padding: 10px 12px; border-radius: 18px; }
+.messages small { color: var(--quiet, #585c69); font-size: 11px; }
+.theirs { align-self: flex-start; background: #e4e6eb; color: #050505; border-bottom-left-radius: 6px; }
+.mine { align-self: flex-end; background: #344bc4; color: #fff; border-bottom-right-radius: 6px; }
+.mine small { color: #dbe2ff; }
+.composer {
+  display: grid;
+  gap: 8px;
+  padding: 10px 14px 14px;
+  border-top: 1px solid var(--rule, #e3dfd6);
+  background: #fff;
+}
+.replyLabel { display: grid; gap: 6px; }
+.suggestions { display: grid; gap: 6px; }
+:global(.df-shell.ws) .suggestion {
+  display: block;
+  width: 100%;
+  padding: 8px 12px;
+  text-align: left;
+  font: 400 14px/1.4 var(--face, sans-serif);
+  color: var(--text, #1b1d24);
+  background: #f3f5fd;
+  border: 1px solid var(--rule, #e3dfd6);
+  border-radius: 12px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+:global(.df-shell.ws) .suggestion:hover,
+:global(.df-shell.ws) .suggestion:focus-visible { border-color: var(--accent, #344bc4); }
+.orderNote { margin: 0; }
 
-.messages { display: grid; gap: 10px; max-height: 420px; overflow-y: auto; margin: 0 0 12px; padding: 4px; list-style: none; }
-.messages li { display: grid; gap: 4px; max-width: 85%; padding: 10px 12px; border-radius: 14px; }
-.messages small { color: var(--quiet, #585c69); }
-.theirs { justify-self: start; background: #f1efe9; }
-.mine { justify-self: end; background: #e8ebfa; }
-
-@media (max-width: 1100px) {
-  .inbox { grid-template-columns: minmax(0, 1fr); }
+@media (max-width: 860px) {
+  .inbox { grid-template-columns: minmax(0, 1fr); height: min(82vh, 720px); }
+  .inbox .pane { display: none; }
+  .inboxOpen .threads { display: none; }
+  .inboxOpen .pane { display: flex; }
+  .threads { border-right: 0; }
+  :global(.df-shell.ws) .back { display: inline-flex; }
 }

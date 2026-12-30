@@ -61,7 +61,7 @@ export function DemoSection({ section, query, demo: { world, view, assistant }, 
     </>
     case 'inbox': return <>
       <Heading>Inbox</Heading>
-      <p>Answer sample Messenger and Instagram messages and turn them into orders. You approve every reply. This demo never connects a Facebook Page or sends a real message.</p>
+      <p>Sample conversations</p>
       <Inbox
         bakeryId={world.membership.bakeryId} initial={listDemoInbox(world.inbox)} timeZone={bakery.timezone} today={today} sample
         products={catalog.map(({ id, name, priceCents }) => ({ id, name, priceCents }))}

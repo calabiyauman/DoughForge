@@ -48,9 +48,16 @@ export interface InboxMessage {
   sentBy: string
 }
 
+export interface InboxPulse {
+  _id: string
+  bakeryId: string
+  seq: number
+  at: Date
+}
+
 export type SocialStore = ReturnType<typeof socialStore>
 
-export const SOCIAL_COLLECTIONS = ['facebookPosts', 'inboxConversations', 'inboxMessages', 'inboxSends'] as const
+export const SOCIAL_COLLECTIONS = ['facebookPosts', 'inboxConversations', 'inboxMessages', 'inboxSends', 'inboxPulses'] as const
 
 export async function ensureSocialIndexes(db: Db) {
   await Promise.all([
@@ -59,6 +66,7 @@ export async function ensureSocialIndexes(db: Db) {
     db.collection('inboxMessages').createIndex({ bakeryId: 1, conversationId: 1, at: -1 }),
     db.collection('inboxSends').createIndex({ bakeryId: 1 }),
     db.collection('inboxSends').createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 }),
+    db.collection('inboxPulses').createIndex({ bakeryId: 1 }),
   ])
 }
 
@@ -83,6 +91,11 @@ export function socialStore(db: Db) {
   const conversations = db.collection<Conversation>('inboxConversations')
   const messages = db.collection<InboxMessage>('inboxMessages')
   const sends = db.collection<{ _id: string; bakeryId: string; expiresAt: Date }>('inboxSends')
+  const pulses = db.collection<InboxPulse>('inboxPulses')
+
+  async function bump(bakeryId: string) {
+    await pulses.updateOne({ _id: bakeryId }, { $inc: { seq: 1 }, $set: { bakeryId, at: new Date() } }, { upsert: true })
+  }
 
   return {
     claimPost: (post: FacebookPost) => once(posts.insertOne(post)),
@@ -129,11 +142,15 @@ export function socialStore(db: Db) {
           customerAt: from === 'customer' ? at : new Date(0),
           unread, manual: false, requestId: '', paymentLink: '',
         }))
-        if (created) return true
+        if (created) {
+          await bump(bakeryId)
+          return true
+        }
       }
       if (name && !existing?.name) await conversations.updateOne({ _id: conversationId, bakeryId, name: '' }, { $set: { name: name.slice(0, 120) } })
       await conversations.updateOne({ _id: conversationId, bakeryId, lastAt: { $lte: at } }, { $set: fresh })
       if (from === 'customer') await conversations.updateOne({ _id: conversationId, bakeryId, customerAt: { $lt: at } }, { $set: { customerAt: at } })
+      await bump(bakeryId)
       return true
     },
     // A customer unsent a message.
@@ -142,7 +159,16 @@ export function socialStore(db: Db) {
       if (!gone.deletedCount) return
       const [latest] = await messages.find({ bakeryId, conversationId }).sort({ at: -1 }).limit(1).toArray()
       if (!latest) await conversations.deleteOne({ _id: conversationId, bakeryId })
-      else await conversations.updateOne({ _id: conversationId, bakeryId }, { $set: { lastText: latest.text.slice(0, 200) } })
+      else await conversations.updateOne({ _id: conversationId, bakeryId }, { $set: { lastText: latest.text.slice(0, 200), lastAt: latest.at } })
+      await bump(bakeryId)
+    },
+    pulse: (bakeryId: string) => pulses.findOne({ _id: bakeryId, bakeryId }),
+    async knownMessages(bakeryId: string, conversationId: string, ids: string[]) {
+      if (!ids.length) return []
+      return messages.find({ bakeryId, conversationId, _id: { $in: ids } }).toArray()
+    },
+    async recentMessages(bakeryId: string, conversationId: string, limit = 50) {
+      return (await messages.find({ bakeryId, conversationId }).sort({ at: -1 }).limit(limit).toArray()).reverse()
     },
     claimSend: (bakeryId: string, key: string) => once(sends.insertOne({ _id: `${bakeryId}:${key}`, bakeryId, expiresAt: new Date(Date.now() + 86_400_000) })),
     async releaseSend(bakeryId: string, key: string) {
@@ -151,6 +177,7 @@ export function socialStore(db: Db) {
     async removeConversation(bakeryId: string, conversationId: string) {
       await messages.deleteMany({ bakeryId, conversationId })
       await conversations.deleteOne({ _id: conversationId, bakeryId })
+      await bump(bakeryId)
     },
     async clear(bakeryId: string) {
       await Promise.all(SOCIAL_COLLECTIONS.map(name => db.collection(name).deleteMany({ bakeryId })))

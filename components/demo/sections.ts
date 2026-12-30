@@ -67,7 +67,7 @@ export const TOUR: readonly { section: Section; title: string; text: string }[] 
   },
   {
     section: 'inbox', title: 'Answer a Messenger message',
-    text: 'Open Inbox, choose Maya Sample, then Suggest a reply. Review it and approve it. This demo never sends a real message.',
+    text: 'Open Inbox, choose Maya Sample, tap a suggestion, then Send. This demo never sends a real message.',
   },
   {
     section: 'ingredients', title: 'Keep stock honest',

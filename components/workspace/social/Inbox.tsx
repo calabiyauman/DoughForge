@@ -7,6 +7,7 @@ import { messageOf, newKey, when } from './helpers'
 import styles from './social.module.css'
 
 const API = '/api/workspace/inbox'
+const LIVE_MS = 2_000
 
 async function send<T>(request: (url: string, init?: RequestInit) => Promise<Response>, body: Record<string, unknown>): Promise<T> {
   const response = await request(API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).catch(() => null)
@@ -17,18 +18,40 @@ async function send<T>(request: (url: string, init?: RequestInit) => Promise<Res
 }
 
 type InboxList = { conversations: ConversationView[]; more?: boolean; page?: number }
+type LiveInbox = InboxList & { conversation?: ConversationView; messages?: MessageView[]; removed?: string[]; gone?: boolean }
 type Opened = { conversation: ConversationView; messages: MessageView[]; older?: boolean; newer?: boolean; conversations?: ConversationView[]; more?: boolean; page?: number }
+type LivePatch = { n: number; messages: MessageView[]; removed: string[] }
+type DraftReply = { draft?: string; drafts?: string[] }
+
+function suggestionsOf(data: DraftReply): string[] {
+  const listed = Array.isArray(data.drafts) ? data.drafts : []
+  const fromList = listed.filter((entry): entry is string => typeof entry === 'string' && !!entry.trim()).map(entry => entry.trim())
+  if (fromList.length) return [...new Set(fromList)]
+  return typeof data.draft === 'string' && data.draft.trim() ? [data.draft.trim()] : []
+}
 export type InboxProduct = { id: string; name: string; priceCents: number }
 export type InboxLocation = { id: string; name: string }
 
 function mergeLatest(current: ConversationView[], latest: ConversationView[]): ConversationView[] {
   const seen = new Set(latest.map(chat => chat.id))
-  return [...latest, ...current.filter(chat => !seen.has(chat.id))]
+  return [...latest, ...current.filter(chat => !seen.has(chat.id))].sort((left, right) => right.lastAt.localeCompare(left.lastAt))
 }
 
 function appendPage(current: ConversationView[], next: ConversationView[]): ConversationView[] {
   const seen = new Set(current.map(chat => chat.id))
   return [...current, ...next.filter(chat => !seen.has(chat.id))]
+}
+
+function mergeMessages(current: MessageView[], added: MessageView[], removed: string[]): MessageView[] {
+  const gone = new Set(removed)
+  const seen = new Set(current.filter(line => !gone.has(line.id)).map(line => line.id))
+  return [...current.filter(line => !gone.has(line.id)), ...added.filter(line => !seen.has(line.id))]
+    .sort((left, right) => left.at.localeCompare(right.at) || left.id.localeCompare(right.id))
+}
+
+function initials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean)
+  return ((parts[0]?.[0] ?? '') + (parts[1]?.[0] ?? '')).toUpperCase() || '?'
 }
 
 export function Inbox({ bakeryId, initial, more: initialMore = false, products, locations, today, timeZone, sample }: {
@@ -40,20 +63,64 @@ export function Inbox({ bakeryId, initial, more: initialMore = false, products, 
   const [more, setMore] = useState(initialMore)
   const [loadingMore, setLoadingMore] = useState(false)
   const [opened, setOpened] = useState<Opened | null>(null)
+  const [live, setLive] = useState<LivePatch | null>(null)
+  const [threadOpen, setThreadOpen] = useState(false)
   const [error, setError] = useState('')
   const openId = useRef('')
+  const known = useRef<string[]>([])
   const loadedPage = useRef(0)
   const moreRef = useRef(initialMore)
   const loadingMoreRef = useRef(false)
   const listRef = useRef<HTMLUListElement>(null)
   const moreMark = useRef<HTMLLIElement>(null)
+  const liveSeq = useRef(0)
+  const remember = useCallback((ids: string[]) => { known.current = ids }, [])
+
+  const applyList = useCallback((latest: ConversationView[], moreFlag?: boolean) => {
+    setConversations(current => mergeLatest(current, latest))
+    if (loadedPage.current === 0) {
+      moreRef.current = moreFlag === true
+      setMore(moreFlag === true)
+    }
+  }, [])
+
+  const refreshLive = useCallback(async () => {
+    try {
+      const data = await send<LiveInbox>(request, { bakeryId, action: 'live', id: openId.current || undefined, known: known.current })
+      applyList(data.conversations, data.more)
+      if (data.gone && openId.current) {
+        openId.current = ''
+        known.current = []
+        setOpened(null)
+        setThreadOpen(false)
+        setLive(null)
+        return
+      }
+      if (data.conversation && data.conversation.id === openId.current) {
+        setOpened(current => current && current.conversation.id === data.conversation!.id ? { ...current, conversation: data.conversation! } : current)
+        setConversations(current => current.map(chat => chat.id === data.conversation!.id ? data.conversation! : chat))
+        const added = data.messages ?? []
+        const removed = data.removed ?? []
+        if (added.length || removed.length) {
+          liveSeq.current += 1
+          setLive({ n: liveSeq.current, messages: added, removed })
+        }
+      }
+      setError('')
+    } catch {
+      // Keep the open thread as it is if a live check fails.
+    }
+  }, [applyList, bakeryId, request])
 
   const open = useCallback(async (id: string) => {
     openId.current = id
     try {
       const data = await send<Opened>(request, { bakeryId, action: 'open', id })
       if (openId.current !== id) return
+      known.current = data.messages.map(line => line.id)
       setOpened(data)
+      setLive(null)
+      setThreadOpen(true)
       setConversations(current => current.map(chat => chat.id === id ? data.conversation : chat))
       setError('')
     } catch (failure) {
@@ -86,20 +153,37 @@ export function Inbox({ bakeryId, initial, more: initialMore = false, products, 
   }, [bakeryId, request])
 
   useEffect(() => {
-    const timer = window.setInterval(() => {
-      if (document.hidden) return
-      send<InboxList>(request, { bakeryId, action: 'list', page: 0 }).then(data => {
-        setConversations(current => mergeLatest(current, data.conversations))
-        if (loadedPage.current === 0) {
-          moreRef.current = data.more === true
-          setMore(data.more === true)
-        }
-        const current = data.conversations.find(chat => chat.id === openId.current)
-        if (current?.unread) void open(current.id)
-      }, () => undefined)
-    }, 15_000)
-    return () => window.clearInterval(timer)
-  }, [bakeryId, open, request])
+    let stopped = false
+    let source: EventSource | null = null
+    let fallback: number | undefined
+    const poll = () => {
+      if (document.hidden || stopped) return
+      void refreshLive()
+    }
+    const startPoll = (every: number) => {
+      if (fallback !== undefined) return
+      fallback = window.setInterval(poll, every)
+    }
+    if (sample) {
+      startPoll(LIVE_MS)
+    } else if (typeof EventSource === 'function') {
+      source = new EventSource(`${API}/stream?bakeryId=${encodeURIComponent(bakeryId)}`)
+      source.addEventListener('inbox', poll)
+      source.onerror = () => {
+        if (fallback !== undefined) window.clearInterval(fallback)
+        fallback = undefined
+        startPoll(LIVE_MS)
+      }
+      startPoll(5_000)
+    } else {
+      startPoll(LIVE_MS)
+    }
+    return () => {
+      stopped = true
+      source?.close()
+      if (fallback !== undefined) window.clearInterval(fallback)
+    }
+  }, [bakeryId, refreshLive, sample])
 
   useEffect(() => {
     const root = listRef.current
@@ -113,51 +197,62 @@ export function Inbox({ bakeryId, initial, more: initialMore = false, products, 
   }, [conversations.length, loadMore, more])
 
   function updated(data: Opened) {
+    known.current = data.messages.map(line => line.id)
     setOpened(data)
-    setConversations(current => current.map(chat => chat.id === data.conversation.id ? data.conversation : chat))
+    setLive(null)
+    setConversations(current => mergeLatest(current.map(chat => chat.id === data.conversation.id ? data.conversation : chat), data.conversations ?? [data.conversation]))
   }
 
   return (
-    <div className={styles.inbox}>
-      <section className={`card ${styles.threads}`} aria-label="Conversations">
-        <h2>Conversations</h2>
+    <div className={`${styles.inbox} ${threadOpen ? styles.inboxOpen : ''}`}>
+      <section className={styles.threads} aria-label="Conversations">
         {error ? <p className="error" role="alert">{error}</p> : null}
-        {!conversations.length ? <p className="muted">No conversations yet.</p> : null}
+        {!conversations.length ? <p className={styles.empty}>No conversations yet.</p> : null}
         <ul ref={listRef}>
           {conversations.map(chat => (
             <li key={chat.id}>
-              <button type="button" className={`secondary ${styles.thread}`} aria-current={opened?.conversation.id === chat.id} onClick={() => void open(chat.id)}>
-                <span className={styles.threadTop}>
-                  <strong>{chat.unread ? '● ' : ''}{chat.name}</strong>
-                  <span className={styles.badge}>{channelName(chat.channel)}</span>
+              <button type="button" className={styles.thread} aria-current={opened?.conversation.id === chat.id} onClick={() => void open(chat.id)}>
+                <span className={styles.avatar} aria-hidden="true">{initials(chat.name)}</span>
+                <span className={styles.threadBody}>
+                  <span className={styles.threadTop}>
+                    <strong>{chat.name}</strong>
+                    <time dateTime={chat.lastAt}>{when(chat.lastAt, timeZone)}</time>
+                  </span>
+                  <span className={styles.clip}>{chat.lastText}</span>
+                  <span className={styles.threadMeta}>
+                    <span className={styles.badge}>{channelName(chat.channel)}</span>
+                    {chat.requestId ? <span>Order created</span> : null}
+                    {chat.unread ? <span className={styles.unread} aria-label="Unread" /> : null}
+                  </span>
                 </span>
-                <span className={styles.clip}>{chat.lastText}</span>
-                <span className="muted">{when(chat.lastAt, timeZone)}{chat.requestId ? ' · Order created' : ''}</span>
               </button>
             </li>
           ))}
           {more ? <li ref={moreMark} className={styles.moreMark} aria-hidden="true" /> : null}
         </ul>
-        {loadingMore ? <p className="muted">Loading</p> : null}
+        {loadingMore ? <p className={styles.empty}>Loading</p> : null}
       </section>
       {opened ? (
-        <Conversation key={opened.conversation.id} bakeryId={bakeryId} opened={opened} products={products} locations={locations} today={today} timeZone={timeZone} sample={sample}
-          updated={updated} removed={id => { openId.current = ''; setOpened(null); setConversations(current => current.filter(chat => chat.id !== id)) }} />
-      ) : <section className="card"><p className="muted">Choose a conversation to read and reply.</p></section>}
+        <Conversation key={opened.conversation.id} bakeryId={bakeryId} opened={opened} live={live} products={products} locations={locations} today={today} timeZone={timeZone} sample={sample}
+          known={remember}
+          updated={updated} removed={id => { openId.current = ''; known.current = []; setOpened(null); setThreadOpen(false); setConversations(current => current.filter(chat => chat.id !== id)) }}
+          back={() => setThreadOpen(false)} />
+      ) : <section className={styles.pane}><p className={styles.empty}>Choose a conversation</p></section>}
     </div>
   )
 }
 
-function Conversation({ bakeryId, opened, products, locations, today, timeZone, sample, updated, removed }: {
-  bakeryId: string; opened: Opened; products: InboxProduct[]; locations: InboxLocation[]; today: string; timeZone: string
+function Conversation({ bakeryId, opened, live, products, locations, today, timeZone, sample, known, updated, removed, back }: {
+  bakeryId: string; opened: Opened; live: LivePatch | null; products: InboxProduct[]; locations: InboxLocation[]; today: string; timeZone: string
   sample?: boolean
-  updated: (data: Opened) => void; removed: (id: string) => void
+  known: (ids: string[]) => void
+  updated: (data: Opened) => void; removed: (id: string) => void; back: () => void
 }) {
   const { request, link: pageLink } = useWorkspaceBackend()
   const { conversation: chat } = opened
   const [text, setText] = useState('')
   const [link, setLink] = useState('')
-  const [review, setReview] = useState<{ key: string; text: string; paymentLink: string } | null>(null)
+  const [suggestions, setSuggestions] = useState<string[]>([])
   const [busy, setBusy] = useState('')
   const [error, setError] = useState('')
   const [status, setStatus] = useState('')
@@ -172,15 +267,31 @@ function Conversation({ bakeryId, opened, products, locations, today, timeZone, 
   const olderRef = useRef(opened.older === true)
   const loadingOlderRef = useRef(false)
   const messagesRef = useRef<HTMLOListElement>(null)
+  const pinned = useRef(true)
 
   useEffect(() => {
     setLines(opened.messages)
     setOlder(opened.older === true)
     olderRef.current = opened.older === true
     olderPage.current = 0
+    pinned.current = true
     const box = messagesRef.current
     if (box) box.scrollTop = box.scrollHeight
-  }, [opened.conversation.id, opened.newer, opened.messages, opened.older])
+    known(opened.messages.map(line => line.id))
+  }, [known, opened.conversation.id, opened.newer, opened.messages, opened.older])
+
+  useEffect(() => {
+    if (!live) return
+    setLines(current => {
+      const next = mergeMessages(current, live.messages, live.removed)
+      known(next.map(line => line.id))
+      return next
+    })
+    requestAnimationFrame(() => {
+      const box = messagesRef.current
+      if (box && pinned.current) box.scrollTop = box.scrollHeight
+    })
+  }, [known, live])
 
   const loadOlder = useCallback(async () => {
     if (!olderRef.current || loadingOlderRef.current) return
@@ -201,7 +312,9 @@ function Conversation({ bakeryId, opened, products, locations, today, timeZone, 
         setOlder(data.older === true)
         setLines(current => {
           const seen = new Set(current.map(line => line.id))
-          return [...data.messages.filter(line => !seen.has(line.id)), ...current]
+          const merged = [...data.messages.filter(line => !seen.has(line.id)), ...current]
+          known(merged.map(line => line.id))
+          return merged
         })
         requestAnimationFrame(() => {
           if (messagesRef.current) messagesRef.current.scrollTop = top + (messagesRef.current.scrollHeight - height)
@@ -213,11 +326,13 @@ function Conversation({ bakeryId, opened, products, locations, today, timeZone, 
     }
     loadingOlderRef.current = false
     setLoadingOlder(false)
-  }, [bakeryId, id, request])
+  }, [bakeryId, id, known, request])
 
   function onMessagesScroll() {
     const box = messagesRef.current
-    if (box && box.scrollTop < 48) void loadOlder()
+    if (!box) return
+    pinned.current = box.scrollHeight - box.scrollTop - box.clientHeight < 80
+    if (box.scrollTop < 48) void loadOlder()
   }
 
   useEffect(() => {
@@ -238,10 +353,17 @@ function Conversation({ bakeryId, opened, products, locations, today, timeZone, 
   }
 
   const suggest = () => run('draft', async () => {
-    const { draft } = await send<{ draft: string }>(request, { bakeryId, action: 'draft', id })
-    setText(draft)
-    setStatus(sample ? 'Suggested reply ready. Edit it before you approve it. This demo keeps the reply here.' : 'Suggested reply ready. Edit it before you send.')
+    setSuggestions(suggestionsOf(await send<DraftReply>(request, { bakeryId, action: 'draft', id })))
   })
+
+  useEffect(() => {
+    if (!sample || !canReply || chat.manual) return
+    let cancelled = false
+    void send<DraftReply>(request, { bakeryId, action: 'draft', id }).then(data => {
+      if (!cancelled) setSuggestions(suggestionsOf(data))
+    }).catch(() => undefined)
+    return () => { cancelled = true }
+  }, [bakeryId, canReply, chat.manual, id, request, sample])
 
   function addLink() {
     const paymentLink = paymentLinkOf(link)
@@ -251,27 +373,24 @@ function Conversation({ bakeryId, opened, products, locations, today, timeZone, 
     if (!text.includes(paymentLink)) setText(`${text.trimEnd()}${text.trim() ? '\n\n' : ''}You can pay the deposit here: ${paymentLink}`)
   }
 
-  function check() {
+  const sendNow = () => {
     const problem = replyProblem(chat.channel, text)
     if (problem) return setError(problem)
     const paymentLink = paymentLinkOf(link)
     if (paymentLink === null) return setError('Use a payment link that starts with https://.')
     if (paymentLink && !text.includes(paymentLink)) return setError('Add the payment link to the reply text before sending.')
-    setError('')
-    setStatus('')
-    setReview({ key: newKey(), text, paymentLink })
+    void run('send', async () => {
+      updated(await send<Opened>(request, { bakeryId, action: 'send', id, approved: true, key: newKey(), text, paymentLink }))
+      setText('')
+      setLink('')
+      setSuggestions([])
+      setStatus(sample ? 'Reply added' : 'Sent')
+    })
   }
-
-  const approve = () => review && run('send', async () => {
-    updated(await send<Opened>(request, { bakeryId, action: 'send', id, approved: true, ...review }))
-    setReview(null)
-    setText('')
-    setLink('')
-    setStatus(sample ? `Demo only. No real ${channelName(chat.channel)} message was sent.` : `Reply sent on ${channelName(chat.channel)}.`)
-  })
 
   const takeover = () => run('manual', async () => {
     updated(await send<Opened>(request, { bakeryId, action: 'manual', id, manual: !chat.manual }))
+    setSuggestions([])
   })
 
   const remove = () => run('delete', async () => {
@@ -280,71 +399,79 @@ function Conversation({ bakeryId, opened, products, locations, today, timeZone, 
   })
 
   return (
-    <section className="card" aria-label={`Conversation with ${chat.name}`}>
-      <h2>{chat.name} <span className={styles.badge}>{channelName(chat.channel)}</span></h2>
-      {loadingOlder ? <p className="muted">Loading</p> : null}
+    <section className={styles.pane} aria-label={`Conversation with ${chat.name}`}>
+      <header className={styles.threadHead}>
+        <button type="button" className={styles.back} onClick={back}>Back</button>
+        <span className={styles.avatar} aria-hidden="true">{initials(chat.name)}</span>
+        <div>
+          <h2>{chat.name}</h2>
+          <span className={styles.badge}>{channelName(chat.channel)}</span>
+        </div>
+      </header>
+      {loadingOlder ? <p className={styles.empty}>Loading</p> : null}
       <ol className={styles.messages} ref={messagesRef} onScroll={onMessagesScroll}>
         {lines.map(line => (
           <li key={line.id} className={line.from === 'bakery' ? styles.mine : styles.theirs}>
             <span className={styles.text}>{line.text}</span>
-            <small>{line.from === 'bakery' ? 'You' : chat.name} · {when(line.at, timeZone)}</small>
+            <small>{when(line.at, timeZone)}</small>
           </li>
         ))}
       </ol>
 
       {error ? <p className="error" role="alert">{error}</p> : null}
-      <p className="ok" role="status">{status}</p>
+      {status ? <p className="ok" role="status">{status}</p> : null}
 
-      {!canReply ? (
-        <p className="muted">More than 24 hours have passed since this customer last wrote. Meta only allows replies within 24 hours, so you can reply here after they write again.</p>
-      ) : review ? (
-        <div className={styles.preview}>
-          <h3>Send this reply to {chat.name}?</h3>
-          <p className={styles.text}>{review.text}</p>
-          <div className={styles.actions}>
-            <button type="button" disabled={!!busy} onClick={approve}>{busy === 'send' ? 'Sending…' : 'Approve and send'}</button>
-            <button type="button" className="secondary" disabled={!!busy} onClick={() => setReview(null)}>Back to editing</button>
-          </div>
-        </div>
-      ) : (
-        <div>
-          <p className="muted">You can reply until {when(chat.replyUntil, timeZone)}. Nothing is sent until you approve it.</p>
-          <div className={styles.actions}>
-            {!chat.manual ? <button type="button" className="secondary" disabled={!!busy} onClick={suggest}>{busy === 'draft' ? 'Drafting…' : 'Suggest a reply'}</button> : null}
-            <button type="button" className="secondary" disabled={!!busy} onClick={takeover}>{chat.manual ? 'Turn suggested replies back on' : 'Take over manually'}</button>
-          </div>
-          {chat.manual ? <p className="muted">You took over this conversation. Suggested replies are off.</p> : null}
-          <label>Reply
-            <textarea rows={6} value={text} disabled={!!busy} onChange={event => setText(event.target.value)} />
-          </label>
-          <div className={styles.row}>
-            <label>Deposit or payment link (optional)
-              <input type="url" placeholder="https://" value={link} disabled={!!busy} onChange={event => setLink(event.target.value)} />
-            </label>
-            <button type="button" className="secondary" disabled={!!busy || !link.trim()} onClick={addLink}>Add link to reply</button>
-          </div>
-          <div className={styles.actions}>
-            <button type="button" disabled={!!busy || !text.trim()} onClick={check}>Review reply</button>
-          </div>
-        </div>
-      )}
-
-      <hr />
-      {chat.requestId ? (
-        <p>Order created from this conversation. <a href={pageLink('/workspace/shop#requests')}>Open Requests and pickups</a>{chat.paymentLink ? ' · Payment link sent' : ''}</p>
-      ) : ordering ? (
-        <OrderForm bakeryId={bakeryId} chat={chat} products={products} locations={locations} today={today}
-          created={data => { updated(data); setOrdering(false); setStatus('Order created.') }} cancel={() => setOrdering(false)} />
-      ) : (
-        <div className={styles.actions}><button type="button" className="secondary" disabled={!!busy} onClick={() => setOrdering(true)}>Create order</button></div>
-      )}
-      <div className={styles.actions}>
-        {deleting ? (
+      <div className={styles.composer}>
+        {!canReply ? (
+          <p className={styles.empty}>Reply closed</p>
+        ) : (
           <>
-            <button type="button" disabled={!!busy} onClick={remove}>Delete from DoughForge</button>
-            <button type="button" className="secondary" disabled={!!busy} onClick={() => setDeleting(false)}>Keep</button>
+            <div className={styles.actions}>
+              {!chat.manual ? <button type="button" className="secondary" disabled={!!busy} onClick={suggest}>{busy === 'draft' ? 'Drafting…' : 'Suggest a reply'}</button> : null}
+              <button type="button" className="secondary" disabled={!!busy} onClick={takeover}>{chat.manual ? 'Suggestions on' : 'Take over'}</button>
+            </div>
+            {!chat.manual && suggestions.length ? (
+              <div className={styles.suggestions} role="list" aria-label="Suggested replies">
+                {suggestions.map(suggestion => (
+                  <div key={suggestion} role="listitem">
+                    <button type="button" className={styles.suggestion} disabled={!!busy} onClick={() => setText(suggestion)}>
+                      {suggestion}
+                    </button>
+                  </div>
+                ))}
+              </div>
+            ) : null}
+            <label className={styles.replyLabel}>Reply
+              <textarea rows={3} value={text} disabled={!!busy} onChange={event => setText(event.target.value)} />
+            </label>
+            <div className={styles.row}>
+              <label>Payment link
+                <input type="url" placeholder="https://" value={link} disabled={!!busy} onChange={event => setLink(event.target.value)} />
+              </label>
+              <button type="button" className="secondary" disabled={!!busy || !link.trim()} onClick={addLink}>Add link</button>
+            </div>
+            <div className={styles.actions}>
+              <button type="button" disabled={!!busy || !text.trim()} onClick={sendNow}>{busy === 'send' ? 'Sending…' : 'Send'}</button>
+            </div>
           </>
-        ) : <button type="button" className="secondary" disabled={!!busy} onClick={() => setDeleting(true)}>Delete conversation</button>}
+        )}
+
+        {chat.requestId ? (
+          <p className={styles.orderNote}>Order created. <a href={pageLink('/workspace/shop#requests')}>Requests and pickups</a></p>
+        ) : ordering ? (
+          <OrderForm bakeryId={bakeryId} chat={chat} products={products} locations={locations} today={today}
+            created={data => { updated(data); setOrdering(false); setStatus('Order created') }} cancel={() => setOrdering(false)} />
+        ) : (
+          <div className={styles.actions}><button type="button" className="secondary" disabled={!!busy} onClick={() => setOrdering(true)}>Create order</button></div>
+        )}
+        <div className={styles.actions}>
+          {deleting ? (
+            <>
+              <button type="button" disabled={!!busy} onClick={remove}>Delete</button>
+              <button type="button" className="secondary" disabled={!!busy} onClick={() => setDeleting(false)}>Keep</button>
+            </>
+          ) : <button type="button" className="secondary" disabled={!!busy} onClick={() => setDeleting(true)}>Delete conversation</button>}
+        </div>
       </div>
     </section>
   )

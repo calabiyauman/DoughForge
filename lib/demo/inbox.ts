@@ -53,7 +53,7 @@ export function createDemoInbox(now = new Date()): DemoInbox {
 }
 
 export function listDemoInbox(inbox: DemoInbox): ConversationView[] {
-  return inbox.chats.map(view)
+  return [...inbox.chats].sort((left, right) => right.lastAt.localeCompare(left.lastAt)).map(view)
 }
 
 function chatOf(inbox: DemoInbox, id: unknown): Chat {
@@ -80,16 +80,27 @@ function textOf(value: unknown): string {
   return typeof value === 'string' ? value : ''
 }
 
-function draftFor(chat: Chat): string {
+function draftsFor(chat: Chat): string[] {
   switch (chat.id) {
     case 'demo-messenger-maya':
-      return 'Yes. A dozen butter croissants is $51. Pickup is Saturday morning. What time works for you?'
+      return [
+        'Yes. A dozen butter croissants is $51. Pickup is Saturday morning. What time works for you?',
+        'A dozen croissants is $51. Saturday morning pickup is open. What time should we have them ready?',
+        'Yes, we can do a dozen. Tell me the Saturday pickup time that works for you.',
+      ]
     case 'demo-instagram-noah':
-      return 'Yes. We can write Happy birthday Sam on a celebration cake. I’ll hold Saturday if that works.'
+      return [
+        'Yes. We can write Happy birthday Sam on a celebration cake. I’ll hold Saturday if that works.',
+        'We can add Happy birthday Sam. Celebration cakes need two days. Does Saturday work?',
+        'Yes. I can hold a celebration cake for Saturday with Happy birthday Sam on it.',
+      ]
     case 'demo-messenger-lena':
-      return 'Thanks for asking. I’ll check Sunday hours and write back.'
+      return [
+        'Thanks for asking. I’ll check Sunday hours and write back.',
+        'I’ll confirm Sunday hours and reply here.',
+      ]
     default:
-      return `Thanks for writing, ${chat.name}. I’ll check that and reply here.`
+      return [`Thanks for writing, ${chat.name}. I’ll check that and reply here.`]
   }
 }
 
@@ -168,6 +179,23 @@ export async function answerDemoInbox(store: MemoryWorkspaceStore, bakeryId: str
   switch (action) {
     case 'list':
       return demoList(inbox, demoPage(input.page))
+    case 'live': {
+      const listed = demoList(inbox, 0)
+      const id = textOf(input.id)
+      if (!id) return listed
+      const chat = inbox.chats.find(entry => entry.id === id)
+      if (!chat) return { ...listed, gone: true }
+      chat.unread = false
+      const known = Array.isArray(input.known) ? input.known.filter((entry): entry is string => typeof entry === 'string') : []
+      const have = new Set(chat.messages.map(line => line.id))
+      return {
+        ...listed,
+        conversations: listed.conversations.map(entry => entry.id === chat.id ? view(chat) : entry),
+        conversation: view(chat),
+        messages: chat.messages.filter(line => !known.includes(line.id)).map(line => ({ ...line })),
+        removed: known.filter(entry => !have.has(entry)),
+      }
+    }
     case 'open': {
       const chat = chatOf(inbox, input.id)
       chat.unread = false
@@ -176,12 +204,13 @@ export async function answerDemoInbox(store: MemoryWorkspaceStore, bakeryId: str
     case 'draft': {
       const chat = chatOf(inbox, input.id)
       if (chat.manual) throw new WorkspaceValidationError(['Suggested replies are off for this conversation.'])
-      return { draft: draftFor(chat) }
+      const drafts = draftsFor(chat)
+      return { draft: drafts[0], drafts }
     }
     case 'send': {
-      if (input.approved !== true) throw new WorkspaceValidationError(['Review the reply, then approve it.'])
+      if (input.approved !== true) throw new WorkspaceValidationError(['Press Send to send this reply.'])
       const key = textOf(input.key)
-      if (!key) throw new WorkspaceValidationError(['Review the reply, then approve it.'])
+      if (!key) throw new WorkspaceValidationError(['Press Send to send this reply.'])
       if (inbox.sent.has(key)) throw new WorkspaceError(409, 'reply_sent', 'This reply was already sent.')
       const chat = chatOf(inbox, input.id)
       const text = textOf(input.text)

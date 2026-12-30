@@ -11,6 +11,7 @@ import { confirmConnection, disconnect, finishConnection, removeMetaAccount, sta
 import { draftReply } from '@/lib/social/draft'
 import { preparedDrafts } from '@/lib/social/drafts'
 import { createOrder, listConversations, listInbox, openConversation, sendReply, setManual } from '@/lib/social/inbox'
+import { liveInbox } from '@/lib/social/live'
 import { connectedPage } from '@/lib/social/page'
 import { deletePost, editPost, openSocial, publishPost, readEngagement } from '@/lib/social/posts'
 import { paymentLinkOf, replyProblem } from '@/lib/social/rules'
@@ -404,6 +405,65 @@ test('inbox loads later conversations and older messages with Graph cursors', as
   const messageCalls = meta.calls.filter(call => call.path === 'graph.facebook.com/t_m0/messages' && call.method === 'GET')
   assert.equal(messageCalls.length, 1)
   assert.equal(messageCalls[0].params.get('after'), '25')
+})
+
+test('live inbox updates stay in the bakery and follow webhook events', async () => {
+  const { connect, open, signIn, meta, workspace, connections, social } = await setUp()
+  await connect()
+  const other = await open('second')
+  meta.user = '501'
+  const pending = await signIn(other.signedIn, other.bakeryId)
+  await confirmConnection(workspace, connections, other.actor, 'facebook', { bakeryId: other.bakeryId, connectionId: pending.connectionId, pageId: '901' })
+  const owner = await social()
+  assert.equal(await receiveMetaEvents(connections, event('page', '900', '600', { mid: 'live-1', text: 'First' })), 1)
+  const [{ id }] = await listConversations(owner)
+  const opened = await openConversation(owner, id)
+  const before = await owner.store.pulse(owner.bakeryId)
+  assert.ok((before?.seq ?? 0) >= 1)
+  assert.equal(await receiveMetaEvents(connections, JSON.stringify({
+    object: 'page',
+    entry: [{ id: 900, messaging: [{ sender: { id: 600 }, recipient: { id: 900 }, timestamp: Date.now(), message: { mid: 'live-2', text: 'Second' } }] }],
+  })), 1)
+  const live = await liveInbox(owner, { id, known: opened.messages.map(line => line.id) })
+  assert.equal(live.conversation?.lastText, 'Second')
+  assert.equal(live.conversation?.unread, false)
+  assert.deepEqual(live.messages?.map(line => line.text), ['Second'])
+  assert.equal((await liveInbox(await openSocial(workspace, connections, other.actor, other.bakeryId))).conversations.length, 0)
+  await assert.rejects(async () => liveInbox(await openSocial(workspace, connections, other.actor, owner.bakeryId)), WorkspaceForbiddenError)
+  assert.equal(await receiveMetaEvents(connections, event('page', '900', '600', { mid: 'live-2', is_deleted: true })), 0)
+  const afterUnsend = await liveInbox(owner, { id, known: [...opened.messages.map(line => line.id), live.messages![0].id] })
+  assert.deepEqual(afterUnsend.removed, [live.messages![0].id])
+  assert.equal(afterUnsend.conversation?.lastText, 'First')
+  const pulse = await owner.store.pulse(owner.bakeryId)
+  assert.ok((pulse?.seq ?? 0) > (before?.seq ?? 0))
+})
+
+test('standby, echoes and Instagram Page deliveries reach the inbox', async () => {
+  const { connect, connections, social } = await setUp()
+  await connect()
+  const standby = JSON.stringify({
+    object: 'page',
+    entry: [{ id: '900', standby: [{ sender: { id: '600' }, recipient: { id: '900' }, timestamp: Date.now(), message: { mid: 'standby-1', text: 'Standby hello' } }] }],
+  })
+  assert.equal(await receiveMetaEvents(connections, standby), 1)
+  assert.equal(await receiveMetaEvents(connections, event('page', '900', '600', { mid: 'echo-1', text: 'Page reply' }, Date.now(), true)), 1)
+  const instagramOnPage = JSON.stringify({
+    object: 'page',
+    entry: [{
+      id: '900',
+      messaging: [{ sender: { id: '700' }, recipient: { id: '7' }, timestamp: Date.now(), message: { mid: 'ig-page-1', text: 'Instagram via Page' } }],
+    }],
+  })
+  assert.equal(await receiveMetaEvents(connections, instagramOnPage), 1)
+  const owner = await social()
+  const chats = await listConversations(owner)
+  assert.deepEqual(chats.map(chat => [chat.channel, chat.lastText]).sort(), [
+    ['instagram', 'Instagram via Page'],
+    ['messenger', 'Page reply'],
+  ])
+  const messenger = chats.find(chat => chat.channel === 'messenger')!
+  const opened = await openConversation(owner, messenger.id)
+  assert.deepEqual(opened.messages.map(line => [line.from, line.text]), [['customer', 'Standby hello'], ['bakery', 'Page reply']])
 })
 
 test('campaigns and products become drafts to edit', () => {

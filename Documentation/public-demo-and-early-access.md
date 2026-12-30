@@ -2,7 +2,7 @@
 
 ## December 30, 2026
 
-Orders → Inbox is in the demo. It shows made-up Messenger and Instagram conversations. Visitors can open a thread, suggest a reply, review and approve it, take over, create a sample order, and delete a conversation. Nothing is sent to Facebook, Instagram or a customer, and the demo never connects a Page. Suggested replies are written for the sample bakery. They do not call OpenAI.
+Orders → Inbox is in the demo. It shows made-up Messenger and Instagram conversations. Visitors can open a thread, tap a suggestion above the reply box or type a reply, then **Send**. They can also take over, create a sample order, and delete a conversation. After **Send**, the sample thread and conversation list update in that tab. Nothing is sent to Facebook, Instagram or a customer, and the demo never connects a Page or invents a new inbound Facebook message. Suggested replies are written for the sample bakery. They do not call OpenAI.
 
 ## December 28, 2026
 
@@ -22,7 +22,7 @@ Visitors try the signed-in workspace with a made-up bakery, Sample Street Bakery
 - **Trends, events and videos** show real public readings from the same public addresses as before. An event search sends the ZIP code and distance the visitor typed.
 - **Not in the demo:** Bakery site, Facebook posts, most Settings pages and bakery specialties. The pictures in `public/demo/` were drawn for it.
 - **Try it:** confirm an order and see the email, mark it ready, answer a sample Messenger or Instagram message, record waste, change a price, add a photo, plan a post, read a report for either of the two made-up locations, check a sample sales file, ask the sample assistant, draft a sample recipe, or confirm an assistant change.
-- **Inbox.** Orders → Inbox shows three sample conversations. One is past the 24-hour reply window. Suggested replies are written for this bakery. Approving a reply adds it to the sample thread. Creating an order adds a request on Requests and pickups. Reset demo puts the conversations back.
+- **Inbox.** Orders → Inbox shows three sample conversations. One is past the reply window. Suggested replies are written for this bakery and appear above the reply box. Sending a reply adds it to the sample thread and updates the conversation list. Creating an order adds a request on Requests and pickups. Reset demo puts the conversations back.
 - **Assistant.** Home has a free-text chat and starter questions. Other demo pages have **Ask DoughForge**. `/api/demo/assistant` sends the question and a short picture of the sample bakery to OpenAI. The picture has no emails or phone numbers, and it includes the last 7 days of imported sales and completed DoughForge orders. A matching change still opens the same review card, and nothing changes until it is confirmed. If the model cannot answer, the earlier sample reply is used. Each visitor is limited to 30 questions an hour on one server.
 - **Recipe Lab.** The visitor describes a bake or asks for a change. `/api/demo/recipe` drafts or revises the recipe with OpenAI. Prices are still typed in. If drafting is unavailable, the sample recipe is used. Each visitor is limited to 12 drafts an hour on one server.
 - **Campaigns** says DoughForge doesn't post to Facebook or Instagram, so posts are copied and shared by hand. The signed-in Campaigns page says the same.

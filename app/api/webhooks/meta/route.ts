@@ -25,7 +25,9 @@ export async function POST(request: Request) {
   if (body.length > MAX_BYTES) return reply('Too large', 413)
   if (!signedByMeta(body, request.headers.get('x-hub-signature-256') ?? '', config.secret)) return reply('Forbidden', 403)
   try {
-    await receiveMetaEvents(await bakeryConnections(), body.toString('utf8'))
+    const connections = await bakeryConnections()
+    if (!connections.social || connections.paused) return reply('Unavailable', 503)
+    await receiveMetaEvents(connections, body.toString('utf8'))
     return reply('EVENT_RECEIVED')
   } catch (error) {
     console.error('Meta webhook failed:', error instanceof Error ? error.name : 'unknown')
