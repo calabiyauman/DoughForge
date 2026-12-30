@@ -26,9 +26,14 @@ export function FacebookContinue({ invite, next = '/workspace', label = 'Continu
   }
 
   return (
-    <>
-      <button type="button" className="secondary" disabled={pending} onClick={start}>{pending ? 'Opening Facebook…' : label}</button>
+    <div className="facebook-continue">
+      <button type="button" className="facebook-login" disabled={pending} onClick={start}>
+        {/* Official Facebook mark from Meta's brand pack. Size it; do not recolor or redraw it. */}
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/facebook-login/facebook-logo.png" alt="" width={22} height={22} />
+        {pending ? 'Opening Facebook…' : label}
+      </button>
       {error ? <p className="error" role="alert">{error}</p> : null}
-    </>
+    </div>
   )
 }

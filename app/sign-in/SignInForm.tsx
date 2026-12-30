@@ -56,12 +56,12 @@ export function SignInForm({ inviteOnly, earlyAccessOpen, facebookLogin = false 
       <main id="main-content">
         <h1>Sign in</h1>
         <p>Pick up where you left off with your products, campaign drafts and orders.</p>
-        {facebookLogin ? <FacebookContinue next={next} /> : null}
         <form onSubmit={onSubmit}>
           <label htmlFor="sign-in-email">Email<input id="sign-in-email" type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} required /></label>
           <label htmlFor="sign-in-password">Password<input id="sign-in-password" type="password" autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} required /></label>
           {error ? <p className="error" role="alert">{error}</p> : null}
           <button type="submit" disabled={pending}>{pending ? 'Signing in…' : 'Sign in'}</button>
+          {facebookLogin ? <FacebookContinue next={next} /> : null}
           <small><a href="/forgot-password">Forgot password?</a></small>
           {!inviteOnly ? <small>Need an account? <a href="/sign-up">Create one</a></small>
             : earlyAccessOpen ? <small>New accounts are by invitation for now. <a href="/#early-access">Request early access</a></small>

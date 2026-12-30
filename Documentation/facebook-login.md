@@ -6,8 +6,8 @@ Added December 29, 2026. Bakery owners can sign in with Facebook, and the same F
 
 ## What it does
 
-- `/sign-in` keeps email and password, and shows **Continue with Facebook** when Facebook Login is on.
-- `/sign-up` shows the same button when sign-up is allowed. While accounts are invite-only, the button appears only with a working invite link.
+- `/sign-in` keeps email and password. When Facebook Login is on, **Continue with Facebook** sits under the **Sign in** button, with the official Facebook logo on Facebook blue.
+- `/sign-up` shows the same button under **Create account** when sign-up is allowed. While accounts are invite-only, the button appears only with a working invite link.
 - A new Facebook user without an invite does not get a bakery account.
 - An existing email-and-password account is not taken over by matching email. Sign in first, then connect Facebook Login from `/account`.
 - The Facebook dialog asks for `public_profile` and `email`, plus the Page permissions in [Facebook posts and inbox](facebook-posts-and-inbox.md).

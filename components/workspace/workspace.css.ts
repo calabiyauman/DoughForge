@@ -3,7 +3,11 @@ body:has(.ws),body:has(.df-shell){margin:0;background:#fbfaf6;color:#202435}
 .ws,.df-shell.ws{font-family:Arial,sans-serif;min-height:100vh;background:#fbfaf6;color:#202435}
 .ws main,.df-shell.ws main{max-width:980px;margin:auto;padding:12px 6vw 40px}
 .ws.auth main{max-width:560px}
-.ws.auth button[type=submit],.ws.auth .card button{width:100%}
+.ws.auth button[type=submit],.ws.auth .card button,.ws.auth button.facebook-login{width:100%}
+.ws .facebook-continue{display:grid;gap:10px}
+.ws button.facebook-login,.df-shell.ws button.facebook-login{background:#1877F2;color:#fff;border:0;gap:10px}
+.ws button.facebook-login:hover:not(:disabled),.df-shell.ws button.facebook-login:hover:not(:disabled){background:#166fe5}
+.ws button.facebook-login img{width:22px;height:22px;display:block;flex:none}
 .ws h1{font:normal clamp(36px,4vw,48px)/1.08 Georgia,serif;letter-spacing:-.04em;margin:0 0 8px;color:#202435}
 .ws h2{font:normal 26px/1.15 Georgia,serif;margin:0 0 8px}
 .ws :is(p,label,small):where(:not(.cutter *)){color:#515665}

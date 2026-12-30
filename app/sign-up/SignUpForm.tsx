@@ -112,7 +112,6 @@ export function SignUpForm({ inviteOnly, earlyAccessOpen, facebookLogin = false 
       {invited ? <p role="status">We filled in what you told us{invited.bakeryName ? ` about you and ${invited.bakeryName}` : ''}. Change anything that’s out of date.</p> : null}
       {inviteOnly && !link ? <p role="status">Checking your invite link…</p> : (
         <>
-        {facebookLogin ? <FacebookContinue invite={invite} next="/workspace/onboarding" /> : null}
         <form onSubmit={onSubmit}>
           <label htmlFor="sign-up-name">Your name<input id="sign-up-name" autoComplete="name" aria-describedby="sign-up-name-help" value={name} onChange={(event) => setName(event.target.value)} required /></label>
           <small id="sign-up-name-help" className="muted">Your first and last name. {invited?.bakeryName ? `${invited.bakeryName} is filled in as your bakery name on the next page.` : 'You’ll add your bakery’s name on the next page.'}</small>
@@ -126,6 +125,7 @@ export function SignUpForm({ inviteOnly, earlyAccessOpen, facebookLogin = false 
           {error ? <p className="error" role="alert">{error}</p> : null}
           {registered ? <p>Is this your account? <a href="/sign-in">Sign in</a> or <a href="/forgot-password">reset your password</a>.</p> : null}
           <button type="submit" disabled={pending}>{pending ? 'Creating…' : 'Create account'}</button>
+          {facebookLogin ? <FacebookContinue invite={invite} next="/workspace/onboarding" /> : null}
           <small>Already registered? <a href="/sign-in">Sign in</a></small>
         </form>
         </>

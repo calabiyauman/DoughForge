@@ -129,6 +129,19 @@
   border: 1px solid #d6dae5;
 }
 
+.ws button.facebook-login,
+.df-shell.ws button.facebook-login {
+  background: #1877F2;
+  color: #fff;
+  border: 0;
+  gap: 10px;
+}
+
+.ws button.facebook-login:hover:not(:disabled),
+.df-shell.ws button.facebook-login:hover:not(:disabled) {
+  background: #166fe5;
+}
+
 .ws h1,
 .shop h1,
 .df-shell h1 {
