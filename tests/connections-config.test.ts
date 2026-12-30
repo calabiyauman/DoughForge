@@ -80,6 +80,6 @@ test('the assistant has no path to connections, and only this feature can open t
   const files = ['app', 'components', 'lib'].flatMap(folder =>
     readdirSync(folder, { recursive: true, encoding: 'utf8' }).filter(name => /\.tsx?$/.test(name)).map(name => path.join(folder, name)))
   const using = (pattern: RegExp) => files.filter(file => pattern.test(readFileSync(file, 'utf8'))).map(file => file.split(path.sep).join('/'))
-  assert.deepEqual(using(/connections\/(?:service|store|server|vault|square)/).filter(file => /assistant/i.test(file)), [])
+  assert.deepEqual(using(/connections\/(?:service|store|server|vault|square)|lib\/social\//).filter(file => /assistant/i.test(file)), [])
   assert.deepEqual(using(/vault\??\.open\(/), ['lib/connections/service.ts'])
 })

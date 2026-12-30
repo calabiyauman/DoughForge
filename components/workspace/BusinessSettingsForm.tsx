@@ -76,7 +76,7 @@ export function BusinessSettingsForm({ initial, square, places = false, meta = N
         const run = () => find({ source: status.provider })
         if (status.state === 'needs-reconnecting' && status.saved) return {
           title, badge: 'Reconnect needed', button: `Use saved ${title} details`, busy: `Loading your saved ${title} details…`, run,
-          text: `Your ${title} connection has expired. You can still use the details we saved, or reconnect on the Connections page.`,
+          text: `Your ${title} connection has expired. You can still use the details we saved, or reconnect in Settings → Connected Accounts.`,
         }
         const source = connectionSource(status, run, title, text, `/workspace/connections#${status.provider}`)
         return status.reconnect?.state === 'soon' ? { ...source, badge: 'Reconnect soon' } : source

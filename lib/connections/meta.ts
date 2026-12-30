@@ -1,5 +1,5 @@
 import { createHmac, timingSafeEqual } from 'node:crypto'
-import { ProviderError, type OAuthProvider, type ProviderErrorKind, type TokenGrant } from './types'
+import { ProviderError, type OAuthProvider, type PageChoice, type ProviderErrorKind, type TokenGrant } from './types'
 
 export type MetaId = 'facebook' | 'instagram'
 export const META_IDS: readonly MetaId[] = ['facebook', 'instagram']
@@ -9,10 +9,12 @@ const FACEBOOK_GRAPH = `https://graph.facebook.com/${GRAPH_VERSION}`
 const INSTAGRAM_GRAPH = 'https://graph.instagram.com'
 const DAY = 24 * 60 * 60 * 1000
 const LONG_LIVED = 60 * DAY
-const MAX_PAGES = 10
+const MAX_PAGES = 25
 const TIMEOUT = 8_000
+const UPLOAD_TIMEOUT = 30_000
 
-export const FACEBOOK_SCOPES = ['pages_show_list', 'pages_read_engagement'] as const
+export const FACEBOOK_SCOPES = ['pages_show_list', 'pages_read_engagement', 'pages_manage_posts'] as const
+export const MESSAGING_SCOPES = ['pages_messaging', 'pages_manage_metadata', 'instagram_basic', 'instagram_manage_messages', 'business_management'] as const
 export const INSTAGRAM_SCOPES = ['instagram_business_basic'] as const
 
 const PAGE_FIELDS = [
@@ -33,7 +35,49 @@ type Json = Record<string, unknown>
 
 export interface Meta extends OAuthProvider {
   // The Pages or the Instagram profile this connection can read, limited to the fields we import.
-  profiles(accessToken: string): Promise<Json[]>
+  profiles(accessToken: string, pageId?: string): Promise<Json[]>
+}
+
+export interface ManagedPage extends PageChoice {
+  token: string
+  tasks: string[]
+}
+
+export interface PostContent {
+  message: string
+  image?: { bytes: Uint8Array; contentType: string }
+  scheduleAt?: Date
+}
+
+export interface PostStats {
+  reactions: number | null
+  comments: number | null
+  shares: number | null
+  published: boolean
+}
+
+export interface PageStats {
+  followers: number | null
+  likes: number | null
+}
+
+export interface Facebook extends Meta {
+  // Only Pages this person can post to.
+  managedPages(accessToken: string): Promise<ManagedPage[]>
+  linkedInstagram(pageId: string, pageToken: string): Promise<{ id: string; name: string } | null>
+  subscribe(pageId: string, pageToken: string): Promise<void>
+  unsubscribe(pageId: string, pageToken: string): Promise<void>
+  pageStats(pageId: string, pageToken: string): Promise<PageStats>
+  postStats(postId: string, pageToken: string): Promise<PostStats>
+  publish(pageId: string, pageToken: string, post: PostContent): Promise<string>
+  editPost(postId: string, pageToken: string, message: string): Promise<void>
+  deletePost(postId: string, pageToken: string): Promise<void>
+  sendMessage(pageId: string, pageToken: string, recipient: string, message: string): Promise<string>
+  customerName(customerId: string, pageToken: string, channel: 'messenger' | 'instagram'): Promise<string>
+}
+
+export function isFacebook(provider: Meta | null | undefined): provider is Facebook {
+  return !!provider && 'managedPages' in provider
 }
 
 const localHosts = ['localhost', '127.0.0.1', '[::1]']
@@ -116,30 +160,73 @@ function grant(body: Json, accountId: string): TokenGrant {
   return { accessToken, refreshToken: accessToken, accountId, expiresAt }
 }
 
-function client(send: typeof fetch) {
-  return async function call(url: string, params: Record<string, string>, method: 'GET' | 'POST' | 'DELETE' = 'GET'): Promise<Json> {
+// For Page actions, only a dead sign-in should end the connection.
+function actionError(status: number, body: Json): ProviderError {
+  const error = object(body.error)
+  const code = Number(error.code ?? body.code)
+  const subcode = Number(error.error_subcode)
+  if (code === 190 || code === 102) return new ProviderError('rejected')
+  if (subcode === 2018278 || subcode === 2534022) return new ProviderError('unexpected', 'window')
+  if (code === 551 || subcode === 1545041) return new ProviderError('unexpected', 'person')
+  const kind = errorKind(status, body)
+  if (kind === 'rejected') return new ProviderError('unexpected', 'permission')
+  if (code === 100 && subcode === 33) return new ProviderError('unexpected', 'missing')
+  return new ProviderError(kind)
+}
+
+function client(send: typeof fetch, describe: (status: number, body: Json) => ProviderError = (status, body) => new ProviderError(errorKind(status, body))) {
+  return async function call(url: string, params: Record<string, string>, method: 'GET' | 'POST' | 'DELETE' = 'GET', file?: Blob): Promise<Json> {
     const form = new URLSearchParams(params)
+    let upload: FormData | undefined
+    if (file) {
+      upload = new FormData()
+      for (const [key, value] of Object.entries(params)) upload.append(key, value)
+      upload.append('source', file, `photo.${file.type.split('/')[1] ?? 'jpg'}`)
+    }
     let response: Response
     try {
       response = await send(method === 'POST' ? url : `${url}?${form}`, {
-        method, redirect: 'error', cache: 'no-store', signal: AbortSignal.timeout(TIMEOUT),
-        ...(method === 'POST' && { body: form }),
+        method, redirect: 'error', cache: 'no-store', signal: AbortSignal.timeout(upload ? UPLOAD_TIMEOUT : TIMEOUT),
+        ...(method === 'POST' && { body: upload ?? form }),
       })
     } catch {
       throw new ProviderError('unavailable')
     }
     const body = parseMeta(await response.text().catch(() => ''))
-    if (!response.ok || body.error) throw new ProviderError(errorKind(response.status, body))
+    if (!response.ok || body.error) throw describe(response.status, body)
     return body
   }
 }
 
-export function facebookOAuth(config: MetaConfig, send: typeof fetch = fetch): Meta {
+const count = (value: unknown): number | null => typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : null
+const total = (value: unknown): number | null => count(object(object(value).summary).total_count)
+const isPostId = (value: string) => /^\d{1,30}(_\d{1,30})?$/.test(value)
+
+function postId(value: unknown): string {
+  const id = text(value)
+  if (!isPostId(id)) throw new ProviderError('unexpected', 'post')
+  return id
+}
+
+export function pictureOf(value: unknown): string {
+  try {
+    const url = new URL(text(object(object(value).data).url))
+    const host = url.hostname
+    return url.protocol === 'https:' && (host.endsWith('.fbcdn.net') || host.endsWith('.facebook.com') || host.endsWith('.fbsbx.com')) ? url.href : ''
+  } catch {
+    return ''
+  }
+}
+
+export function facebookOAuth(config: MetaConfig, send: typeof fetch = fetch): Facebook {
   const { appId, secret, redirectUri, configId } = config
   const call = client(send)
+  const act = client(send, actionError)
   const signed = (token: string) => ({ access_token: token, appsecret_proof: createHmac('sha256', secret).update(token).digest('hex') })
   const app = signed(`${appId}|${secret}`)
   const get = (path: string, token: string, params: Record<string, string> = {}) => call(`${FACEBOOK_GRAPH}/${path}`, { ...params, ...signed(token) })
+  const onPage = (path: string, token: string, params: Record<string, string> = {}, method: 'GET' | 'POST' | 'DELETE' = 'GET', file?: Blob) =>
+    act(`${FACEBOOK_GRAPH}/${path}`, { ...params, ...signed(token) }, method, file)
 
   async function inspect(token: string): Promise<Json> {
     // A refused app token is our own setup problem, so it must not end every bakery’s connection.
@@ -170,11 +257,12 @@ export function facebookOAuth(config: MetaConfig, send: typeof fetch = fetch): M
   return {
     environment: 'production',
     scopes: FACEBOOK_SCOPES,
+    optionalScopes: MESSAGING_SCOPES,
     redirectUri,
     authorizeUrl(state) {
       const query = new URLSearchParams({
         client_id: appId, redirect_uri: redirectUri, state, response_type: 'code',
-        ...(configId ? { config_id: configId } : { scope: FACEBOOK_SCOPES.join(',') }),
+        ...(configId ? { config_id: configId } : { scope: [...FACEBOOK_SCOPES, ...MESSAGING_SCOPES].join(',') }),
       })
       return `https://www.facebook.com/${GRAPH_VERSION}/dialog/oauth?${query}`
     },
@@ -194,8 +282,7 @@ export function facebookOAuth(config: MetaConfig, send: typeof fetch = fetch): M
     },
     async account(token) {
       const me = await get('me', token, { fields: 'id,name' })
-      const names = (await pages(token, 'id,name')).map(entry => text(entry.name).trim()).filter(Boolean)
-      return { id: metaId(me.id), name: names.length ? names.join(', ') : text(me.name) }
+      return { id: metaId(me.id), name: text(me.name).trim() || 'Facebook' }
     },
     async grantedScopes(token) {
       const permissions = list((await get('me/permissions', token)).data)
@@ -206,8 +293,80 @@ export function facebookOAuth(config: MetaConfig, send: typeof fetch = fetch): M
     },
     // Facebook can only end every sign-in for this person, which would also end the live connection.
     async revokeToken() {},
-    async profiles(token) {
-      return Promise.all((await pages(token, 'id,access_token')).map(entry => page(entry, token)))
+    async profiles(token, pageId) {
+      const entries = (await pages(token, 'id,access_token')).filter(entry => !pageId || entry.id === pageId)
+      return Promise.all(entries.slice(0, 10).map(entry => page(entry, token)))
+    },
+    async managedPages(token) {
+      const entries = await pages(token, 'id,name,access_token,tasks,picture{url}')
+      return entries.flatMap(entry => {
+        const tasks = Array.isArray(entry.tasks) ? entry.tasks.map(text).filter(Boolean) : []
+        const name = text(entry.name).trim().slice(0, 200)
+        const pageToken = text(entry.access_token)
+        if (!name || !pageToken || !isId(text(entry.id)) || !(tasks.includes('CREATE_CONTENT') || tasks.includes('MANAGE'))) return []
+        return [{ id: text(entry.id), name, picture: pictureOf(entry.picture), token: pageToken, tasks }]
+      })
+    },
+    async linkedInstagram(pageId, token) {
+      const linked = object((await onPage(metaId(pageId), token, { fields: 'instagram_business_account{id,username}' })).instagram_business_account)
+      const id = text(linked.id)
+      return isId(id) ? { id, name: text(linked.username).slice(0, 100) } : null
+    },
+    async subscribe(pageId, token) {
+      const body = await onPage(`${metaId(pageId)}/subscribed_apps`, token, { subscribed_fields: 'messages,message_echoes' }, 'POST')
+      if (body.success !== true) throw new ProviderError('unexpected', 'messages')
+    },
+    async unsubscribe(pageId, token) {
+      await onPage(`${metaId(pageId)}/subscribed_apps`, token, {}, 'DELETE')
+    },
+    async pageStats(pageId, token) {
+      const body = await onPage(metaId(pageId), token, { fields: 'followers_count,fan_count' })
+      return { followers: count(body.followers_count), likes: count(body.fan_count) }
+    },
+    async postStats(id, token) {
+      const base = 'is_published,shares,reactions.summary(true).limit(0)'
+      // Comment counts can need an extra permission, so the rest is still shown without them.
+      const body = await onPage(postId(id), token, { fields: `${base},comments.summary(true).limit(0)` }).catch(error => {
+        if (!(error instanceof ProviderError) || error.part !== 'permission') throw error
+        return onPage(postId(id), token, { fields: base })
+      })
+      return {
+        reactions: total(body.reactions), comments: total(body.comments), shares: count(object(body.shares).count) ?? 0,
+        published: body.is_published !== false,
+      }
+    },
+    async publish(pageId, token, { message, image, scheduleAt }) {
+      const timing: Record<string, string> = scheduleAt ? { published: 'false', scheduled_publish_time: String(Math.floor(scheduleAt.getTime() / 1000)) } : {}
+      const media: Record<string, string> = {}
+      if (image) {
+        const file = new Blob([new Uint8Array(image.bytes)], { type: image.contentType })
+        const photo = await onPage(`${metaId(pageId)}/photos`, token, { published: 'false', ...(scheduleAt && { temporary: 'true' }) }, 'POST', file)
+        media['attached_media[0]'] = JSON.stringify({ media_fbid: metaId(photo.id) })
+        if (scheduleAt) timing.unpublished_content_type = 'SCHEDULED'
+      }
+      return postId((await onPage(`${metaId(pageId)}/feed`, token, { message, ...media, ...timing }, 'POST')).id)
+    },
+    async editPost(id, token, message) {
+      const body = await onPage(postId(id), token, { message }, 'POST')
+      if (body.success !== true) throw new ProviderError('unexpected', 'post')
+    },
+    async deletePost(id, token) {
+      const body = await onPage(postId(id), token, {}, 'DELETE')
+      if (body.success !== true) throw new ProviderError('unexpected', 'post')
+    },
+    async sendMessage(pageId, token, recipient, message) {
+      const body = await onPage(`${metaId(pageId)}/messages`, token, {
+        recipient: JSON.stringify({ id: metaId(recipient) }), messaging_type: 'RESPONSE', message: JSON.stringify({ text: message }),
+      }, 'POST')
+      const id = text(body.message_id)
+      if (!id) throw new ProviderError('unexpected', 'message')
+      return id
+    },
+    async customerName(customerId, token, channel) {
+      const fields = channel === 'instagram' ? 'name,username' : 'first_name,last_name'
+      const body = await onPage(metaId(customerId), token, { fields })
+      const name = channel === 'instagram' ? text(body.name) || (text(body.username) && `@${text(body.username)}`) : `${text(body.first_name)} ${text(body.last_name)}`
+      return name.trim().slice(0, 120)
     },
   }
 }

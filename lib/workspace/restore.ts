@@ -523,7 +523,8 @@ function parseRequest(value: unknown, expectedBakeryId: string, index: number): 
     id: readString(record, 'id', `requests[${index}]`),
     bakeryId: expectedBakeryId,
     customerName: readString(record, 'customerName', `requests[${index}]`),
-    email: readString(record, 'email', `requests[${index}]`),
+    // Orders taken from Messenger or Instagram may have no email.
+    email: record.email === '' ? '' : readString(record, 'email', `requests[${index}]`),
     phone: typeof record.phone === 'string' ? record.phone : '',
     fulfillment,
     preferredDate: readString(record, 'preferredDate', `requests[${index}]`),

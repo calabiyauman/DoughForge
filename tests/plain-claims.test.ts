@@ -29,9 +29,9 @@ test('filling in a sample bakery during setup uses the made-up demo bakery', () 
   assert.doesNotMatch(form, /pilotFixture/)
 })
 
-test('pages that help write posts say DoughForge doesn’t post to Facebook or Instagram', () => {
+test('pages that help write posts say Facebook posts need approval and Instagram posts are shared by hand', () => {
   for (const file of ['app/page.tsx', 'components/demo/DemoSection.tsx', 'app/workspace/campaigns/page.tsx']) {
-    assert.match(read(file), /DoughForge doesn’t post to Facebook or Instagram/, file)
+    assert.match(read(file), /Facebook posts go out only after you review and approve them\. Instagram posts are copied and shared by hand\./, file)
   }
 })
 

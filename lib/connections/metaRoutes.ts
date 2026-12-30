@@ -30,7 +30,8 @@ async function run(provider: MetaId, action: Action, body: Record<string, unknow
   switch (action) {
     case 'start': return { url: await startConnection(store, connections, signedIn, provider, { bakeryId, consent: body.consent === true }) }
     case 'confirm': {
-      const confirmed = await confirmConnection(store, connections, actor, provider, { bakeryId, connectionId })
+      const pageId = typeof body.pageId === 'string' ? body.pageId : ''
+      const confirmed = await confirmConnection(store, connections, actor, provider, { bakeryId, connectionId, pageId })
       const { bakeryId: id } = await view()
       const stored = await storeOnConnect(store, settingsStore(await getMongoDb()), connections, actor, id, provider)
       return { ...confirmed, stored, view: await view() }
@@ -48,7 +49,7 @@ export function metaActions(provider: MetaId) {
   return async function POST(request: Request) {
     try {
       if (request.headers.get('content-type')?.split(';')[0] !== 'application/json' || request.headers.get('sec-fetch-site') === 'cross-site') {
-        throw new WorkspaceForbiddenError('Use the Connections page to do this.')
+        throw new WorkspaceForbiddenError('Use the Connected Accounts page to do this.')
       }
       const body = await readJsonBody(request, 10_000)
       const input = body && typeof body === 'object' && !Array.isArray(body) ? body as Record<string, unknown> : {}

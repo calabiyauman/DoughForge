@@ -7,7 +7,10 @@ import { MovedSections } from '@/components/workspace/home/MovedSections'
 import styles from '@/components/workspace/home/home.module.css'
 import { AssistantSurface } from '@/components/workspace/assistant/AssistantSurface'
 import { Today } from '@/components/workspace/WorkspaceOverview'
+import { FacebookSummary } from '@/components/workspace/social/Engagement'
 import { assistantAccess } from '@/lib/assistant/access'
+import { bakeryConnections } from '@/lib/connections/server'
+import { connectedPage } from '@/lib/social/page'
 import { roleAllows } from '@/lib/workspace/authorization'
 import { isWorkspaceConfigured } from '@/lib/workspace/config'
 import { greeting, todayItems } from '@/lib/workspace/dailyWork'
@@ -30,12 +33,17 @@ export default async function WorkspacePage() {
     return null
   })
   const newBakery = catalog.length === 0
+  const facebook = roleAllows(role, 'manage-connections') ? await bakeryConnections().then(async connections => {
+    const page = await connectedPage(connections, bakery.id)
+    return page && { page, unread: page.messaging ? await connections.social?.unread(bakery.id) ?? 0 : 0 }
+  }).catch(() => null) : null
 
   return (
     <main id="main-content" className={styles.home}>
       <MovedSections />
       <h1>{greeting(now, bakery.timezone)}, {bakery.name}</h1>
       {newBakery && !items.length ? null : <Today items={items} />}
+      {facebook ? <FacebookSummary bakeryId={bakery.id} page={facebook.page} unread={facebook.unread} timeZone={bakery.timezone} /> : null}
       {newBakery ? <GettingStarted canAdd={roleAllows(role, 'write-catalog')} canImport={roleAllows(role, 'update-bakery')} canAsk={access?.allowed === true} /> : null}
       <section id="ask" aria-label="Assistant" data-assistant={access?.allowed && access.view.state === 'ready' ? 'ready' : undefined}>
         {access?.allowed ? <AssistantSurface view={access.view} newBakery={newBakery} /> : (

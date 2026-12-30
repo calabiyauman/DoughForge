@@ -45,7 +45,7 @@ const pillars = [
   {
     name: 'Launch smarter',
     icon: Megaphone,
-    description: 'Plan seasonal offers and create marketing drafts. DoughForge doesn’t post to Facebook or Instagram, so posts are copied and shared by hand.',
+    description: 'Plan seasonal offers and create marketing drafts. Facebook posts go out only after you review and approve them. Instagram posts are copied and shared by hand.',
     href: '/demo#campaigns',
     link: 'Explore campaigns',
   },

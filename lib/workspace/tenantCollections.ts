@@ -28,6 +28,10 @@ export const TENANT_COLLECTIONS = [
   'connectionAccounts',
   'connectionAudit',
   'profileImportLimits',
+  'facebookPosts',
+  'inboxConversations',
+  'inboxMessages',
+  'inboxSends',
 ] as const
 
 // DoughForge's own records about a bakery. Deleting the bakery removes them. Restoring a

@@ -28,6 +28,22 @@ export interface SavedDetails {
   profiles: { name: string; found: { key: string; value: string; source: string; from?: string; unsure?: boolean }[] }[]
 }
 
+export interface PageChoice {
+  id: string
+  name: string
+  // A Facebook picture address, or '' when there is none.
+  picture: string
+}
+
+// The one Facebook Page the owner picked.
+export interface SelectedPage extends PageChoice {
+  instagramId: string
+  instagramName: string
+  // True once Facebook agreed to send this Page’s messages here.
+  messaging: boolean
+  tokens: SealedTokens
+}
+
 export interface ConnectionRecord {
   // One live record and one waiting for confirmation per bakery and provider.
   _id: string
@@ -52,6 +68,9 @@ export interface ConnectionRecord {
   lastSync: { at: Date; from: string; to: string; added: number } | null
   // Facebook and Instagram only. Kept after access runs out, until the connection is removed.
   details?: SavedDetails
+  // Facebook only. The Pages to choose from while waiting, then the one chosen.
+  pages?: PageChoice[]
+  page?: SelectedPage
   // Only on unconfirmed connections. MongoDB removes them if nothing else has.
   purgeAt?: Date
 }
@@ -97,6 +116,8 @@ export interface TokenGrant extends Tokens {
 export interface OAuthProvider {
   environment: ConnectionEnvironment
   scopes: readonly string[]
+  // Asked for as well, but the owner may leave these out.
+  optionalScopes?: readonly string[]
   redirectUri: string
   authorizeUrl(state: string): string
   exchange(code: string): Promise<TokenGrant>

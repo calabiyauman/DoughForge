@@ -12,7 +12,7 @@ import type { BusinessProfile, SettingsStore } from './store'
 // Reads the connected account and keeps a cleaned copy with the connection.
 export async function saveMetaDetails(connections: Connections, record: ConnectionRecord, userId: string): Promise<ImportChoice[]> {
   const provider = record.provider as MetaId
-  const profiles = await withAccess(connections, record, userId, async token => connections.providers[provider]?.profiles(token) ?? [])
+  const profiles = await withAccess(connections, record, userId, async token => connections.providers[provider]?.profiles(token, record.page?.id) ?? [])
   const choices = profiles.map(provider === 'facebook' ? facebookListing : instagramListing)
   if (choices.length) {
     const details: SavedDetails = { at: new Date(), profiles: choices.map(({ name, found }) => ({ name, found })) }

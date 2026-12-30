@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import { settingsStore } from '@/lib/business-settings/store'
 import { connectionStore } from '@/lib/connections/store'
 import { placeLinks } from '@/lib/google-places/store'
+import { socialStore } from '@/lib/social/store'
 import { getMongoDb } from '@/lib/workspace/mongo'
 import { requireWorkspaceActor } from '@/lib/workspace/session'
 import { getMongoWorkspaceStore } from '@/lib/workspace/mongoStore'
@@ -23,7 +24,8 @@ export async function GET(request: Request) {
     const googlePlaceId = await placeLinks(db).read(backup.bakery.id)
     const connectedDetails = (await connectionStore(db).list(backup.bakery.id))
       .flatMap(({ provider, details }) => details ? [{ provider, ...details }] : [])
-    return new NextResponse(JSON.stringify({ ...backup, businessSettings, googlePlaceId, connectedDetails }, null, 2), {
+    const facebookPage = await socialStore(db).export(backup.bakery.id)
+    return new NextResponse(JSON.stringify({ ...backup, businessSettings, googlePlaceId, connectedDetails, facebookPage }, null, 2), {
       status: 200,
       headers: {
         'Cache-Control': 'private, no-store',

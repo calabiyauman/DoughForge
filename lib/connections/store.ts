@@ -20,6 +20,8 @@ export async function ensureConnectionIndexes(db: Db) {
     ...['bakeryConnections', 'connectionStates', 'connectionAccounts', 'connectionAudit'].map(name => db.collection(name).createIndex({ bakeryId: 1 })),
     db.collection('bakeryConnections').createIndex({ status: 1, refreshedAt: 1 }),
     db.collection('bakeryConnections').createIndex({ provider: 1, accountId: 1 }),
+    db.collection('bakeryConnections').createIndex({ 'page.id': 1 }),
+    db.collection('bakeryConnections').createIndex({ 'page.instagramId': 1 }),
     db.collection('bakeryConnections').createIndex({ purgeAt: 1 }, { expireAfterSeconds: 0 }),
     db.collection('connectionStates').createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 }),
     db.collection('connectionAudit').createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 }),
@@ -45,6 +47,8 @@ export function connectionStore(db: Db) {
     get: (bakeryId: string, provider: ProviderId, slot: 'live' | 'pending') => records.findOne({ _id: connectionKey(bakeryId, provider, slot), bakeryId }),
     list: (bakeryId: string) => records.find({ bakeryId }).sort({ _id: 1 }).toArray(),
     forAccount: (provider: ProviderId, accountId: string) => records.find({ provider, accountId }).toArray(),
+    forPage: (id: string) => records.findOne({ provider: 'facebook', 'page.id': id }),
+    forInstagram: (id: string) => records.findOne({ provider: 'facebook', 'page.instagramId': id }),
     // Includes refused connections until their access runs out, so one bad day on either side can recover.
     due: (refreshedBefore: Date, now: Date) => records.find({
       status: { $in: ['active', 'needs-reconnecting'] }, refreshedAt: { $lt: refreshedBefore }, expiresAt: { $gt: now },

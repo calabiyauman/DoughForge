@@ -16,10 +16,10 @@ export default function ConnectionRemovedPage({ searchParams }: { searchParams: 
     <AppChrome className="ws auth" styles={workspaceStyles} footerNote="">
       <main id="main-content">
         <h1>Connection removed</h1>
-        <p>We received your request and deleted any Facebook or Instagram connection for that account, including its access keys and the copy of your details saved with it.</p>
+        <p>We received your request and deleted any Facebook or Instagram connection for that account, including its access keys, the copy of your details saved with it, and any Facebook post history and inbox messages stored in DoughForge.</p>
         {code ? <p>Confirmation code: <strong>{code}</strong></p> : null}
         <p>Business details you chose to save in your bakery stay there. You can clear them in Business details, or email <a href={`mailto:${EARLY_ACCESS_CONTACT.contactEmail}`}>{EARLY_ACCESS_CONTACT.contactEmail}</a> and we’ll delete them for you.</p>
-        <p><a href="/privacy#delete">Read more about deleting your data</a></p>
+        <p><a href="/data-deletion">Read more about deleting your data</a></p>
       </main>
     </AppChrome>
   )

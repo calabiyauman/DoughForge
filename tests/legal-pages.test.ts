@@ -27,7 +27,7 @@ test('no legal name, address or email has been invented', () => {
   assert.equal(LEGAL.effectiveDate, '')
   assert.equal(LEGAL.businessNameApproved, false)
   assert.equal(LEGAL.reviewed, false)
-  for (const page of ['privacy', 'terms']) {
+  for (const page of ['privacy', 'terms', 'data-deletion']) {
     const source = readFileSync(`app/${page}/page.tsx`, 'utf8')
     assert.doesNotMatch(source, /\b(?:LLC|Inc\.|Ltd|SOC ?2|GDPR|HIPAA|PCI|certified|compliant)\b|@[a-z]+\.[a-z]/i)
   }
@@ -46,4 +46,14 @@ test('every page with the shared footer links to privacy and terms', () => {
   const footer = readFileSync('components/brand/SiteFooter.tsx', 'utf8')
   assert.match(footer, /href="\/privacy"/)
   assert.match(footer, /href="\/terms"/)
+})
+
+test('privacy and data deletion cover Facebook Page and message data', () => {
+  const privacy = readFileSync('app/privacy/page.tsx', 'utf8')
+  assert.match(privacy, /Facebook Page information/)
+  assert.match(privacy, /Messenger and Instagram messages/)
+  assert.match(privacy, /href="\/data-deletion"/)
+  const deletion = readFileSync('app/data-deletion/page.tsx', 'utf8')
+  assert.match(deletion, /Settings → Connected Accounts/)
+  assert.match(deletion, /Instagram/)
 })

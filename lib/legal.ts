@@ -16,12 +16,14 @@ export interface LegalDetails {
 // The one place to change these. /privacy and /terms stay hidden from search
 // engines until nothing is missing.
 export const LEGAL: LegalDetails = {
-  businessName: 'DoughForge LLC',
+  businessName: 'Carbon City',
   businessNameApproved: false,
   contactEmail: 'hello@doughforge.com',
   effectiveDate: '',
   reviewed: false,
 }
+
+export const PRIVACY_UPDATED = 'December 29, 2026'
 
 export function missingLegalDetails({ businessName, businessNameApproved, contactEmail, effectiveDate, reviewed }: LegalDetails = LEGAL): string[] {
   return [

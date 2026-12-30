@@ -9,20 +9,20 @@ Added December 29, 2026. A bakery owner can connect Facebook and Instagram on `/
 | | Facebook | Instagram |
 | --- | --- | --- |
 | Sign-in | Facebook Login for Business | Business Login for Instagram, so no Facebook Page is needed |
-| Permissions | `pages_show_list`, `pages_read_engagement` | `instagram_business_basic` |
+| Permissions | `pages_show_list`, `pages_read_engagement`, `pages_manage_posts`, plus the optional messaging permissions | `instagram_business_basic` |
 | Imports | Name, description, business type, phone, email, address, hours, products, website, Facebook link and the linked Instagram username | Name, bio, website and Instagram link |
 | Access lasts | 60 days, then the owner reconnects | 60 days, then the owner reconnects |
 | Disconnecting | DoughForge asks Facebook to remove its access | Instagram has no way for an app to remove itself, so the owner is told where to do it |
 
-Both are read-only. DoughForge doesn't read posts, messages or followers and can't post. The account needs to manage a Facebook Page, or be an Instagram business or creator account.
+The Facebook connection also publishes approved posts and runs the Messenger and Instagram inbox. See [Facebook posts and inbox](facebook-posts-and-inbox.md). The separate Instagram connection is read-only and only imports the profile. The account needs to manage a Facebook Page, or be an Instagram business or creator account.
 
 The same rules as [Square](bakery-connections.md) apply: owners connect, owners and managers import, the owner agrees first and confirms the account afterwards, access keys are encrypted, and one outside account serves one bakery.
 
 ## Saved details
 
-When the owner confirms a connection, DoughForge reads the details and saves a cleaned copy with the connection. It also fills in empty fields in Business details. Existing entries stay as they are, and the address and any unclear values wait for the owner to import them. With several Facebook Pages, nothing is filled in automatically and the owner picks a Page in Business details.
+When the owner confirms a connection, DoughForge reads the details and saves a cleaned copy with the connection. It also fills in empty fields in Business details. Existing entries stay as they are, and the address and any unclear values wait for the owner to import them. For Facebook, only the Page the owner picked is read.
 
-If reading the details fails, the connection stays and the owner is told to try importing later. Importing from Business details refreshes the saved copy and shows what was found before anything is saved. Up to 10 Facebook Pages are offered. Page access keys are used only during the read and aren't stored.
+If reading the details fails, the connection stays and the owner is told to try importing later. Importing from Business details refreshes the saved copy and shows what was found before anything is saved. The chosen Page's access key is stored encrypted with the connection.
 
 The saved copy stays after access expires and can still be used in Business details. Disconnecting, deleting the bakery or a removal request from Meta deletes it. The bakery backup includes it.
 
@@ -30,7 +30,7 @@ The saved copy stays after access expires and can still be used in Business deta
 
 Both connections are due 60 days after connecting, or sooner if Meta ends access first. The connection card shows a small calendar icon with that date.
 
-From a week before, the owner sees a reminder at the top of the workspace and a small icon beside Settings and Connections. Once access has expired, the reminder and icon turn red. The owner can hide the reminder for the current browser session.
+From a week before, the owner sees a reminder at the top of the workspace and a small icon beside Settings and Connected Accounts. Once access has expired, the reminder and icon turn red. The owner can hide the reminder for the current browser session.
 
 ## Setup
 
@@ -39,7 +39,7 @@ Create a Business app in the Meta for Developers dashboard. Add Facebook Login f
 | Name | Value |
 | --- | --- |
 | `FACEBOOK_APP_ID`, `FACEBOOK_APP_SECRET` | App ID and App secret from App settings > Basic |
-| `FACEBOOK_LOGIN_CONFIG_ID` | Optional but recommended. A Facebook Login for Business configuration that issues a **user access token** and includes `pages_show_list` and `pages_read_engagement` |
+| `FACEBOOK_LOGIN_CONFIG_ID` | Optional but recommended. A Facebook Login for Business configuration that issues a **user access token** and includes every permission listed in [Facebook posts and inbox](facebook-posts-and-inbox.md) |
 | `INSTAGRAM_APP_ID`, `INSTAGRAM_APP_SECRET` | The Instagram app ID and secret shown in the Instagram API setup. These differ from the Facebook ones |
 | `BETTER_AUTH_URL` | The site address. Return addresses are built from it |
 | `CONNECTIONS_ENCRYPTION_KEY` | The same key Square uses |
@@ -77,7 +77,7 @@ When someone removes DoughForge in their Facebook or Instagram settings, Meta se
 2. Import from Facebook in Business details and compare the details and hours with the Page.
 3. Do the same with an Instagram business or creator account, and check the bio and website come through.
 4. Disconnect Facebook and check DoughForge is gone from Apps and websites in Facebook settings.
-5. Connect again, then remove DoughForge from Facebook's settings. The Connections page should show it as not connected.
+5. Connect again, then remove DoughForge from Facebook's settings. Connected Accounts should show it as not connected.
 
 ## Code and tests
 

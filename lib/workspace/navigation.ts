@@ -18,6 +18,7 @@ const GROUPS: Array<Omit<NavGroup, 'pages'> & { pages: Page[] }> = [
   {
     id: 'orders', label: 'Orders', area: 'orders', pages: [
       { label: 'Requests and pickups', href: '/workspace/shop' },
+      { label: 'Inbox', href: '/workspace/inbox', needs: 'manage-connections' },
       { label: 'Invoices and deposits', href: '/workspace/shop/invoices' },
       { label: 'Shop settings', href: '/workspace/shop/settings' },
     ],
@@ -38,6 +39,7 @@ const GROUPS: Array<Omit<NavGroup, 'pages'> & { pages: Page[] }> = [
   {
     id: 'marketing', label: 'Marketing', area: 'marketing', pages: [
       { label: 'Campaigns', href: '/workspace/campaigns' },
+      { label: 'Facebook posts', href: '/workspace/facebook', needs: 'manage-connections' },
       { label: 'Calendar', href: '/workspace/calendar' },
       { label: 'Photos', href: '/workspace/photos' },
       { label: 'Trends and events', href: '/workspace/trends' },
@@ -54,7 +56,7 @@ const GROUPS: Array<Omit<NavGroup, 'pages'> & { pages: Page[] }> = [
     id: 'settings', label: 'Settings', area: null, pages: [
       { label: 'Bakery profile', href: '/workspace/onboarding', needs: 'update-bakery' },
       { label: 'Business details', href: '/workspace/settings', needs: 'update-bakery' },
-      { label: 'Connections', href: '/workspace/connections', needs: 'read-connections' },
+      { label: 'Connected Accounts', href: '/workspace/connections', needs: 'read-connections' },
       { label: 'Bakery notes', href: '/workspace/context', needs: 'read-ai-context' },
       { label: 'Ads tracking', href: '/workspace/settings/ads', needs: 'read-ads' },
       { label: 'Plan and credits', href: '/workspace/settings/billing', needs: 'read-billing' },

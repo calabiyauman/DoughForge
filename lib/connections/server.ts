@@ -1,3 +1,4 @@
+import { ensureSocialIndexes, socialStore } from '@/lib/social/store'
 import { isKillSwitchSurfaceDisabled } from '@/lib/workspace/killSwitch'
 import { getMongoDb } from '@/lib/workspace/mongo'
 import { facebookOAuth, instagramOAuth, metaConfig } from './meta'
@@ -16,7 +17,7 @@ export async function bakeryConnections(): Promise<Connections> {
   const facebook = metaConfig('facebook')
   const instagram = metaConfig('instagram')
   if ((config || facebook || instagram) && vault) {
-    ready ??= ensureConnectionIndexes(db).catch(error => {
+    ready ??= Promise.all([ensureConnectionIndexes(db), ensureSocialIndexes(db)]).catch(error => {
       ready = undefined
       throw error
     })
@@ -31,5 +32,6 @@ export async function bakeryConnections(): Promise<Connections> {
       instagram: instagram && instagramOAuth(instagram),
     },
     paused: isKillSwitchSurfaceDisabled('connections'),
+    social: socialStore(db),
   }
 }

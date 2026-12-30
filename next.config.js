@@ -3,6 +3,9 @@ const path = require('path')
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   transpilePackages: ['three'],
+  async redirects() {
+    return [{ source: '/login', destination: '/sign-in', permanent: false }]
+  },
   async headers() {
     return [{
       source: '/workspace/:path*',

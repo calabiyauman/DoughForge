@@ -1,0 +1,282 @@
+import assert from 'node:assert/strict'
+import { createHmac, randomUUID } from 'node:crypto'
+import test from 'node:test'
+import { now, product, setRole } from '../helpers/assistantFixture'
+import { connectionFixture, DAY } from '../helpers/connectionFixture'
+import { FakeMeta, FB } from '../helpers/FakeMeta'
+import { MemoryAssistantState } from '@/lib/assistant/memoryState'
+import type { Model } from '@/lib/assistant/responses'
+import { FACEBOOK_SCOPES, facebookOAuth, MESSAGING_SCOPES, pictureOf } from '@/lib/connections/meta'
+import { confirmConnection, disconnect, finishConnection, removeMetaAccount, startConnection, viewConnection } from '@/lib/connections/service'
+import { draftReply } from '@/lib/social/draft'
+import { preparedDrafts } from '@/lib/social/drafts'
+import { createOrder, listConversations, openConversation, sendReply, setManual } from '@/lib/social/inbox'
+import { connectedPage } from '@/lib/social/page'
+import { deletePost, editPost, openSocial, publishPost, readEngagement } from '@/lib/social/posts'
+import { paymentLinkOf, replyProblem } from '@/lib/social/rules'
+import { ensureSocialIndexes, SOCIAL_COLLECTIONS, socialStore } from '@/lib/social/store'
+import { receiveMetaEvents, sameSecret, signedByMeta } from '@/lib/social/webhook'
+import { WorkspaceForbiddenError } from '@/lib/workspace/errors'
+import { TENANT_COLLECTIONS } from '@/lib/workspace/tenantCollections'
+
+async function setUp() {
+  const fixture = await connectionFixture()
+  const meta = new FakeMeta()
+  meta.permissions = [...FACEBOOK_SCOPES, ...MESSAGING_SCOPES]
+  meta.pages.push({ id: '901', name: 'Second Shop', access_token: 'other-token', tasks: ['MANAGE'] }, { id: '902', name: 'Analyst Only', access_token: 'x', tasks: ['ANALYZE'] })
+  const { workspace, connections, mongo } = fixture
+  connections.providers.facebook = facebookOAuth(FB, meta.send)
+  connections.social = socialStore(mongo.db)
+  await ensureSocialIndexes(mongo.db)
+  const bakery = await fixture.open()
+  const { bakeryId, actor, signedIn } = bakery
+  const signIn = async (who = signedIn, id = bakeryId) => {
+    const state = new URL(await startConnection(workspace, connections, who, 'facebook', { bakeryId: id, consent: true })).searchParams.get('state')!
+    assert.equal(await finishConnection(workspace, connections, who, 'facebook', { state, code: 'code', error: '' }), 'confirm')
+    return (await viewConnection(workspace, connections, who.actor, 'facebook', id)).pending!
+  }
+  const connect = async () => confirmConnection(workspace, connections, actor, 'facebook', { bakeryId, connectionId: (await signIn()).connectionId, pageId: '900' })
+  const social = () => openSocial(workspace, connections, actor, bakeryId)
+  const calls = (path: string, method = 'POST') => meta.calls.filter(call => call.path === `graph.facebook.com/${path}` && call.method === method)
+  return { ...fixture, meta, bakery, bakeryId, actor, signIn, connect, social, calls }
+}
+
+const post = (changes: Record<string, unknown> = {}) => ({ approved: true, key: randomUUID(), pageId: '900', message: 'Pumpkin bread is back!\n  Order today.', ...changes })
+
+function event(object: 'page' | 'instagram', account: string, customer: string, message: Record<string, unknown>, at = Date.now(), echo = false) {
+  const [sender, recipient] = echo ? [account, customer] : [customer, account]
+  return JSON.stringify({ object, entry: [{ id: account, time: at, messaging: [{ sender: { id: sender }, recipient: { id: recipient }, timestamp: at, message: { ...message, ...(echo && { is_echo: true }) } }] }] })
+}
+
+test('only a Page the owner manages can be picked, and nothing connects before that', async () => {
+  const { signIn, workspace, connections, actor, bakeryId, records, meta } = await setUp()
+  const pending = await signIn()
+  assert.deepEqual(pending.pages?.map(page => page.name), ['Flour House', 'Second Shop'])
+  assert.doesNotMatch(JSON.stringify(pending), /token/)
+  assert.equal(await connectedPage(connections, bakeryId), null)
+  const confirm = (pageId?: string) => confirmConnection(workspace, connections, actor, 'facebook', { bakeryId, connectionId: pending.connectionId, pageId })
+  await assert.rejects(confirm(), /Choose one of the Facebook Pages/)
+  await assert.rejects(confirm('902'), /Choose one of the Facebook Pages/)
+  meta.pages = meta.pages.filter(page => page.id !== '901')
+  await assert.rejects(confirm('901'), /no longer lists this Page/)
+  await confirm('900')
+  const [record] = records()
+  assert.equal(record.pages, undefined)
+  assert.equal(record.page?.id, '900')
+  assert.equal(record.page?.instagramId, '7')
+  assert.equal(record.page?.messaging, true)
+  const view = await viewConnection(workspace, connections, actor, 'facebook', bakeryId)
+  assert.doesNotMatch(JSON.stringify(view), /tokens|page-token/)
+  assert.equal(pictureOf({ data: { url: 'https://evil.example/a.png' } }), '')
+  assert.equal(pictureOf({ data: { url: 'https://scontent.xx.fbcdn.net/a.png' } }), 'https://scontent.xx.fbcdn.net/a.png')
+})
+
+test('a Page can belong to only one bakery', async () => {
+  const { connect, open, signIn, meta, workspace, connections } = await setUp()
+  await connect()
+  const other = await open('second')
+  meta.user = '501'
+  const pending = await signIn(other.signedIn, other.bakeryId)
+  await assert.rejects(confirmConnection(workspace, connections, other.actor, 'facebook', { bakeryId: other.bakeryId, connectionId: pending.connectionId, pageId: '900' }), { code: 'account_in_use' })
+})
+
+test('a post goes out only when approved, exactly as written, and only once', async () => {
+  const { connect, social, calls } = await setUp()
+  await connect()
+  const owner = await social()
+  await assert.rejects(publishPost(owner, post({ approved: false })), /Approve the exact content/)
+  await assert.rejects(publishPost(owner, post({ pageId: '901' })), { code: 'page_changed' })
+  assert.equal(calls('900/feed').length, 0)
+  const input = post()
+  const sent = await publishPost(owner, input)
+  assert.equal(sent.url, 'https://www.facebook.com/900_1')
+  assert.deepEqual(await publishPost(owner, input), sent)
+  const [feed] = calls('900/feed')
+  assert.equal(calls('900/feed').length, 1)
+  assert.equal(feed.params.get('message'), input.message)
+  assert.equal(feed.params.get('access_token'), 'page-token')
+  assert.equal(feed.params.has('published'), false)
+})
+
+test('photos and scheduled posts use the Page’s own feed', async () => {
+  const { connect, social, calls, workspace, bakeryId } = await setUp()
+  await connect()
+  const owner = await social()
+  const photo = await workspace.createPhoto(bakeryId, { contentType: 'image/jpeg', bytes: new Uint8Array([0xff, 0xd8, 0xff]) }, now)
+  const at = new Date(Date.now() + DAY)
+  const sent = await publishPost(owner, post({ photoId: photo.id, scheduleAt: at.toISOString() }))
+  assert.equal(sent.scheduledFor, at.toISOString())
+  const [upload] = calls('900/photos')
+  assert.equal(upload.file?.size, 3)
+  assert.equal(upload.params.get('temporary'), 'true')
+  const [feed] = calls('900/feed')
+  assert.equal(feed.params.get('attached_media[0]'), '{"media_fbid":"4242"}')
+  assert.equal(feed.params.get('published'), 'false')
+  assert.equal(feed.params.get('scheduled_publish_time'), String(Math.floor(at.getTime() / 1000)))
+  await assert.rejects(publishPost(owner, post({ scheduleAt: new Date(Date.now() + 60_000).toISOString() })), /between 10 minutes and 30 days/)
+  const foreign = await workspace.createPhoto('someone-else', { contentType: 'image/jpeg', bytes: new Uint8Array([1]) }, now)
+  await assert.rejects(publishPost(owner, post({ photoId: foreign.id })), /from your library/)
+})
+
+test('engagement, edits and deletes cover only posts DoughForge published', async () => {
+  const { connect, social, calls, meta, records } = await setUp()
+  await connect()
+  const owner = await social()
+  const sent = await publishPost(owner, post())
+  const engagement = await readEngagement(owner)
+  assert.equal(engagement.followers, 340)
+  assert.deepEqual(engagement.posts[0].stats, { reactions: 12, comments: 3, shares: 2, published: true })
+  meta.noComments = true
+  assert.equal((await readEngagement(owner)).posts[0].stats?.comments, null)
+  await editPost(owner, { approved: true, pageId: '900', id: sent.id, message: 'Updated' })
+  assert.equal(calls('900_1')[0].params.get('message'), 'Updated')
+  await assert.rejects(deletePost(owner, { approved: true, pageId: '900', id: 'nope' }), /isn’t in DoughForge/)
+  await deletePost(owner, { approved: true, pageId: '900', id: sent.id })
+  assert.equal(calls('900_1', 'DELETE').length, 1)
+  meta.fail = { status: 403, code: 200 }
+  await assert.rejects(publishPost(owner, post()), { code: 'facebook_refused' })
+  assert.equal(records()[0].status, 'active')
+})
+
+test('only the owner can post or reply', async () => {
+  const { connect, social, workspace, bakery } = await setUp()
+  await connect()
+  await setRole(workspace, bakery.membership, 'manager')
+  await assert.rejects(social(), WorkspaceForbiddenError)
+})
+
+test('webhooks must be signed and land only on the connected Page', async () => {
+  const body = Buffer.from('{"object":"page"}')
+  const signature = `sha256=${createHmac('sha256', 'fb-secret').update(body).digest('hex')}`
+  assert.equal(signedByMeta(body, signature, 'fb-secret'), true)
+  assert.equal(signedByMeta(body, signature, 'other'), false)
+  assert.equal(signedByMeta(body, '', 'fb-secret'), false)
+  assert.equal(sameSecret('', ''), false)
+  assert.equal(sameSecret('abc', 'abc'), true)
+
+  const { connect, connections, social } = await setUp()
+  await connect()
+  const hello = event('page', '900', '600', { mid: 'm1', text: 'Do you have buns Saturday?' })
+  assert.equal(await receiveMetaEvents(connections, hello), 1)
+  assert.equal(await receiveMetaEvents(connections, hello), 0)
+  assert.equal(await receiveMetaEvents(connections, event('page', '901', '600', { mid: 'm2', text: 'Other page' })), 0)
+  assert.equal(await receiveMetaEvents(connections, event('instagram', '7', '700', { mid: 'm3', attachments: [{ type: 'image', payload: { url: 'https://x' } }] })), 1)
+  const owner = await social()
+  const chats = await listConversations(owner)
+  assert.deepEqual(chats.map(chat => chat.channel).sort(), ['instagram', 'messenger'])
+  const messenger = chats.find(chat => chat.channel === 'messenger')!
+  const opened = await openConversation(owner, messenger.id)
+  assert.equal(opened.conversation.name, 'Sam Lee')
+  assert.equal(opened.conversation.unread, false)
+  assert.equal(opened.messages.length, 1)
+  await receiveMetaEvents(connections, event('instagram', '7', '700', { mid: 'm3', is_deleted: true }))
+  assert.equal((await listConversations(owner)).length, 1)
+})
+
+test('replies need approval and stay inside the 24-hour window', async () => {
+  const { connect, connections, social, calls, mongo } = await setUp()
+  await connect()
+  await receiveMetaEvents(connections, event('page', '900', '600', { mid: 'm1', text: 'Hi' }))
+  const owner = await social()
+  const [{ id }] = await listConversations(owner)
+  const reply = (changes: Record<string, unknown> = {}) => ({ id, approved: true, key: randomUUID(), text: 'Yes, we do!', ...changes })
+  await assert.rejects(sendReply(owner, reply({ approved: false })), /Approve the exact content/)
+  await assert.rejects(sendReply(owner, reply({ paymentLink: 'https://pay.example/1' })), /Add the payment link/)
+  const input = reply({ text: 'Deposit: https://pay.example/1', paymentLink: 'https://pay.example/1' })
+  await sendReply(owner, input)
+  await assert.rejects(sendReply(owner, input), { code: 'reply_sent' })
+  const [sent] = calls('900/messages')
+  assert.equal(sent.params.get('messaging_type'), 'RESPONSE')
+  assert.equal(sent.params.get('recipient'), '{"id":"600"}')
+  assert.equal(sent.params.get('message'), JSON.stringify({ text: input.text }))
+  await receiveMetaEvents(connections, event('page', '900', '600', { mid: 'm_out_1', text: input.text }, Date.now(), true))
+  const opened = await openConversation(owner, id)
+  assert.equal(opened.messages.length, 2)
+  assert.equal(opened.conversation.paymentLink, 'https://pay.example/1')
+  mongo.collection('inboxConversations').docs[0].customerAt = new Date(Date.now() - DAY - 1000)
+  await assert.rejects(sendReply(owner, reply()), { code: 'reply_window_closed' })
+  assert.equal(calls('900/messages').length, 1)
+  assert.ok(replyProblem('instagram', 'é'.repeat(600)))
+  assert.equal(paymentLinkOf('http://pay.example'), null)
+})
+
+test('suggested replies use the menu, never send, and stop after a takeover', async () => {
+  const { connect, connections, social, calls, workspace, bakeryId } = await setUp()
+  await connect()
+  await workspace.createCatalogItem(bakeryId, product(), now)
+  await receiveMetaEvents(connections, event('page', '900', '600', { mid: 'm1', text: 'How much is a bun?' }))
+  const owner = await social()
+  const [{ id }] = await listConversations(owner)
+  const state = new MemoryAssistantState()
+  let seen = ''
+  const model = (): Model => async body => {
+    seen = String(body.input)
+    return { status: 'completed', output_text: 'Buns are $3.00.', output: [], usage: undefined }
+  }
+  assert.equal(await draftReply(owner, id, state, model), 'Buns are $3.00.')
+  assert.match(seen, /\$3\.00/)
+  assert.match(seen, /remainingThisWeek/)
+  assert.equal(calls('900/messages').length, 0)
+  await setManual(owner, { id, manual: true })
+  await assert.rejects(draftReply(owner, id, state, model), { code: 'manual_mode' })
+})
+
+test('a conversation becomes one tracked order', async () => {
+  const { connect, connections, social, workspace, bakeryId, bakery } = await setUp()
+  await connect()
+  const bun = await workspace.createCatalogItem(bakeryId, product(), now)
+  await receiveMetaEvents(connections, event('instagram', '7', '700', { mid: 'm1', text: 'Two buns please' }))
+  const owner = await social()
+  const [{ id }] = await listConversations(owner)
+  const input = {
+    id, customerName: 'Ana Ruiz', email: '', preferredDate: new Date(Date.now() + 2 * DAY).toISOString().slice(0, 10),
+    locationId: bakery.locations[0].id, items: [{ catalogItemId: bun.id, quantity: 2 }],
+  }
+  await assert.rejects(createOrder(owner, { ...input, items: [] }), /Add at least one product/)
+  const order = await createOrder(owner, input)
+  assert.equal(order.estimatedSubtotalCents, 600)
+  assert.equal(order.email, '')
+  assert.match(order.notes, /From Instagram/)
+  await assert.rejects(createOrder(owner, input), { code: 'order_exists' })
+  assert.equal((await workspace.listRequests(bakeryId)).length, 1)
+})
+
+test('disconnecting stops webhooks and deletes posts and messages', async () => {
+  for (const name of SOCIAL_COLLECTIONS) assert.ok((TENANT_COLLECTIONS as readonly string[]).includes(name), name)
+  const { connect, connections, social, calls, mongo, workspace, actor, bakeryId } = await setUp()
+  const fill = async () => {
+    await connect()
+    await publishPost(await social(), post())
+    await receiveMetaEvents(connections, event('page', '900', '600', { mid: 'm1', text: 'Hi' }))
+  }
+  const left = () => SOCIAL_COLLECTIONS.reduce((sum, name) => sum + mongo.collection(name).docs.length, 0)
+  await fill()
+  assert.equal((await connections.social!.export(bakeryId)).conversations[0].messages.length, 1)
+  await disconnect(workspace, connections, actor, 'facebook', { bakeryId })
+  assert.equal(calls('900/subscribed_apps', 'DELETE').length, 1)
+  assert.equal(left(), 0)
+  assert.equal(mongo.collection('connectionAccounts').docs.length, 0)
+  assert.equal(await receiveMetaEvents(connections, event('page', '900', '600', { mid: 'm2', text: 'Again' })), 0)
+  await fill()
+  await removeMetaAccount(connections, 'facebook', '500')
+  assert.equal(left(), 0)
+  assert.equal(mongo.collection('connectionAccounts').docs.length, 0)
+})
+
+test('without messaging permissions the Page still posts', async () => {
+  const { meta, connect, connections, bakeryId, calls } = await setUp()
+  meta.permissions = [...FACEBOOK_SCOPES]
+  await connect()
+  const page = await connectedPage(connections, bakeryId)
+  assert.equal(page?.messaging, false)
+  assert.equal(page?.instagramId, '')
+  assert.equal(calls('900/subscribed_apps').length, 0)
+})
+
+test('campaigns and products become drafts to edit', () => {
+  const drafts = preparedDrafts(
+    [{ id: 'c1', bakeryId: 'b', title: 'Fall', detail: 'Pumpkin', status: 'draft', createdBy: 'u', createdAt: now, updatedAt: now, posts: { facebook: { subject: '', body: 'Pumpkin week' } }, photoId: 'p1' }],
+    [], 'Little Loaves',
+  )
+  assert.deepEqual(drafts[0], { id: 'campaign:c1', label: 'Campaign: Fall', campaignId: 'c1', message: 'Pumpkin week', photoId: 'p1' })
+})

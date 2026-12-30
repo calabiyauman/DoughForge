@@ -35,17 +35,17 @@ export default async function ConnectionsPage({ searchParams }: { searchParams: 
 
   return (
     <main id="main-content">
-      <h1>Connections</h1>
+      <h1>Connected Accounts</h1>
       <p>Bring in information from the other tools your bakery uses. The owner connects accounts. Owners and managers can sync.</p>
+      {meta.map(({ provider, view: shown }) => (
+        <MetaConnection key={provider} provider={provider} view={shown} result={resultOf(searchParams[provider])} timeZone={bakery.timezone} />
+      ))}
       <SquareConnection
         view={view}
         locations={locations}
         today={calendarDateInTimeZone(new Date(), bakery.timezone)}
         result={resultOf(searchParams.square)}
       />
-      {meta.map(({ provider, view: shown }) => (
-        <MetaConnection key={provider} provider={provider} view={shown} result={resultOf(searchParams[provider])} timeZone={bakery.timezone} />
-      ))}
       <OtherConnections hidden={meta.map(({ provider }) => providerName(provider))} links={{
         settings: '/workspace/settings', campaigns: '/workspace/campaigns',
         ...(view.canSync && { sales: '/workspace/sales/import' }),

@@ -6,13 +6,14 @@ import { killSwitchMessage } from '@/lib/workspace/killSwitch'
 import { resolveMembership } from '@/lib/workspace/service'
 import type { WorkspaceStore } from '@/lib/workspace/store'
 import type { Membership, WorkspaceActor } from '@/lib/workspace/types'
-import type { Meta, MetaId } from './meta'
+import type { SocialStore } from '@/lib/social/store'
+import { isFacebook, type Facebook, type Meta, type MetaId } from './meta'
 import { isMeta, reconnectBy, reconnectOf, type Reconnect } from './reconnect'
 import type { Square } from './square'
 import { connectionKey, type ConnectionStore } from './store'
 import {
   ProviderError, providerName,
-  type ConnectionAction, type ConnectionAudit, type ConnectionEnvironment, type ConnectionRecord, type OAuthProvider, type ProviderId, type SavedDetails, type TokenGrant,
+  type ConnectionAction, type ConnectionAudit, type ConnectionEnvironment, type ConnectionRecord, type OAuthProvider, type PageChoice, type ProviderId, type SavedDetails, type SelectedPage, type TokenGrant,
 } from './types'
 import type { TokenVault } from './vault'
 
@@ -31,6 +32,8 @@ export interface Connections {
   providers: { square: Square | null; facebook?: Meta | null; instagram?: Meta | null }
   // Kill switch. Stops connecting, syncing and renewing. Disconnecting always works.
   paused: boolean
+  // Facebook posts and messages, removed with the Facebook connection.
+  social?: SocialStore
 }
 
 export interface SignedIn {
@@ -144,7 +147,10 @@ export async function finishConnection(
     const grant = await service.exchange(reply.code)
     const { account, scopes } = await readAccount(service, grant)
     const identity = { bakeryId, provider, environment: service.environment, connectionId: randomUUID() }
+    const facebook = provider === 'facebook' ? connections.providers.facebook : null
+    const pages = isFacebook(facebook) ? (await facebook.managedPages(grant.accessToken)).map(({ id, name, picture }) => ({ id, name, picture })) : null
     record = {
+      ...(pages && { pages }),
       _id: connectionKey(bakeryId, provider, 'pending'), ...identity,
       accountId: account.id, accountName: account.name.trim().slice(0, 200), scopes, status: 'pending',
       tokens: vault.seal(identity, grant), expiresAt: grant.expiresAt, refreshedAt: now, connectedBy: actor.userId,
@@ -180,15 +186,61 @@ function isAbandoned(record: ConnectionRecord): boolean {
   return Date.now() - record.createdAt.getTime() >= CONFIRM_LIFETIME
 }
 
+const pageClaim = (record: ConnectionRecord, pageId: string) => ({ provider: 'facebook' as const, environment: record.environment, accountId: `page:${pageId}` })
+// Binds the Page token to this connection and this Page.
+const pageOwner = (record: ConnectionRecord, pageId: string) => ({ ...record, connectionId: `${record.connectionId}:page:${pageId}` })
+
+// Checks again with Facebook that this person manages the Page they picked.
+async function choosePage(connections: Connections, facebook: Facebook, pending: ConnectionRecord, pageId: string) {
+  if (!pageId || !pending.pages?.some(page => page.id === pageId)) throw new WorkspaceValidationError(['Choose one of the Facebook Pages you manage.'])
+  const vault = connections.vault
+  const tokens = vault?.open(pending, pending.tokens)
+  if (!vault || !tokens) throw new WorkspaceError(409, 'connection_expired', 'This connection is no longer waiting for you. Start again.')
+  try {
+    const found = (await facebook.managedPages(tokens.accessToken)).find(page => page.id === pageId)
+    if (!found) throw new WorkspaceValidationError(['Facebook no longer lists this Page as one you manage. Choose another Page.'])
+    const has = (scope: string) => pending.scopes.includes(scope)
+    const instagram = has('instagram_basic') && has('instagram_manage_messages')
+      ? await facebook.linkedInstagram(found.id, found.token).catch(() => null) : null
+    const page: SelectedPage = {
+      id: found.id, name: found.name, picture: found.picture, instagramId: instagram?.id ?? '', instagramName: instagram?.name ?? '', messaging: false,
+      tokens: vault.seal(pageOwner(pending, found.id), { accessToken: found.token, refreshToken: found.token }),
+    }
+    return { page, token: found.token, canMessage: has('pages_messaging') && has('pages_manage_metadata') }
+  } catch (error) {
+    if (!(error instanceof ProviderError)) throw error
+    if (error.kind === 'rejected') throw new WorkspaceError(409, 'connection_expired', 'Facebook ended this sign-in. Start again.')
+    throw tryLater('facebook')
+  }
+}
+
+// Stops messages from a Page and forgets what was kept about it.
+async function releasePage(connections: Connections, record: ConnectionRecord, unsubscribe: boolean) {
+  const { page } = record
+  if (!page) return
+  const facebook = connections.providers.facebook
+  if (unsubscribe && page.messaging && isFacebook(facebook)) {
+    const tokens = connections.vault?.open(pageOwner(record, page.id), page.tokens)
+    if (tokens) await facebook.unsubscribe(page.id, tokens.accessToken).catch(() => undefined)
+  }
+  await connections.store.releaseAccount(pageClaim(record, page.id), record.bakeryId)
+}
+
 export async function confirmConnection(
-  workspace: WorkspaceStore, connections: Connections, actor: WorkspaceActor, provider: ProviderId, input: { bakeryId?: string; connectionId: string },
+  workspace: WorkspaceStore, connections: Connections, actor: WorkspaceActor, provider: ProviderId, input: { bakeryId?: string; connectionId: string; pageId?: string },
 ): Promise<{ previousRevoked: boolean }> {
   const { bakeryId } = await requireConnectionRole(workspace, actor, input.bakeryId, 'manage-connections')
   available(connections, provider)
   const { store } = connections
   const pending = await waiting(connections, provider, bakeryId, actor, input.connectionId)
+  const facebook = provider === 'facebook' && isFacebook(connections.providers.facebook) ? connections.providers.facebook : null
+  const chosen = facebook ? await choosePage(connections, facebook, pending, input.pageId ?? '') : null
   return audited(connections, pending, 'connect', actor.userId, async () => {
+    if (chosen && !await store.claimAccount(pageClaim(pending, chosen.page.id), bakeryId)) {
+      throw new WorkspaceError(409, 'account_in_use', 'This Facebook Page is already connected to another bakery in DoughForge. Disconnect it there first.')
+    }
     if (!await store.claimAccount(pending, bakeryId)) {
+      if (chosen && (await store.get(bakeryId, provider, 'live'))?.page?.id !== chosen.page.id) await store.releaseAccount(pageClaim(pending, chosen.page.id), bakeryId)
       await endAccess(connections, pending)
       await store.remove(pending)
       throw new WorkspaceError(409, 'account_in_use', `This ${providerName(provider)} account is already connected to another bakery in DoughForge. Disconnect it there first.`)
@@ -196,12 +248,23 @@ export async function confirmConnection(
     const previous = await store.get(bakeryId, provider, 'live')
     // Removing decides who wins if the button is pressed twice.
     if (!await store.remove(pending)) throw new WorkspaceError(409, 'connection_expired', 'This connection was already handled.')
-    const { purgeAt: _purgeAt, ...rest } = pending
+    const { purgeAt: _purgeAt, pages: _pages, ...rest } = pending
     const sameAccount = previous?.accountId === pending.accountId && previous.environment === pending.environment
+    const samePage = !chosen || previous?.page?.id === chosen.page.id
+    if (previous && chosen && !samePage) {
+      await releasePage(connections, previous, true)
+      await connections.social?.clear(bakeryId)
+    }
+    if (facebook && chosen?.canMessage) {
+      chosen.page.messaging = await facebook.subscribe(chosen.page.id, chosen.token).then(() => true, () => false)
+    } else if (facebook && chosen && samePage && previous?.page?.messaging) {
+      await facebook.unsubscribe(chosen.page.id, chosen.token).catch(() => undefined)
+    }
     await store.put({
       ...rest, _id: connectionKey(bakeryId, provider, 'live'), status: 'active', updatedAt: new Date(),
+      ...(chosen && { page: chosen.page, accountName: chosen.page.name }),
       locations: sameAccount ? previous.locations : [], lastSync: sameAccount ? previous.lastSync : null,
-      ...(sameAccount && previous.details && { details: previous.details }),
+      ...(sameAccount && samePage && previous.details && { details: previous.details }),
     })
     let previousRevoked = true
     if (previous && !sameAccount) {
@@ -258,10 +321,12 @@ async function closeConnections(connections: Connections, bakeryId: string, user
       // Stops syncs and any renewal in progress. If the rest is interrupted, it can be repeated.
       if (record.status !== 'pending') await store.update(record, { status: 'disconnecting', lockId: '', lockedUntil: new Date(0) })
       const covered = record.status === 'pending' && live.some(entry => entry.provider === record.provider && entry.accountId === record.accountId && entry.environment === record.environment)
+      if (record.status !== 'pending') await releasePage(connections, record, true)
       const revoked = covered || await endAccess(connections, record)
       if (!revoked) notRevoked.push(record)
       if (record.status !== 'pending') await store.releaseAccount(record, bakeryId)
       await store.remove(record)
+      if (record.provider === 'facebook' && record.status !== 'pending') await connections.social?.clear(bakeryId)
       return { value: undefined, detail: { revoked } }
     })
   }
@@ -289,8 +354,10 @@ export async function removeMetaAccount(connections: Connections, provider: Meta
   const records = await store.forAccount(provider, accountId)
   for (const record of records) {
     await audited(connections, record, 'disconnect', null, async () => {
+      await releasePage(connections, record, false)
       await store.releaseAccount(record, record.bakeryId)
       await store.remove(record)
+      if (provider === 'facebook' && record.status !== 'pending') await connections.social?.clear(record.bakeryId)
       return { value: undefined, detail: { revoked: true } }
     })
   }
@@ -393,6 +460,41 @@ export async function withAccess<T>(connections: Connections, record: Connection
   }
 }
 
+export interface PageAccess {
+  facebook: Facebook
+  page: SelectedPage
+  token: string
+  record: ConnectionRecord
+}
+
+const PAGE_PROBLEMS: Record<string, string> = {
+  window: 'More than 24 hours have passed since this customer last wrote, so Facebook won’t deliver a reply.',
+  person: 'This customer can’t receive messages right now.',
+  permission: 'Facebook didn’t allow this. Reconnect Facebook and allow every permission, or check your role on the Page.',
+  missing: 'Facebook can’t find this anymore. It may have been deleted on Facebook.',
+}
+
+// Runs work on the one Facebook Page the owner picked. The Page token goes no further than `work`.
+export async function withPage<T>(connections: Connections, bakeryId: string, userId: string, work: (access: PageAccess) => Promise<T>, expectedPageId?: string): Promise<T> {
+  const record = await liveConnection(connections, bakeryId, 'facebook')
+  const facebook = connections.providers.facebook
+  const { page } = record
+  if (!isFacebook(facebook) || !page) throw new WorkspaceError(409, 'connection_needs_reconnecting', 'Reconnect Facebook and choose the Page DoughForge should use.')
+  if (expectedPageId !== undefined && expectedPageId !== page.id) throw new WorkspaceError(409, 'page_changed', 'The connected Facebook Page changed. Refresh the page and review this again.')
+  return withAccess(connections, record, userId, async () => {
+    const tokens = connections.vault?.open(pageOwner(record, page.id), page.tokens)
+    if (!tokens) throw new ProviderError('rejected')
+    try {
+      return await work({ facebook, page, token: tokens.accessToken, record })
+    } catch (error) {
+      if (error instanceof ProviderError && error.kind === 'unexpected') {
+        throw new WorkspaceError(502, 'facebook_refused', PAGE_PROBLEMS[error.part] ?? 'Facebook couldn’t complete this. Check your Page on Facebook before trying again.')
+      }
+      throw error
+    }
+  })
+}
+
 // ---- Scheduled renewal ----
 
 export async function renewDueConnections(connections: Connections, budgetMs = 40_000) {
@@ -437,12 +539,19 @@ export interface ConnectionView {
   // Owner only, from here down.
   hasRecord: boolean
   accountName: string | null
-  pending: { connectionId: string; accountName: string } | null
+  pending: { connectionId: string; accountName: string; pages?: PageChoice[] } | null
   // Owners and managers.
   lastSync: { at: string; from: string; to: string; added: number } | null
   // Facebook and Instagram, for owners and managers.
   reconnect?: Reconnect
   details?: { at: string; profiles: SavedDetails['profiles'] }
+  page?: PageView
+}
+
+export type PageView = Omit<SelectedPage, 'tokens'>
+
+export function pageView({ id, name, picture, instagramId, instagramName, messaging }: SelectedPage): PageView {
+  return { id, name, picture, instagramId, instagramName, messaging }
 }
 
 export async function viewConnection(
@@ -464,6 +573,7 @@ export async function viewConnection(
     if (pending) return 'confirm'
     if (!live) return 'not-connected'
     if (live.status === 'disconnecting') return 'disconnecting'
+    if (provider === 'facebook' && isFacebook(connections.providers.facebook) && !live.page) return 'needs-reconnecting'
     return live.status === 'active' && live.environment === service.environment && !ranOut(live) ? 'connected' : 'needs-reconnecting'
   }
 
@@ -471,7 +581,8 @@ export async function viewConnection(
     bakeryId: membership.bakeryId, state: state(), canManage, canSync, environment: service?.environment ?? null,
     hasRecord: canManage && !!live,
     accountName: canManage ? live?.accountName ?? null : null,
-    pending: pending && { connectionId: pending.connectionId, accountName: pending.accountName },
+    pending: pending && { connectionId: pending.connectionId, accountName: pending.accountName, ...(pending.pages && { pages: pending.pages }) },
+    ...(canSync && live?.page && live.status !== 'disconnecting' && { page: pageView(live.page) }),
     lastSync: canSync && live?.lastSync ? { ...live.lastSync, at: live.lastSync.at.toISOString() } : null,
     ...(canSync && live && isMeta(provider) && live.status !== 'disconnecting' && {
       reconnect: reconnectOf(live),

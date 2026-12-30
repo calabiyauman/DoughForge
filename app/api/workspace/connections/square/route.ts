@@ -43,7 +43,7 @@ async function run(action: Action, body: Record<string, unknown>) {
 export async function POST(request: Request) {
   try {
     if (request.headers.get('content-type')?.split(';')[0] !== 'application/json' || request.headers.get('sec-fetch-site') === 'cross-site') {
-      throw new WorkspaceForbiddenError('Use the Connections page to do this.')
+      throw new WorkspaceForbiddenError('Use the Connected Accounts page to do this.')
     }
     const body = await readJsonBody(request, 100_000)
     const input = body && typeof body === 'object' && !Array.isArray(body) ? body as Record<string, unknown> : {}

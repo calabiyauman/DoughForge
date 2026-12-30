@@ -6,7 +6,7 @@ PR #11 refreshed the cream and coral sourdough mark in `public/brand/doughforge-
 
 The landing page can load Meta Pixel `1676988853678523` only on the production hosts `doughforge.com` and `www.doughforge.com`, and only after the visitor allows ad measurement. It records PageView, SignupClick, and Lead after an accepted early-access response. Form fields are not sent to Meta. The ad-measurement choice is stored in the browser and is separate from marketing-email consent. Preview hosts do not load the pixel. The prompt on the home page says ad measurement stays off unless the visitor allows it, and it does not name the ad platform. Privacy wording on `/privacy` still describes what is sent if the visitor allows it.
 
-The home page still links to `/demo`, `/shop`, `/cutter` and `/about`. The hero button says **Try the workspace demo**. Campaign copy says DoughForge doesn’t post to Facebook or Instagram. The marketing page has no chat.
+The home page still links to `/demo`, `/shop`, `/cutter` and `/about`. The hero button says **Try the workspace demo**. Campaign copy says Facebook posts go out only after the owner reviews and approves them, and Instagram posts are shared by hand. The marketing page has no chat.
 
 ## December 26, 2026 — Public home page
 
