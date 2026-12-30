@@ -1,50 +1,36 @@
-# Bakery shop and reservations
+# Bakery shops and pickup orders
 
-Public request shop for an independent bakery: customers browse listed catalog items, add them to a request, and send pickup or delivery details. Submitting a request does not take payment. The bakery confirms availability and pricing from the workspace.
+A bakery's shop uses its own name, logo, colors, product photos and location details. Customers can browse and send a request without an account. Products can have a fixed price or a starting price. Custom-price and delivery orders remain requests for the bakery to review.
 
-This work does not change a live bakery website or live bakery production systems. Sample shop copy and photos are demo data.
+## Shop and sample
 
-## Customer pages
+- `/shop` is a fictional sample. It shares the demo workspace's product names, prices and notice periods, but its interactions never submit a real order or payment.
+- `/shop/[slug]` is the bakery's public shop. A product link with `?product=ID#product-ID` supplies product-specific sharing metadata.
+- The catalog supports weekly availability days, first and last pickup/delivery dates, and a last day to order. Existing seasonal visibility and shop open/close dates are still supported. The server checks these dates in the bakery's time zone.
+- Each location can have pickup-window labels and an overall daily limit across product quantities. Product-specific location limits remain in force. A limit of zero means unlimited.
+- Customers can opt into a waitlist. Remaining counts are shown only when the bakery enables them and the customer chooses a date and location. They are a snapshot, not a hold.
+- A bakery can enable automatic confirmation for a pickup cart made entirely of fixed-price products. The customer must see the current prices. Other carts go to the normal request queue. Bakery owners should enable this only if displayed prices include applicable taxes and charges.
+- No card payment is collected. The bakery's existing Venmo and Cash App links appear on confirmed order pages when configured. Payment is recorded only when staff mark it received.
+- A saved order receives a reference and, when link signing is configured, an order status link. It stays available when the owner closes new ordering. Before the pickup date, customers can use that link to change the window to another window configured for the same location. They must contact the bakery to change the date or location.
 
-- `/shop` sample request shop that works without sign-in. It uses the demo bakery, Sample Street Bakery in the made-up town of Exampleville, and every button says “Add to request”. Its three sample photos still load from another bakery's website
-- `/shop/[slug]` live bakery shop after onboarding
-- `/shop/[slug]/order/[token]` order status page, offered when the bakery saved [Venmo or Cash App](venmo-cash-app-payments.md). Payment links appear there only after confirmation
-- Open shops show a [Messenger chat button](shop-messenger-chat.md) when the bakery's Facebook Page has messaging on
-- Requests need a real calendar date that meets item lead time and the shop earliest-request date in the bakery timezone
-- When a bakery has more than one location, requests must include a public location ID
-- Duplicate line items in one request are combined before the capacity check
-- Requests that exceed remaining daily capacity for the chosen location are waitlisted. Waitlisted requests do not reserve capacity
-- Duplicate pending `requested` or `waitlisted` matches from the same email, date, fulfillment, location, and items are rejected
-- Seasonal catalog items stay off the public shop outside the optional seasonal window. Inside that window, customers can request them. No payment is taken
-- If shop availability dates are set, `/shop/[slug]` shows a closed or expired state after the until date in the bakery timezone. Unknown slugs still do not leak tenant data. Demo `/shop` stays available
-- Public shop JSON lists customer-facing catalog fields and public location IDs. It does not include bakery IDs, daily capacity, location capacities, recorded item cost, or unlisted items
-- Public request receipts omit bakery IDs, location IDs, and customer contact fields. They include the location name
-- Photos on a listed item, and the bakery's own picture or logo, can be read from `/api/storefront/[slug]/photos/[id]` while the shop is open. Unlisted or private uploads stay behind workspace sign-in
+## Capacity and records
 
-## Bakery backend
+Public orders and waitlist promotions serialize capacity checks per bakery and date using a MongoDB transaction. This protects the combined item and location limits when customers order at the same time. An automatically confirmed order and its unpaid invoice are created in the same transaction. MongoDB must support transactions, such as an Atlas replica set. If it does not, orders fail closed.
 
-Signed-in owners and managers can:
+The shop stores pickup window, location and date with the order. Staff see the window in the order inbox, and it appears in confirmation and reminder emails. Production lists continue to use confirmed and ready orders.
 
-- Edit shop headline, intro, banner, earliest request date, shop availability dates, seasonal window, pickup and delivery notes, delivery fees, and deposit percent at `/workspace/shop`
-- Edit catalog descriptions, categories, occasions, notice labels, fulfillment, shop button text, and whether an item is listed
-- Confirm or decline incoming requests, and move waitlisted requests to the request queue when capacity at that location allows
-- Mark confirmed requests ready for pickup or delivery, then mark them completed
-- Print a production list of confirmed and ready orders for a bakery date, labeled by location and optionally filtered to one location
-- Edit per-location daily capacity for catalog items at `/workspace`
-- Read local invoices and record deposits received outside DoughForge
+## Email and reminders
 
-Employees can read requests, the production list, invoices, kitchen inventory, and location capacities. They can mark a confirmed order ready. They cannot change shop settings, make other status changes, or change recorded amounts or location capacities. See `Documentation/bakery-approval-and-production.md`, `Documentation/bakery-waitlists-invoices.md`, `Documentation/bakery-recipes-inventory.md`, `Documentation/bakery-multi-location-capacity.md`, and `Documentation/bakery-seasonal-checkout-and-expired-links.md`.
+Automatic order confirmations run only for fixed-price orders the bakery opted to confirm automatically. Staff still review and choose whether to send confirmation and ready emails for manual requests. If sending fails, the order remains saved and the customer is told to keep the status link or contact the bakery.
 
-## Routes
+The bakery can separately enable pickup reminders. A scheduled job checks every 15 minutes and sends around noon on the day before pickup and around 8 AM on pickup day in the bakery's time zone. It sends only for confirmed or ready pickup orders and checks the order again before sending. One durable record per order and reminder type prevents automatic duplicates, including after an unknown delivery result. Existing daily bakery email limits and a per-recipient limit apply.
 
-- `/shop`, `/shop/[slug]`
-- `/site`, `/site/[slug]`
-- `/workspace/shop`, `/workspace/site`
-- `/api/storefront/[slug]`, `/api/storefront/[slug]/requests`, `/api/storefront/[slug]/photos/[id]`
-- `/api/workspace/storefront`, `/api/workspace/requests`, `/api/workspace/requests/[id]`, `/api/workspace/production`
-- `/api/workspace/location-capacities`, `/api/workspace/catalog/[id]/locations`
-- `/api/workspace/invoices`, `/api/workspace/invoices/[id]/deposit`
+Email requires `RESEND_API_KEY` and either `ORDER_EMAIL_FROM` or the existing `AUTH_EMAIL_FROM`, with a verified sender. Scheduled jobs require `CRON_SECRET` in Vercel. Enabling the reminders setting alone cannot send emails if those services are not configured.
 
-## Out of scope
+## Measurement and scope
 
-Card payments, Toast or Square checkout, custom domains, live bakery order data, and production deploy. Seasonal request windows stay local and do not take payment.
+A bakery's configured Meta pixel can receive consent-gated ViewContent, AddToCart, InitiateCheckout and Lead events. A request or an unpaid order is not reported as a Purchase. Demo activity does not send bakery events. First-party page and order counts continue to use the existing analytics.
+
+The reports page summarizes confirmed order value, staff-recorded payments, and product quantities by location. Order value is an estimate, not profit; payments do not include unrecorded transactions or refunds.
+
+Online card checkout, automatically verifying external payments, slot-specific capacity, delivery scheduling, and automatic recurring customer subscriptions are not included. Weekly availability repeats the menu schedule; it does not create recurring customer orders.

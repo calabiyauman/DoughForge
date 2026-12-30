@@ -1,7 +1,7 @@
 import { randomUUID } from 'crypto'
 import { isDeepStrictEqual } from 'node:util'
-import { Binary, type Db, type Document, type Filter } from 'mongodb'
-import { openMemberships, publicBakery } from '@/lib/admin/suspension'
+import { Binary, type ClientSession, type Db, type Document, type Filter } from 'mongodb'
+import { BAKERY_CONTROLS, openMemberships, publicBakery, suspendedIds } from '@/lib/admin/suspension'
 import { WorkspaceValidationError } from '@/lib/workspace/errors'
 import { getMongoDb } from '@/lib/workspace/mongo'
 import { completeWrite, duplicateInsertIndexes, ignoreSuccessfulWriteConcern, isSuccessfulWriteConcernQuirk } from '@/lib/workspace/mongoWrite'
@@ -9,17 +9,19 @@ import type { WorkspaceStore } from '@/lib/workspace/store'
 import { analyticsEventIsRetained, analyticsRetentionCutoffIso } from '@/lib/workspace/analytics'
 import { applyInventoryDelta, STOCK_CHANGED } from '@/lib/workspace/inventory'
 import { reconcileLocations } from '@/lib/workspace/locations'
+import { canAutoConfirmFixed, capacityCheckedRequest, requestFitsCapacity, requestFitsDailyLimit } from '@/lib/workspace/capacity'
+import { buildInvoiceFromRequest } from '@/lib/workspace/invoices'
 import { DEFAULT_BAKERY_ADS, defaultStorefront, normalizeBakery, normalizeCatalogItem, normalizeShopRequest, PRODUCT_CHANGED } from '@/lib/workspace/profile'
 import { OWNER_ONLY_COLLECTIONS, TENANT_COLLECTIONS } from '@/lib/workspace/tenantCollections'
 import type { AdSpendRecord, AiContextImportRecord, AnalyticsEvent, Bakery, BakeryAdsSettings, BakeryPaymentHandles, BakeryTenantRestoreSnapshot, Campaign, CampaignPlan, CatalogItem, CatalogItemInput, CatalogPhoto, CatalogPhotoUpload, Idea, Ingredient, IngredientInput, InventoryEvent, Invoice, Location, Membership, OnboardingInput, Recipe, ReminderAnswer, RequestStatus, SalesRow, ShopRequest, StorefrontSettings } from '@/lib/workspace/types'
 
-type BakeryDoc = Bakery & { _id: string; businessSettings?: unknown; bakerySpecialties?: unknown; setupGuide?: unknown; googlePlaceId?: unknown }
+type BakeryDoc = Bakery & { _id: string; businessSettings?: unknown; bakerySpecialties?: unknown; setupGuide?: unknown; googlePlaceId?: unknown; orderCapacityVersion?: number }
 type MembershipDoc = Membership & { _id: string }
 type LocationDoc = Location & { _id: string }
 type CampaignDoc = Campaign & { _id: string }
 type IdeaDoc = Idea & { _id: string }
 type ReminderAnswerDoc = ReminderAnswer & { _id: string }
-type CatalogDoc = CatalogItem & { _id: string }
+type CatalogDoc = CatalogItem & { _id: string; orderCapacityVersion?: number }
 type PhotoDoc = CatalogPhoto & { _id: string; bytes: Binary }
 type SalesDoc = SalesRow & { _id: string }
 type RequestDoc = ShopRequest & { _id: string }
@@ -33,7 +35,7 @@ type AiContextImportDoc = AiContextImportRecord & { _id: string }
 
 function fromBakery(doc: BakeryDoc): Bakery {
   // Private settings have a separate access check. Never spread them into snapshots or writes.
-  const { _id, businessSettings: _privateSettings, bakerySpecialties: _privateSpecialties, setupGuide: _setupGuide, googlePlaceId: _googlePlaceId, ...bakery } = doc
+  const { _id, businessSettings: _privateSettings, bakerySpecialties: _privateSpecialties, setupGuide: _setupGuide, googlePlaceId: _googlePlaceId, orderCapacityVersion: _capacityVersion, ...bakery } = doc
   return { ...bakery, id: bakery.id || _id }
 }
 
@@ -63,7 +65,7 @@ function fromReminderAnswer(doc: ReminderAnswerDoc): ReminderAnswer {
 }
 
 function fromCatalog(doc: CatalogDoc): CatalogItem {
-  const { _id, ...item } = doc
+  const { _id, orderCapacityVersion: _capacityVersion, ...item } = doc
   return normalizeCatalogItem({ ...item, id: item.id || _id })
 }
 
@@ -167,6 +169,7 @@ export class MongoWorkspaceStore implements WorkspaceStore {
       this.collection('sales').createIndex({ bakeryId: 1, soldOn: -1 }),
       this.collection('bakeries').createIndex({ 'storefront.slug': 1 }, { unique: true, sparse: true }),
       this.collection('requests').createIndex({ bakeryId: 1, createdAt: -1 }),
+      this.collection('requests').createIndex({ bakeryId: 1, preferredDate: 1, fulfillment: 1, status: 1 }),
       this.collection('invoices').createIndex({ bakeryId: 1, createdAt: -1 }),
       this.collection('invoices').createIndex({ requestId: 1 }, { unique: true }),
       this.collection('ingredients').createIndex({ bakeryId: 1, name: 1 }),
@@ -209,6 +212,14 @@ export class MongoWorkspaceStore implements WorkspaceStore {
     const docs = await this.collection('bakeries').find({}).toArray() as BakeryDoc[]
     const match = docs.map((entry) => normalizeBakery(fromBakery(entry))).find((bakery) => bakery.storefront.slug === slug)
     return match ? publicBakery(this.db, match) : null
+  }
+
+  async findBakeryForExistingOrder(slug: string): Promise<Bakery | null> {
+    const doc = await this.collection('bakeries').findOne({ 'storefront.slug': slug }) as BakeryDoc | null
+    const bakery = doc ? normalizeBakery(fromBakery(doc)) : (await this.collection('bakeries').find({}).toArray() as BakeryDoc[])
+      .map(row => normalizeBakery(fromBakery(row))).find(row => row.storefront.slug === slug)
+    if (!bakery) return null
+    return (await suspendedIds(this.db, BAKERY_CONTROLS, [bakery.id])).has(bakery.id) ? null : bakery
   }
 
   async updateStorefront(bakeryId: string, storefront: StorefrontSettings, now: string) {
@@ -535,6 +546,11 @@ export class MongoWorkspaceStore implements WorkspaceStore {
     return docs.map(fromRequest)
   }
 
+  async listRequestsForDate(bakeryId: string, date: string): Promise<ShopRequest[]> {
+    const docs = await this.collection('requests').find({ bakeryId, preferredDate: date }).toArray() as RequestDoc[]
+    return docs.map(fromRequest)
+  }
+
   async getRequest(requestId: string): Promise<ShopRequest | null> {
     const doc = await this.collection('requests').findOne({ id: requestId }) as RequestDoc | null
     return doc ? fromRequest(doc) : null
@@ -543,6 +559,95 @@ export class MongoWorkspaceStore implements WorkspaceStore {
   async createRequest(request: ShopRequest): Promise<ShopRequest> {
     await this.collection('requests').insertOne({ _id: request.id, ...request })
     return request
+  }
+
+  private async capacityTransaction<T>(bakeryId: string, date: string, work: (session: ClientSession) => Promise<T>): Promise<T> {
+    const gates = this.db.collection<{ _id: string; bakeryId: string; revision: number }>('orderCapacityGates')
+    const id = `${bakeryId}:${date}`
+    // Create the gate before starting the transaction. Competing upserts may race.
+    try {
+      await gates.updateOne({ _id: id }, { $setOnInsert: { bakeryId, revision: 0 } }, { upsert: true })
+    } catch (error) {
+      if (!error || typeof error !== 'object' || !('code' in error) || error.code !== 11000) throw error
+    }
+    const session = this.db.client.startSession()
+    let value: T | undefined
+    try {
+      await session.withTransaction(async () => {
+        // Every capacity-increasing request for a bakery/date writes this same document.
+        // A conflicting transaction is retried by MongoDB before it can commit.
+        const gate = await gates.updateOne({ _id: id, bakeryId }, { $inc: { revision: 1 } }, { session })
+        if (!gate.matchedCount) throw new WorkspaceValidationError(['Availability changed. Please try again.'])
+        value = await work(session)
+      }, { readConcern: { level: 'snapshot' }, writeConcern: { w: 'majority' } })
+      if (value === undefined) throw new Error('Capacity transaction did not complete.')
+      return value
+    } finally {
+      await session.endSession()
+    }
+  }
+
+  private async lockCapacitySettings(bakeryId: string, itemIds: string[], session: ClientSession): Promise<void> {
+    // Product edits and shop-limit changes write these documents too. Touching them
+    // makes a concurrent settings change conflict with this transaction's snapshot.
+    const bakery = await this.db.collection<BakeryDoc>('bakeries').updateOne({ id: bakeryId }, { $inc: { orderCapacityVersion: 1 } }, { session })
+    if (!bakery.matchedCount) throw new WorkspaceValidationError(['This bakery is no longer available.'])
+    for (const id of new Set(itemIds)) {
+      const item = await this.db.collection<CatalogDoc>('catalog').updateOne({ id, bakeryId }, { $inc: { orderCapacityVersion: 1 } }, { session })
+      if (!item.matchedCount) throw new WorkspaceValidationError(['A product changed. Reload the shop and review your request.'])
+    }
+  }
+
+  async createCapacityManagedRequest(request: ShopRequest, expectedCatalog: CatalogItem[], allowWaitlist: boolean, displayedPricesMatch: boolean, expectedBakery: Bakery): Promise<ShopRequest> {
+    return this.capacityTransaction(request.bakeryId, request.preferredDate, async session => {
+      await this.lockCapacitySettings(request.bakeryId, request.items.map(item => item.catalogItemId), session)
+      const catalog = (await this.db.collection<CatalogDoc>('catalog').find({ bakeryId: request.bakeryId }, { session }).toArray()).map(fromCatalog)
+      const existing = (await this.db.collection<RequestDoc>('requests').find({ bakeryId: request.bakeryId, preferredDate: request.preferredDate }, { session }).toArray()).map(fromRequest)
+      const bakery = await this.db.collection<BakeryDoc>('bakeries').findOne({ id: request.bakeryId }, { session })
+      if (!bakery) throw new WorkspaceValidationError(['This bakery is no longer available.'])
+      const currentBakery = normalizeBakery(fromBakery(bakery))
+      if (!isDeepStrictEqual(currentBakery.storefront, expectedBakery.storefront) || currentBakery.timezone !== expectedBakery.timezone || currentBakery.onboardingComplete !== expectedBakery.onboardingComplete) {
+        throw new WorkspaceValidationError(['Shop settings changed. Reload the shop and review your request.'])
+      }
+      const dailyLimit = bakery.storefront.dailyItemLimits?.[request.locationId] ?? 0
+      const autoConfirm = displayedPricesMatch && canAutoConfirmFixed(request, catalog, bakery.storefront.autoConfirmFixed === true)
+      const stored = capacityCheckedRequest(request, catalog, expectedCatalog, existing, allowWaitlist, dailyLimit, autoConfirm)
+      await this.db.collection<RequestDoc>('requests').insertOne({ _id: stored.id, ...stored }, { session })
+      if (stored.status === 'confirmed') {
+        const invoice = buildInvoiceFromRequest(currentBakery, stored, stored.createdAt, randomUUID())
+        await this.db.collection<InvoiceDoc>('invoices').insertOne({ _id: invoice.id, ...invoice }, { session })
+      }
+      return stored
+    })
+  }
+
+  async promoteCapacityManagedRequest(request: ShopRequest, now: string): Promise<ShopRequest> {
+    return this.capacityTransaction(request.bakeryId, request.preferredDate, async session => {
+      await this.lockCapacitySettings(request.bakeryId, request.items.map(item => item.catalogItemId), session)
+      const requests = this.db.collection<RequestDoc>('requests')
+      const doc = await requests.findOne({ id: request.id, bakeryId: request.bakeryId }, { session })
+      const current = doc && fromRequest(doc)
+      if (!current || current.status !== 'waitlisted' || !isDeepStrictEqual(current, normalizeShopRequest(request))) {
+        throw new WorkspaceValidationError(['This order changed. Check its current status.'])
+      }
+      const catalog = (await this.db.collection<CatalogDoc>('catalog').find({ bakeryId: request.bakeryId }, { session }).toArray()).map(fromCatalog)
+      const existing = (await requests.find({ bakeryId: request.bakeryId, preferredDate: request.preferredDate }, { session }).toArray()).map(fromRequest)
+      const bakery = await this.db.collection<BakeryDoc>('bakeries').findOne({ id: request.bakeryId }, { session })
+      const dailyLimit = bakery?.storefront.dailyItemLimits?.[request.locationId] ?? 0
+      if (!requestFitsCapacity(catalog, existing, current) || !requestFitsDailyLimit(current, existing, dailyLimit)) throw new WorkspaceValidationError(['That waitlisted request still does not fit remaining capacity.'])
+      const changed = await requests.updateOne({ id: current.id, bakeryId: current.bakeryId, status: 'waitlisted', updatedAt: current.updatedAt }, { $set: { status: 'requested', updatedAt: now } }, { session })
+      if (!changed.matchedCount) throw new WorkspaceValidationError(['This order changed. Check its current status.'])
+      return { ...current, status: 'requested', updatedAt: now }
+    })
+  }
+
+  async updateRequestPickupWindow(request: ShopRequest, window: string, now: string): Promise<ShopRequest> {
+    const changed = await this.db.collection<RequestDoc>('requests').findOneAndUpdate(
+      { id: request.id, bakeryId: request.bakeryId, status: request.status, updatedAt: request.updatedAt, preferredDate: request.preferredDate, locationId: request.locationId, pickupWindow: request.pickupWindow || { $in: ['', null] } } as Filter<RequestDoc>,
+      { $set: { pickupWindow: window, updatedAt: now } }, { returnDocument: 'after' }
+    )
+    if (!changed) throw new WorkspaceValidationError(['This order changed. Refresh and try again.'])
+    return fromRequest(changed)
   }
 
   async updateRequestStatus(requestId: string, status: RequestStatus, now: string, expected?: ShopRequest) {

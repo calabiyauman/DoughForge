@@ -188,6 +188,9 @@ test('public shop catalog omits tenant, capacity, and listing internals', async 
   const shop = await getPublicStorefront(store, first.bakery.storefront.slug)
   const keys = Object.keys(shop.catalog[0] ?? {}).sort()
   assert.deepEqual(keys, [
+    'availableFrom',
+    'availableUntil',
+    'availableWeekdays',
     'category',
     'ctaLabel',
     'description',
@@ -197,10 +200,12 @@ test('public shop catalog omits tenant, capacity, and listing internals', async 
     'name',
     'noticeLabel',
     'occasion',
+    'orderBy',
     'photoId',
     'photoUrl',
     'priceCents',
     'priceNote',
+    'pricingType',
   ])
   assert.equal('goals' in shop.bakery, false)
   assert.equal('voiceSample' in shop.bakery, false)

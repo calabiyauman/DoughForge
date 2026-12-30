@@ -21,7 +21,7 @@ export function isEmailSender(value: string): boolean {
 // Off unless every part is set and valid.
 export function orderEmailConfig(env: Env = process.env) {
   const apiKey = env.RESEND_API_KEY?.trim()
-  const from = env.ORDER_EMAIL_FROM?.trim()
+  const from = env.ORDER_EMAIL_FROM?.trim() || env.AUTH_EMAIL_FROM?.trim()
   if (isKillSwitchSurfaceDisabled('email', env) || !apiKey || /\s/.test(apiKey) || !from || !isEmailSender(from)) return null
   // Emails one bakery may try to send per UTC day. 0 stops them all.
   const limit = env.ORDER_EMAIL_DAILY_LIMIT?.trim() ?? ''

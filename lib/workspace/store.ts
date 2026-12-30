@@ -36,6 +36,8 @@ export interface WorkspaceStore {
   listMembershipsByBakery(bakeryId: string): Promise<Membership[]>
   getBakery(bakeryId: string): Promise<Bakery | null>
   findBakeryBySlug(slug: string): Promise<Bakery | null>
+  // Existing customer order links survive an owner closing the shop, but not a suspension.
+  findBakeryForExistingOrder(slug: string): Promise<Bakery | null>
   updateStorefront(bakeryId: string, storefront: StorefrontSettings, now: string): Promise<Bakery>
   updateBakeryAds(bakeryId: string, ads: BakeryAdsSettings, now: string): Promise<Bakery>
   // An empty ID clears it.
@@ -86,8 +88,13 @@ export interface WorkspaceStore {
   // For every row of one import. They were all saved with the same time.
   setSalesLocation(bakeryId: string, importedAt: string, locationId: string): Promise<void>
   listRequests(bakeryId: string): Promise<ShopRequest[]>
+  listRequestsForDate(bakeryId: string, date: string): Promise<ShopRequest[]>
   getRequest(requestId: string): Promise<ShopRequest | null>
   createRequest(request: ShopRequest): Promise<ShopRequest>
+  // Serializes the capacity check with the insert; waitlisted requests do not reserve capacity.
+  createCapacityManagedRequest(request: ShopRequest, expectedCatalog: CatalogItem[], allowWaitlist: boolean, displayedPricesMatch: boolean, expectedBakery: Bakery): Promise<ShopRequest>
+  promoteCapacityManagedRequest(request: ShopRequest, now: string): Promise<ShopRequest>
+  updateRequestPickupWindow(request: ShopRequest, window: string, now: string): Promise<ShopRequest>
   updateRequestStatus(requestId: string, status: RequestStatus, now: string, expected?: ShopRequest): Promise<ShopRequest>
   listInvoices(bakeryId: string): Promise<Invoice[]>
   getInvoice(invoiceId: string): Promise<Invoice | null>

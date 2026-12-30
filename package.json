@@ -8,7 +8,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
-    "test": "tsx --conditions=import --test tests/*.test.ts && tsx --test tests/stores/*.test.ts",
+    "test": "node --import tsx --conditions=import --test --test-concurrency=3 tests/*.test.ts && node --import tsx --test --test-concurrency=3 tests/stores/*.test.ts",
     "typecheck": "tsc --noEmit",
     "replay:references": "tsx --conditions=import --test tests/reference-svg-replay.test.ts",
     "validate:references": "node scripts/validate-reference-manifest.mjs",

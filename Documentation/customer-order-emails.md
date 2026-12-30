@@ -1,60 +1,21 @@
 # Customer order emails
 
-Staff can email a customer when they confirm an order or mark it ready. Nothing is sent unless a person reviews the email and chooses to send it. Off by default. No real email has been sent, and the live email service has not been tested.
+Confirmation and ready emails use Resend. Staff review the message before sending it for a manual order. If a bakery enables automatic confirmation for fixed-price pickup orders, a confirmation is sent automatically when the order is saved and email is configured. A separate bakery setting enables pickup reminders.
 
-## Turning it on
+## Configuration
 
-Emails go through [Resend](https://resend.com). You need your own Resend account, an API key and a verified sending domain.
+Set `RESEND_API_KEY` and a verified sender in `ORDER_EMAIL_FROM`. If `ORDER_EMAIL_FROM` is empty, DoughForge uses the existing `AUTH_EMAIL_FROM`. `ORDER_EMAIL_DAILY_LIMIT` limits each bakery's attempted order emails per UTC day; the default is 100. `DOUGHFORGE_KILL_SWITCH=email` (or `all`) turns email off.
 
-| Variable | Meaning |
-| --- | --- |
-| `RESEND_API_KEY` | Server-only API key |
-| `ORDER_EMAIL_FROM` | Verified sender, such as `Bakery Orders <orders@your-domain.com>` |
-| `ORDER_EMAIL_DAILY_LIMIT` | Emails one bakery may try to send per UTC day, 0 to 9999. Default 100 |
+Reminders also require a configured `CRON_SECRET` and Vercel's scheduled job. The job runs every 15 minutes, using each bakery's time zone to send around noon the day before pickup and 8 AM on the pickup date. Reminders are disabled until a bakery enables them in Shop settings.
 
-If the key or sender is missing or invalid, email stays off. `DOUGHFORGE_KILL_SWITCH=email` (or `all`) also turns it off. Orders can still be confirmed and marked ready, and the screen says no email will be sent.
+## Contents and payment
 
-All bakeries share one sender. Replies go to the bakery's own business email from Business settings, if one is saved. Without one, the email tells the customer that replies may not reach the bakery.
+Messages use the saved order: bakery name, order reference, items, pickup date, window and location. Confirmations and reminders include an order-status link when available. They do not include marketing. Confirmed orders with the bakery's Venmo or Cash App handles can include the amount and those payment links. Sending a link does not verify or collect payment; staff must record money received.
 
-## What staff see
+If a customer changes a pickup window through the status link, the saved order and future reminders reflect the new window. Customers must contact the bakery to change a date or location.
 
-- Choosing **Confirm** or **Ready** on `/workspace/shop` shows the recipient, reply address, subject and full text, with a button to send, a button to continue without email, and **Cancel**.
-- The assistant's review card shows the same preview and choices.
-- After the change, the order shows whether its email was sent, failed or is unknown. An email that wasn't sent can be reviewed and sent from there while the order still has that status.
-- Nobody can edit the text. Employees can send the ready email only. Owners and managers can send both.
+## Delivery and retries
 
-## What the email says
+The order is saved before an email is attempted. Failure or an unknown provider response does not undo it. A durable record prevents the same automatic confirmation or reminder from being sent twice. An unknown result is not retried automatically. Staff can review and retry applicable manual messages.
 
-Bakery name, customer name, short order reference, items and quantities, date, and pickup location. Delivery orders say “ready for local delivery”. It never includes phone numbers or order notes, and has no marketing. It includes no prices or payment status, with one exception: if the bakery saved [Venmo or Cash App](venmo-cash-app-payments.md), the confirmation email adds the amount due, those payment links and the order status link.
-
-Customers type their own names, so a name that looks like a link or contact is replaced with “Hello,”. HTML is escaped, line breaks can't reach the subject or addresses, and a plain-text version is always included.
-
-## Sending rules
-
-1. The browser returns only a fingerprint of the email it showed. The server builds the email again from the saved order. If anything differs, nothing is saved or sent and the user reviews it again.
-2. The order change is saved first. An email problem never undoes it.
-3. One record per order and email kind is saved before sending, so simultaneous confirmations send one email.
-
-| Result | Meaning | What happens next |
-| --- | --- | --- |
-| Sent | Resend accepted it. This doesn't prove delivery | Can't be sent again |
-| Failed | It definitely wasn't accepted, or the daily limit was reached | A person can send it again |
-| Unknown | Timeout, server error or interruption. It may have been sent | Never retried automatically. A person can send it again after a warning |
-
-A retry after an unknown result reuses the same idempotency key. Resend keeps keys for 24 hours, so within that time it should recognise the duplicate. Later, the customer could get two.
-
-## Records
-
-- `orderEmails`: bakery, order, kind, state, attempt, who sent it, Resend's message ID and times. No recipient, subject or text. No expiry, because the record prevents a second send.
-- `orderEmailLimits`: daily counts, removed automatically after about two days.
-- Both are cleared when a bakery is deleted or restored, and are left out of backups. After a restore, DoughForge no longer knows which emails were sent.
-
-## Code
-
-- `lib/orderEmail/`: `template.ts`, `service.ts`, `resend.ts` (provider), `log.ts` and `mongo.ts` (records), `config.ts`.
-- `PATCH /api/workspace/requests/[id]` accepts an optional `emailFingerprint`. `GET` and `POST /api/workspace/requests/[id]/email` preview and send.
-- Tests: `tests/order-email.test.ts` and `tests/stores/order-email.test.ts`, with a fake provider and an in-process stand-in for MongoDB.
-
-## Not included
-
-Delivery and bounce tracking, unsubscribe links (these are order notices, not marketing), text messages, editing the text, and separate sender addresses per bakery.
+Automatic sends share the bakery's daily limit and are also limited per recipient. Resend accepting a message is not proof of delivery. Order email records contain the order ID, kind, state and attempt details; they do not store the recipient or message body. Daily counters expire automatically.

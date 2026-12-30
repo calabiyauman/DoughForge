@@ -7,7 +7,7 @@ import { FormHeading } from '@/components/workspace/FormHeading'
 import { PHOTO_TYPES, usePhotoUpload } from '@/components/workspace/marketing/usePhotoUpload'
 import { LEFT_AFTER_COST, PRODUCT_COST_NOTE } from '@/lib/workspace/productCost'
 import { formatCents } from '@/lib/workspace/sales'
-import type { CatalogItem, ItemFulfillment, Location } from '@/lib/workspace/types'
+import { WEEKDAYS, type CatalogItem, type CatalogPricing, type ItemFulfillment, type Location, type Weekday } from '@/lib/workspace/types'
 import { typedCents, typedNumber } from '@/lib/workspace/typedNumber'
 
 function locationCapacityDraft(locations: Location[], item?: CatalogItem, fallback = '12') {
@@ -38,6 +38,11 @@ function emptyDraft(locations: Location[]) {
     listedOnShop: false,
     seasonal: false,
     ctaLabel: 'Add to request',
+    pricingType: 'fixed' as CatalogPricing,
+    availableWeekdays: [] as Weekday[],
+    availableFrom: '',
+    availableUntil: '',
+    orderBy: '',
   }
 }
 
@@ -111,6 +116,11 @@ export function WorkspaceCatalogForm({
       listedOnShop: item.listedOnShop,
       seasonal: item.seasonal,
       ctaLabel: item.ctaLabel,
+      pricingType: item.pricingType ?? 'starting_at',
+      availableWeekdays: item.availableWeekdays ?? [],
+      availableFrom: item.availableFrom ?? '',
+      availableUntil: item.availableUntil ?? '',
+      orderBy: item.orderBy ?? '',
     })
   }
 
@@ -153,6 +163,11 @@ export function WorkspaceCatalogForm({
       listedOnShop: draft.listedOnShop,
       seasonal: draft.seasonal,
       ctaLabel: draft.ctaLabel,
+      pricingType: draft.pricingType,
+      availableWeekdays: draft.availableWeekdays,
+      availableFrom: draft.availableFrom,
+      availableUntil: draft.availableUntil,
+      orderBy: draft.orderBy,
       ...(editingId && { expectedUpdatedAt: openedAt }),
     }
     const response = await request(editingId ? `/api/workspace/catalog/${editingId}` : '/api/workspace/catalog', {
@@ -198,6 +213,13 @@ export function WorkspaceCatalogForm({
             <label>Price in dollars<input value={draft.price} inputMode="decimal" placeholder="9.50" onChange={(event) => setDraft((current) => ({ ...current, price: event.target.value }))} required /></label>
             <label>What it costs you to make<input value={draft.cost} inputMode="decimal" onChange={(event) => setDraft((current) => ({ ...current, cost: event.target.value }))} placeholder="Optional" /></label>
           </div>
+          <label>How is this priced?
+            <select value={draft.pricingType} onChange={(event) => setDraft(current => ({ ...current, pricingType: event.target.value as CatalogPricing }))}>
+              <option value="fixed">Fixed product price</option>
+              <option value="starting_at">Starting price for a custom request</option>
+            </select>
+          </label>
+          <p className="muted">Customers send a request. You confirm the order and any tax or delivery charges.</p>
           {locations.length > 1 ? locations.map((location) => (
             <label key={location.id}>
               How many can {location.name} make a day? (0 means no limit)
@@ -230,6 +252,22 @@ export function WorkspaceCatalogForm({
           </label>
           <details>
           <summary>More options</summary>
+          <fieldset>
+            <legend>Days this product is available</legend>
+            <p className="muted">Leave all days unchecked if it can be requested any day.</p>
+            {WEEKDAYS.map(day => <label className="agree" key={day}>
+              <input type="checkbox" checked={draft.availableWeekdays.includes(day)} onChange={event => setDraft(current => ({
+                ...current,
+                availableWeekdays: event.target.checked ? [...current.availableWeekdays, day] : current.availableWeekdays.filter(value => value !== day),
+              }))} />{day[0].toUpperCase() + day.slice(1)}
+            </label>)}
+          </fieldset>
+          <div className="row">
+            <label>First pickup or delivery date<input type="date" value={draft.availableFrom} onChange={event => setDraft(current => ({ ...current, availableFrom: event.target.value }))} /></label>
+            <label>Last pickup or delivery date<input type="date" value={draft.availableUntil} onChange={event => setDraft(current => ({ ...current, availableUntil: event.target.value }))} /></label>
+          </div>
+          <label>Last day customers can order<input type="date" value={draft.orderBy} onChange={event => setDraft(current => ({ ...current, orderBy: event.target.value }))} /></label>
+          <p className="muted">Use these optional dates for holiday drops. The product stops appearing after the last day to order.</p>
           <div className="row">
             <label>Category<input value={draft.category} onChange={(event) => setDraft((current) => ({ ...current, category: event.target.value }))} /></label>
             <label>Occasion<input value={draft.occasion} onChange={(event) => setDraft((current) => ({ ...current, occasion: event.target.value }))} /></label>

@@ -1,9 +1,13 @@
 {
   "crons": [
     { "path": "/api/cron/event-scans", "schedule": "0 12 * * *" },
-    { "path": "/api/cron/connection-renewals", "schedule": "0 9 * * *" }
+    { "path": "/api/cron/connection-renewals", "schedule": "0 9 * * *" },
+    { "path": "/api/cron/pickup-reminders", "schedule": "*/15 * * * *" }
   ],
   "functions": {
+    "app/api/storefront/**": {
+      "maxDuration": 30
+    },
     "app/api/workspace/assistant/route.ts": {
       "maxDuration": 60
     },
@@ -23,6 +27,9 @@
       "maxDuration": 30
     },
     "app/api/cron/connection-renewals/route.ts": {
+      "maxDuration": 60
+    },
+    "app/api/cron/pickup-reminders/route.ts": {
       "maxDuration": 60
     },
     "app/**": {

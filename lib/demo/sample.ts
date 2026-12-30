@@ -7,6 +7,7 @@ import {
 } from '@/lib/workspace/service'
 import type { RequestStatus, WorkspaceActor } from '@/lib/workspace/types'
 import { defaultHours } from '@/lib/workspace/validation'
+import { DEMO_PRODUCTS as PRODUCTS } from '@/lib/sample/products'
 
 // Everything here is made up. Addresses use example.com and phone numbers use the
 // 555-01xx range, which are both reserved for examples.
@@ -15,13 +16,6 @@ export const DEMO_REPLY_TO = 'hello@example.com'
 export const DEMO_SENDER = 'Sample Street Bakery <orders@example.com>'
 const TIMEZONE = 'America/Chicago'
 
-const PRODUCTS = [
-  { name: 'Sourdough loaf', priceCents: 900, costCents: 260, dailyCapacity: 48, leadTimeHours: 24, category: 'Bread', sold: 28 },
-  { name: 'Butter croissant', priceCents: 425, costCents: 135, dailyCapacity: 120, leadTimeHours: 12, category: 'Pastries', sold: 64 },
-  { name: 'Cinnamon roll', priceCents: 475, costCents: 120, dailyCapacity: 80, leadTimeHours: 12, category: 'Pastries', sold: 46 },
-  { name: 'Chocolate chip cookie', priceCents: 300, costCents: 80, dailyCapacity: 160, leadTimeHours: 12, category: 'Cookies', sold: 78 },
-  { name: 'Celebration cake', priceCents: 5200, costCents: 1650, dailyCapacity: 6, leadTimeHours: 48, category: 'Cakes', sold: 2 },
-] as const
 type ProductName = (typeof PRODUCTS)[number]['name']
 
 const INGREDIENTS = [
@@ -46,6 +40,7 @@ const PHOTOS: { file: string; caption: string; product: ProductName }[] = [
   { file: 'cinnamon-rolls', caption: 'Iced cinnamon rolls', product: 'Cinnamon roll' },
   { file: 'cookies', caption: 'Cookies by the dozen', product: 'Chocolate chip cookie' },
   { file: 'cake', caption: 'Birthday cake with candles', product: 'Celebration cake' },
+  { file: 'cookies', caption: 'A box of cookies for sharing', product: 'Seasonal cookie box' },
 ]
 
 const POSTS: { title: string; detail: string; days: number; time: string; photo: number; price: string; approved?: boolean }[] = [
@@ -124,6 +119,12 @@ export async function createSampleBakery(now = new Date()) {
     goals: { weeklyOrders: 40, weeklyRevenueCents: 400_000 }, voiceSample: '', defaultLeadTimeHours: 24,
   }, created)
 
+  await store.updateStorefront(bakery.id, {
+    ...bakery.storefront,
+    autoConfirmFixed: true,
+    pickupWindows: Object.fromEntries(locations.map(location => [location.id, ['10 AM–11 AM', '11 AM–12 PM']])),
+  }, created)
+
   const photos = new Map<string, string>()
   const pictures = []
   for (const { file, caption, product } of PHOTOS) {
@@ -131,7 +132,7 @@ export async function createSampleBakery(now = new Date()) {
     photos.set(id, `/demo/${file}.jpg`)
     pictures.push({ id, name: product })
   }
-  for (const { sold: _sold, ...product } of PRODUCTS) {
+  for (const { sold: _sold, image: _image, ...product } of PRODUCTS) {
     await store.createCatalogItem(bakery.id, { ...product, photoUrl: '', photoId: row(pictures, product.name).id, fulfillment: 'both', listedOnShop: true }, created)
   }
   const catalog = await store.listCatalog(bakery.id)

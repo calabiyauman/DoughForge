@@ -11,6 +11,7 @@ import { WorkspaceCampaignForm } from '@/components/workspace/WorkspaceCampaignF
 import { WorkspaceCatalogForm } from '@/components/workspace/WorkspaceCatalogForm'
 import { KitchenHistory, KitchenIngredients, KitchenRecipes } from '@/components/workspace/WorkspaceKitchenForm'
 import { SalesReport } from '@/components/workspace/SalesReport'
+import { ShopOrderSummary } from '@/components/workspace/ShopOrderSummary'
 import { BakeryReport, Recommendations, Today } from '@/components/workspace/WorkspaceOverview'
 import { WorkspaceProductionList } from '@/components/workspace/WorkspaceProductionList'
 import { Inbox } from '@/components/workspace/social/Inbox'
@@ -57,7 +58,7 @@ export function DemoSection({ section, query, demo: { world, view, assistant }, 
       <Heading>Requests and pickups</Heading>
       <p>Confirm an order or mark it ready to see the email a customer would get. Nothing is sent from this demo.</p>
       <div className="card" id="requests">
-        <WorkspaceRequestInbox key={revision} requests={snapshot.requests} canWrite canMarkReady emailOn emailResults={emailResults} />
+        <WorkspaceRequestInbox key={revision} requests={snapshot.requests} invoices={snapshot.invoices} canWrite canMarkReady emailOn emailResults={emailResults} />
       </div>
     </>
     case 'inbox': return <>
@@ -144,6 +145,7 @@ export function DemoSection({ section, query, demo: { world, view, assistant }, 
         base="#sales" importHref="#sales-import"
       />
       <BakeryReport report={report} />
+      <ShopOrderSummary requests={snapshot.requests} invoices={snapshot.invoices} />
     </>
     case 'sales-import': return <>
       <Heading>Import sales</Heading>

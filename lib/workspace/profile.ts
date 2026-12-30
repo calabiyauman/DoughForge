@@ -34,6 +34,11 @@ export const DEFAULT_STOREFRONT: Omit<StorefrontSettings, 'slug'> = {
   seasonalStartsOn: '',
   seasonalEndsOn: '',
   seasonalHeadline: '',
+  pickupWindows: {},
+  dailyItemLimits: {},
+  showRemaining: false,
+  autoConfirmFixed: false,
+  pickupReminders: false,
 }
 
 export function slugifyBakeryName(name: string, bakeryId: string): string {
@@ -69,6 +74,11 @@ export function normalizeBakery(bakery: Bakery): Bakery {
       seasonalStartsOn: bakery.storefront?.seasonalStartsOn ?? '',
       seasonalEndsOn: bakery.storefront?.seasonalEndsOn ?? '',
       seasonalHeadline: bakery.storefront?.seasonalHeadline ?? '',
+      pickupWindows: bakery.storefront?.pickupWindows ?? {},
+      dailyItemLimits: bakery.storefront?.dailyItemLimits ?? {},
+      showRemaining: bakery.storefront?.showRemaining === true,
+      autoConfirmFixed: bakery.storefront?.autoConfirmFixed === true,
+      pickupReminders: bakery.storefront?.pickupReminders === true,
     },
     ads: {
       metaPixelId: bakery.ads?.metaPixelId ?? '',
@@ -112,6 +122,11 @@ export function completeCatalogInput(input: CatalogItemInput): Required<CatalogI
     listedOnShop: input.listedOnShop ?? true,
     seasonal: input.seasonal === true,
     ctaLabel: input.ctaLabel?.trim() || 'Add to request',
+    pricingType: input.pricingType === 'fixed' ? 'fixed' : 'starting_at',
+    availableWeekdays: input.availableWeekdays ?? [],
+    availableFrom: input.availableFrom ?? '',
+    availableUntil: input.availableUntil ?? '',
+    orderBy: input.orderBy ?? '',
   }
 }
 
@@ -152,6 +167,11 @@ export function toPublicCatalogItem(item: CatalogItem): PublicCatalogItem {
     noticeLabel: item.noticeLabel,
     fulfillment: item.fulfillment,
     ctaLabel: item.ctaLabel,
+    pricingType: item.pricingType === 'fixed' ? 'fixed' : 'starting_at',
+    availableWeekdays: item.availableWeekdays ?? [],
+    availableFrom: item.availableFrom ?? '',
+    availableUntil: item.availableUntil ?? '',
+    orderBy: item.orderBy ?? '',
   }
 }
 
@@ -161,6 +181,7 @@ export function toPublicShopRequestReceipt(request: ShopRequest): PublicShopRequ
     customerName: request.customerName,
     fulfillment: request.fulfillment,
     preferredDate: request.preferredDate,
+    pickupWindow: request.pickupWindow || '',
     locationName: request.locationName ?? '',
     items: request.items,
     estimatedSubtotalCents: request.estimatedSubtotalCents,

@@ -1,5 +1,6 @@
 import { TrendIdeas } from '@/components/workspace/ideas/TrendIdeas'
 import { SalesReport } from '@/components/workspace/SalesReport'
+import { ShopOrderSummary } from '@/components/workspace/ShopOrderSummary'
 import { BakeryReport } from '@/components/workspace/WorkspaceOverview'
 import { ANALYTICS_RETENTION_DAYS } from '@/lib/workspace/analytics'
 import { roleAllows } from '@/lib/workspace/authorization'
@@ -34,13 +35,14 @@ export default async function ReportsPage({ searchParams }: { searchParams: Sear
       {snapshot.sales.length === 0 && report ? <TrendIdeas purpose="make" title="What’s popular right now" intro="While your own sales come in, here’s what people are interested in." /> : null}
       {sales ? <SalesReport report={sales} base="/workspace/sales" importHref="/workspace/sales/import" /> : null}
       {report ? <BakeryReport report={report} /> : <p>Owners and managers can see the full report.</p>}
+      {report ? <ShopOrderSummary requests={snapshot.requests} invoices={snapshot.invoices} /> : null}
       {analytics ? (
         <div className="card">
           <h2>Shop activity</h2>
           <p>Last {ANALYTICS_RETENTION_DAYS} days.</p>
           <dl className="numbers">
-            <div><dt>Page views</dt><dd>{analytics.counts.page_view}</dd></div>
-            <div><dt>Orders started</dt><dd>{analytics.counts.order_started}</dd></div>
+            <div><dt>Website and shop page views</dt><dd>{analytics.counts.page_view}</dd></div>
+            <div><dt>Requests and orders received</dt><dd>{analytics.counts.order_started}</dd></div>
             <div><dt>Orders completed</dt><dd>{analytics.counts.order_completed}</dd></div>
             <div><dt>Campaign drafts</dt><dd>{analytics.counts.campaign_draft_saved}</dd></div>
           </dl>

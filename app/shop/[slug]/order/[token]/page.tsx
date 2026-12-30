@@ -1,5 +1,6 @@
 import { AppChrome } from '@/components/brand/AppChrome'
 import { shopStyles } from '@/components/shop/shop.css'
+import { PickupWindowEditor } from '@/components/shop/PickupWindowEditor'
 import { dueLabel, paymentMoney } from '@/lib/payments/handles'
 import { getPublicOrderStatus, orderLinkKeys, type PublicOrderStatus } from '@/lib/payments/orderStatus'
 import { friendlyDate } from '@/lib/workspace/calendarDate'
@@ -62,10 +63,12 @@ export default async function OrderStatusPage({ params }: { params: { slug: stri
         <div className="card">
           <p className="order-state">{stateLabel(order)}</p>
           <p>{order.fulfillment === 'pickup' ? 'Pickup' : 'Local delivery'} · {friendlyDate(order.date)}{order.locationName ? ` · ${order.locationName}` : ''}</p>
+          {order.pickupWindow ? <p>Pickup window: {order.pickupWindow}</p> : null}
           <ul className="cart-lines">
             {order.items.map((item, index) => <li key={index}>{item.quantity} × {item.name}</li>)}
           </ul>
           {order.paid ? <p className="ok">Payment received</p> : null}
+          {!order.paid && (order.status === 'confirmed' || order.status === 'ready') ? <p>Payment has not yet been marked received by the bakery.</p> : null}
           {order.status === 'requested' || order.status === 'waitlisted' ? (
             <a className="shop-action" href={`/shop/${params.slug}/order/${params.token}`}>Refresh</a>
           ) : null}
@@ -81,6 +84,7 @@ export default async function OrderStatusPage({ params }: { params: { slug: stri
             ))}
           </section>
         ) : null}
+        {order.pickupWindowOptions?.length ? <section className="card"><PickupWindowEditor slug={params.slug} token={params.token} current={order.pickupWindow || ''} options={order.pickupWindowOptions} /></section> : null}
         {order.shopHref ? <a className="order-back" href={order.shopHref}>Back to shop</a> : null}
       </main>
     </AppChrome>

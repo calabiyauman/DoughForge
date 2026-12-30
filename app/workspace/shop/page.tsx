@@ -24,6 +24,7 @@ export default async function WorkspaceShopPage() {
           canMarkReady={roleAllows(role, 'mark-orders-ready')}
           emailOn={emails.channel !== null}
           emailResults={emailResults}
+          invoices={snapshot.invoices}
           payments={roleAllows(role, 'write-requests') ? staffPayments(snapshot.bakery, snapshot.requests, snapshot.invoices, orderLinkKeys()) : undefined}
         />
       </div>

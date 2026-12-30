@@ -11,12 +11,19 @@ import { isWorkspaceConfigured } from '@/lib/workspace/config'
 import { getMongoWorkspaceStore } from '@/lib/workspace/mongoStore'
 import { getPublicBakeryAdsTags, getPublicStorefront } from '@/lib/workspace/service'
 import { parseStorefrontSlug } from '@/lib/workspace/validation'
+import { shopMetadata, shopOrigin } from '@/lib/workspace/shopMetadata'
 import { WorkspaceError, WorkspaceExpiredError, WorkspaceKillSwitchError } from '@/lib/workspace/errors'
 
 export const dynamic = 'force-dynamic'
-export const metadata = {
-  title: 'Bakery shop | DoughForge',
-  description: 'Request cakes, cupcakes, and cookies. No payment is taken on this page.',
+export async function generateMetadata({ params, searchParams }: { params: { slug: string }; searchParams: { product?: string } }) {
+  try {
+    if (isWorkspaceConfigured()) {
+      const slug = parseStorefrontSlug(params.slug)
+      const storefront = await getPublicStorefront(await getMongoWorkspaceStore(), slug)
+      return shopMetadata(storefront, slug, searchParams.product, shopOrigin(process.env.BETTER_AUTH_URL))
+    }
+  } catch { /* An unavailable shop must not leak its details in metadata. */ }
+  return { title: 'Bakery shop | DoughForge', description: 'Bakery shop.' }
 }
 
 export default async function BakeryShopPage({ params }: { params: { slug: string } }) {
@@ -44,7 +51,7 @@ export default async function BakeryShopPage({ params }: { params: { slug: strin
       <>
         <FirstPartyAnalyticsBeacon path={`/shop/${slug}`} surface="shop" slug={slug} />
         <BakeryAdsTags slug={slug} tags={adsTags} />
-        <ShopClient storefront={storefront} slug={slug} chat={chat} />
+        <ShopClient storefront={storefront} slug={slug} chat={chat} adsTags={adsTags} />
       </>
     )
   } catch (error) {

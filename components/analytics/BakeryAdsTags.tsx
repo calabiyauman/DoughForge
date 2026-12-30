@@ -18,24 +18,34 @@ import type { MarketingConsent, PublicBakeryAdsTags } from '@/lib/workspace/type
 import { MarketingConsentBanner } from './MarketingConsentBanner'
 
 function loadMetaPixel(pixelId: string) {
-  if (!isMetaPixelId(pixelId) || document.getElementById('df-meta-pixel')) return
-  const stub = window as Window & { fbq?: (...args: unknown[]) => void }
-  if (!stub.fbq) {
-    const queue: unknown[][] = []
-    const fbq = ((...args: unknown[]) => {
-      queue.push(args)
-    }) as ((...args: unknown[]) => void) & { queue?: unknown[][] }
-    fbq.queue = queue
-    stub.fbq = fbq
+  if (!isMetaPixelId(pixelId)) return
+  const existing = document.getElementById('df-meta-pixel') as HTMLScriptElement | null
+  if (existing) {
+    if (existing.dataset.pixelId !== pixelId) window.location.reload()
+    return
   }
+  type Pixel = ((...args: unknown[]) => void) & { queue: unknown[][]; push: Pixel; loaded: boolean; version: string; callMethod?: (...args: unknown[]) => void }
+  const stub = window as Window & { fbq?: Pixel; _fbq?: Pixel }
+  if (!stub.fbq) {
+    const fbq = ((...args: unknown[]) => {
+      if (fbq.callMethod) fbq.callMethod.apply(fbq, args)
+      else fbq.queue.push(args)
+    }) as Pixel
+    fbq.queue = []
+    fbq.push = fbq
+    fbq.loaded = true
+    fbq.version = '2.0'
+    stub.fbq = fbq
+    stub._fbq = fbq
+  }
+  stub.fbq('set', 'autoConfig', false, pixelId)
+  stub.fbq('init', pixelId)
+  stub.fbq('trackSingle', pixelId, 'PageView')
   const script = document.createElement('script')
   script.id = 'df-meta-pixel'
+  script.dataset.pixelId = pixelId
   script.async = true
   script.src = 'https://connect.facebook.net/en_US/fbevents.js'
-  script.onload = () => {
-    stub.fbq?.('init', pixelId)
-    stub.fbq?.('track', 'PageView')
-  }
   document.head.appendChild(script)
 }
 
