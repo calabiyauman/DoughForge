@@ -9,7 +9,9 @@ Added December 29, 2026. Bakery owners can sign in with Facebook, and the same F
 - `/sign-in` keeps email and password. When Facebook Login is on, **Continue with Facebook** sits under the **Sign in** button, with the official Facebook logo on Facebook blue.
 - `/sign-up` shows the same button under **Create account** when sign-up is allowed. While accounts are invite-only, the button appears only with a working invite link.
 - A new Facebook user without an invite does not get a bakery account.
-- An existing email-and-password account is not taken over by matching email. Sign in first, then connect Facebook Login from `/account`.
+- If Facebook returns the same confirmed email as an existing account, Facebook Login attaches to that account and signs the person in. A second bakery account is not created.
+- A mismatched Facebook email, or a Facebook email marked unverified, does not take over an existing account.
+- `/account` can still connect Facebook Login after an email-and-password sign-in. The Facebook email must match the signed-in account.
 - The Facebook dialog asks for `public_profile` and `email`, plus the Page permissions in [Facebook posts and inbox](facebook-posts-and-inbox.md).
 - After Facebook Login, if the person manages Pages, DoughForge holds the grant and opens the existing Page picker. Nothing is connected until they pick a Page.
 - If the bakery does not exist yet, the Page is not connected. After the bakery is created, DoughForge asks them to choose the Page.

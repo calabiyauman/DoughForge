@@ -6,7 +6,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { SignInForm } from '../app/sign-in/SignInForm'
 import { SignUpForm } from '../app/sign-up/SignUpForm'
 import { AccountFacebook } from '../components/auth/AccountFacebook'
-import { facebookLoginEnabled, facebookLoginOptions, facebookMockOrigin } from '../lib/facebookLogin/config'
+import { facebookAccountLinking, facebookLoginEnabled, facebookLoginOptions, facebookMockOrigin, facebookVerifiedEmail } from '../lib/facebookLogin/config'
 import { rewriteFacebookAuthResponse, rewriteFacebookOAuthUrl } from '../lib/facebookLogin/fetch'
 const META_ENV = {
   BETTER_AUTH_URL: 'https://bakery.example.test',
@@ -26,6 +26,11 @@ test('Facebook Login stays off until the Facebook app ID and secret are set', ()
     'pages_show_list', 'pages_read_engagement', 'pages_manage_posts',
     'pages_messaging', 'pages_manage_metadata', 'instagram_basic', 'instagram_manage_messages', 'business_management',
   ])
+  assert.equal(facebookLoginOptions(META_ENV)?.mapProfileToUser, facebookVerifiedEmail)
+  assert.deepEqual(facebookVerifiedEmail({ email: 'pat@example.test' }), { emailVerified: true })
+  assert.deepEqual(facebookVerifiedEmail({ email: 'pat@example.test', email_verified: false }), { emailVerified: false })
+  assert.deepEqual(facebookVerifiedEmail({ email: '' }), { emailVerified: false })
+  assert.equal(facebookAccountLinking.requireLocalEmailVerified, false)
 })
 
 test('a Facebook mock origin is ignored unless the site itself is local', () => {
@@ -56,6 +61,7 @@ test('sign-in keeps email and password, and shows Facebook only when it is on', 
   assert.match(on, /class="facebook-login"/)
   assert.doesNotMatch(on, /Nothing is connected until you pick a Page/)
   assert.doesNotMatch(on, /Facebook Login shares/)
+  assert.doesNotMatch(on, /connect Facebook from Your account/)
 })
 
 test('open sign-up can offer Facebook Login', () => {

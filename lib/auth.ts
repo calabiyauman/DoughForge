@@ -2,7 +2,7 @@ import { betterAuth } from 'better-auth'
 import { mongodbAdapter } from '@better-auth/mongo-adapter'
 import { nextCookies } from 'better-auth/next-js'
 import { authGuards } from '@/lib/admin/authGuards'
-import { facebookLoginOptions } from '@/lib/facebookLogin/config'
+import { facebookAccountLinking, facebookLoginOptions } from '@/lib/facebookLogin/config'
 import { installFacebookMockFetch } from '@/lib/facebookLogin/fetch'
 import { passwordReset } from '@/lib/passwordReset/plugin'
 import { getWorkspaceConfig } from '@/lib/workspace/config'
@@ -22,10 +22,7 @@ function createAuth() {
       ...(facebook && { socialProviders: { facebook } }),
       account: {
         encryptOAuthTokens: true,
-        accountLinking: {
-          enabled: true,
-          disableImplicitLinking: true,
-        },
+        accountLinking: facebookAccountLinking,
       },
       onAPIError: { errorURL: `${config.authUrl ?? ''}/sign-in` },
       // No session cookie cache: a copy in the browser would keep working for minutes after

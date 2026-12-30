@@ -3,10 +3,11 @@ import test from 'node:test'
 import { betterAuth } from 'better-auth'
 import { memoryAdapter } from 'better-auth/adapters/memory'
 import { authGuards } from '@/lib/admin/authGuards'
+import { INVITE_HEADER } from '@/lib/admin/inviteLink'
 import { inviteStore, requestKey } from '@/lib/admin/invites'
 import { FACEBOOK_SCOPES, facebookOAuth } from '@/lib/connections/meta'
 import { confirmConnection, holdPendingFacebook, viewConnection } from '@/lib/connections/service'
-import { facebookLoginOptions } from '@/lib/facebookLogin/config'
+import { facebookAccountLinking, facebookLoginOptions } from '@/lib/facebookLogin/config'
 import { bakeryFor } from '../helpers/assistantFixture'
 import { connectionFixture } from '../helpers/connectionFixture'
 import { FakeMeta, FB, META_ENV } from '../helpers/FakeMeta'
@@ -27,7 +28,7 @@ async function withFacebook(flags: Record<string, string> = {}) {
     database: memoryAdapter({ user: [], session: [], account: [], verification: [] }),
     emailAndPassword: { enabled: true }, rateLimit: { enabled: false },
     ...(facebook && { socialProviders: { facebook } }),
-    account: { encryptOAuthTokens: true, accountLinking: { enabled: true, disableImplicitLinking: true } },
+    account: { encryptOAuthTokens: true, accountLinking: facebookAccountLinking },
     onAPIError: { errorURL: `${site}/sign-in` },
     ...authGuards(mongo.db, env),
   })
@@ -50,8 +51,20 @@ async function withFacebook(flags: Record<string, string> = {}) {
     }))
     return { start, started, callback, cookie: cookieOf(callback) || cookies, location: callback.headers.get('location') ?? '' }
   }
+  async function facebookLink(cookie: string, extra: Record<string, unknown> = {}) {
+    const start = await post('/link-social', {
+      provider: 'facebook', callbackURL: `${site}/account`, errorCallbackURL: `${site}/account`, disableRedirect: true, ...extra,
+    }, { cookie })
+    const started = await start.json() as { url?: string }
+    const state = started.url ? new URL(started.url).searchParams.get('state') : ''
+    const cookies = [cookie, cookieOf(start)].filter(Boolean).join('; ')
+    const callback = await auth.handler(new Request(`${site}/api/auth/callback/facebook?code=ok&state=${encodeURIComponent(state ?? '')}`, {
+      headers: { cookie: cookies },
+    }))
+    return { start, started, callback, cookie: cookieOf(callback) || cookies, location: callback.headers.get('location') ?? '' }
+  }
   return {
-    mongo, env, auth, meta, post, facebookLogin, cookieOf,
+    mongo, env, auth, meta, post, facebookLogin, facebookLink, cookieOf,
     restore: () => { globalThis.fetch = real },
   }
 }
@@ -84,19 +97,101 @@ test('invite-only Facebook sign-up needs a working invite', async () => {
   }
 })
 
-test('an existing password account is not taken over by Facebook Login', async () => {
+test('a matching verified Facebook email signs into the existing password account', async () => {
   const setup = await withFacebook()
   try {
     const created = await setup.post('/sign-up/email', { name: 'Pat Baker', email: 'pat@example.test', password })
     assert.equal(created.status, 200)
-    const taken = await setup.facebookLogin()
-    assert.match(taken.location, /account_not_linked/)
+    const createdUser = await created.json() as { user: { id: string } }
+    const signed = await setup.facebookLogin()
+    assert.doesNotMatch(signed.location, /account_not_linked|error=/)
+    const session = await setup.auth.api.getSession({ headers: new Headers({ cookie: signed.cookie }) })
+    assert.equal(session?.user.id, createdUser.user.id)
+    assert.equal(session?.user.email, 'pat@example.test')
+    const accounts = await setup.auth.api.listUserAccounts({ headers: new Headers({ cookie: signed.cookie }) })
+    assert.deepEqual(accounts.map(account => account.providerId).sort(), ['credential', 'facebook'])
     const passwordSignIn = await setup.post('/sign-in/email', { email: 'pat@example.test', password })
     assert.equal(passwordSignIn.status, 200)
-    const session = await setup.auth.api.getSession({ headers: new Headers({ cookie: setup.cookieOf(passwordSignIn) }) })
-    assert.equal(session?.user.email, 'pat@example.test')
-    const accounts = await setup.auth.api.listUserAccounts({ headers: new Headers({ cookie: setup.cookieOf(passwordSignIn) }) })
+    const still = await setup.auth.api.getSession({ headers: new Headers({ cookie: setup.cookieOf(passwordSignIn) }) })
+    assert.equal(still?.user.id, createdUser.user.id)
+  } finally {
+    setup.restore()
+  }
+})
+
+test('Connect Facebook Login on the account page attaches a matching Facebook email', async () => {
+  const setup = await withFacebook()
+  try {
+    const created = await setup.post('/sign-up/email', { name: 'Pat Baker', email: 'pat@example.test', password })
+    assert.equal(created.status, 200)
+    const passwordSignIn = await setup.post('/sign-in/email', { email: 'pat@example.test', password })
+    const cookie = setup.cookieOf(passwordSignIn)
+    const linked = await setup.facebookLink(cookie)
+    assert.doesNotMatch(linked.location, /unable_to_link_account|error=/)
+    const accounts = await setup.auth.api.listUserAccounts({ headers: new Headers({ cookie }) })
+    assert.deepEqual(accounts.map(account => account.providerId).sort(), ['credential', 'facebook'])
+  } finally {
+    setup.restore()
+  }
+})
+
+test('an unverified Facebook email does not take over an existing password account', async () => {
+  const setup = await withFacebook()
+  try {
+    setup.meta.emailVerified = false
+    const created = await setup.post('/sign-up/email', { name: 'Pat Baker', email: 'pat@example.test', password })
+    assert.equal(created.status, 200)
+    const blocked = await setup.facebookLogin()
+    assert.match(blocked.location, /account_not_linked/)
+    assert.equal(await setup.auth.api.getSession({ headers: new Headers({ cookie: blocked.cookie }) }), null)
+    const passwordSignIn = await setup.post('/sign-in/email', { email: 'pat@example.test', password })
+    const cookie = setup.cookieOf(passwordSignIn)
+    const linked = await setup.facebookLink(cookie)
+    assert.match(linked.location, /unable_to_link_account/)
+    const accounts = await setup.auth.api.listUserAccounts({ headers: new Headers({ cookie }) })
     assert.deepEqual(accounts.map(account => account.providerId).sort(), ['credential'])
+  } finally {
+    setup.restore()
+  }
+})
+
+test('a different Facebook email does not attach to an existing password account', async () => {
+  const setup = await withFacebook({ SIGNUP_INVITE_ONLY: 'true' })
+  try {
+    setup.meta.email = 'other@example.test'
+    const invites = inviteStore(setup.mongo.db)
+    const { token } = await invites.invite({ name: 'Pat Baker', email: 'pat@example.test', bakeryName: 'Flour House' })
+    const created = await setup.post('/sign-up/email', { name: 'Pat Baker', email: 'pat@example.test', password }, { [INVITE_HEADER]: token })
+    assert.equal(created.status, 200)
+    const blocked = await setup.facebookLogin()
+    assert.match(blocked.location, /INVITE_REQUIRED|invite/i)
+    const passwordSignIn = await setup.post('/sign-in/email', { email: 'pat@example.test', password })
+    const cookie = setup.cookieOf(passwordSignIn)
+    const accounts = await setup.auth.api.listUserAccounts({ headers: new Headers({ cookie }) })
+    assert.deepEqual(accounts.map(account => account.providerId).sort(), ['credential'])
+    const linked = await setup.facebookLink(cookie)
+    assert.match(linked.location, /email_does_not_match/)
+    const after = await setup.auth.api.listUserAccounts({ headers: new Headers({ cookie }) })
+    assert.deepEqual(after.map(account => account.providerId).sort(), ['credential'])
+  } finally {
+    setup.restore()
+  }
+})
+
+test('invite-only Facebook Login still attaches a matching email to an existing account', async () => {
+  const setup = await withFacebook({ SIGNUP_INVITE_ONLY: 'true' })
+  try {
+    const invites = inviteStore(setup.mongo.db)
+    const { token } = await invites.invite({ name: 'Pat Baker', email: 'pat@example.test', bakeryName: 'Flour House' })
+    const created = await setup.post('/sign-up/email', { name: 'Pat Baker', email: 'pat@example.test', password }, { [INVITE_HEADER]: token })
+    assert.equal(created.status, 200)
+    const createdUser = await created.json() as { user: { id: string } }
+    const signed = await setup.facebookLogin()
+    assert.doesNotMatch(signed.location, /account_not_linked|INVITE_REQUIRED|error=/)
+    const session = await setup.auth.api.getSession({ headers: new Headers({ cookie: signed.cookie }) })
+    assert.equal(session?.user.id, createdUser.user.id)
+    const accounts = await setup.auth.api.listUserAccounts({ headers: new Headers({ cookie: signed.cookie }) })
+    assert.deepEqual(accounts.map(account => account.providerId).sort(), ['credential', 'facebook'])
   } finally {
     setup.restore()
   }

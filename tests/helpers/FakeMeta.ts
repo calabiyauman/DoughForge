@@ -20,6 +20,8 @@ export class FakeMeta {
   noBio = false
   noComments = false
   user = '500'
+  email = 'pat@example.test'
+  emailVerified: boolean | undefined = undefined
   private next = 0
 
   send = (async (input: string | URL | Request, init?: RequestInit) => {
@@ -50,7 +52,8 @@ export class FakeMeta {
         return reply({ data: { is_valid: this.valid, app_id: '1111', user_id: this.user, expires_at: Math.floor((Date.now() + 50 * DAY) / 1000) } })
       case 'graph.facebook.com/me':
         return reply({
-          id: this.user, name: 'Pat Baker', email: 'pat@example.test',
+          id: this.user, name: 'Pat Baker', email: this.email,
+          ...(typeof this.emailVerified === 'boolean' ? { email_verified: this.emailVerified } : {}),
           picture: { data: { url: 'https://platform-lookaside.fbsbx.com/platform/profilepic/', height: 50, width: 50, is_silhouette: false } },
         })
       case 'graph.facebook.com/me/accounts': return reply({ data: this.pages })

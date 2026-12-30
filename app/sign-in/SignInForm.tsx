@@ -11,7 +11,7 @@ import { safeNextPath } from '@/lib/safeNextPath'
 function facebookError(code: string | null): string {
   switch (code) {
     case 'account_not_linked':
-      return 'This Facebook account isn’t linked yet. Sign in with email and password, then connect Facebook from Your account.'
+      return 'Facebook couldn’t be linked to this account. Sign in with email and password.'
     case 'INVITE_REQUIRED':
       return 'An invite is required to create an account.'
     case 'email_not_found':
