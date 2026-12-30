@@ -3,7 +3,7 @@ body:has(.ws),body:has(.df-shell){margin:0;background:#fbfaf6;color:#202435}
 .ws,.df-shell.ws{font-family:Arial,sans-serif;min-height:100vh;background:#fbfaf6;color:#202435}
 .ws main,.df-shell.ws main{max-width:980px;margin:auto;padding:12px 6vw 40px}
 .ws.auth main{max-width:560px}
-.ws.auth button[type=submit]{width:100%}
+.ws.auth button[type=submit],.ws.auth .card button{width:100%}
 .ws h1{font:normal clamp(36px,4vw,48px)/1.08 Georgia,serif;letter-spacing:-.04em;margin:0 0 8px;color:#202435}
 .ws h2{font:normal 26px/1.15 Georgia,serif;margin:0 0 8px}
 .ws :is(p,label,small):where(:not(.cutter *)){color:#515665}

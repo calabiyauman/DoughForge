@@ -1,5 +1,5 @@
 import { DAY } from './connectionFixture'
-import { FACEBOOK_SCOPES, GRAPH_VERSION, metaConfig } from '@/lib/connections/meta'
+import { FACEBOOK_SCOPES, metaConfig } from '@/lib/connections/meta'
 
 export const META_ENV = {
   BETTER_AUTH_URL: 'https://bakery.example.test',
@@ -34,7 +34,7 @@ export class FakeMeta {
         else file = value
       }
     }
-    const path = `${url.host}${url.pathname.replace(`/${GRAPH_VERSION}`, '')}`
+    const path = `${url.host}${url.pathname.replace(/\/v\d+\.\d+/, '')}`
     this.calls.push({ method, path, params, ...(file && { file }) })
     if (this.fail) return Response.json({ error: { code: this.fail.code, error_subcode: this.fail.subcode, message: 'secret detail' } }, { status: this.fail.status })
     const reply = (body: unknown) => Response.json(body)
@@ -48,7 +48,11 @@ export class FakeMeta {
         return params.get('grant_type') ? reply({ access_token: 'fb-long', expires_in: 60 * 86400 }) : reply({ access_token: 'fb-short' })
       case 'graph.facebook.com/debug_token':
         return reply({ data: { is_valid: this.valid, app_id: '1111', user_id: this.user, expires_at: Math.floor((Date.now() + 50 * DAY) / 1000) } })
-      case 'graph.facebook.com/me': return reply({ id: this.user, name: 'Pat Baker' })
+      case 'graph.facebook.com/me':
+        return reply({
+          id: this.user, name: 'Pat Baker', email: 'pat@example.test',
+          picture: { data: { url: 'https://platform-lookaside.fbsbx.com/platform/profilepic/', height: 50, width: 50, is_silhouette: false } },
+        })
       case 'graph.facebook.com/me/accounts': return reply({ data: this.pages })
       case 'graph.facebook.com/me/permissions': return reply({ data: this.permissions.map(permission => ({ permission, status: 'granted' })) })
       case `graph.facebook.com/${this.user}/permissions`: return reply({ success: true })

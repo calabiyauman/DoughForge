@@ -63,6 +63,7 @@ Disconnecting unsubscribes the Page from webhooks, ends Facebook access, and del
 - Confirm Carbon City's exact legal name in `lib/legal.ts`.
 - Meta's permissions reference lists `pages_read_user_content` as a dependency of `instagram_basic`. If App Review requires it, add it to `MESSAGING_SCOPES` in `lib/connections/meta.ts`. Comment counts may also need it; without it, comments show as a dash.
 - The reviewer instructions should point to Marketing → Facebook posts and Orders → Inbox.
+- A reviewer must still be able to sign in with the dedicated test account email and password, then connect a Page from Settings → Connected Accounts. Facebook Login does not replace that path. See [Facebook Login](facebook-login.md).
 - Meta's guidance for `pages_manage_posts` asks the video to show creating, editing and deleting a post.
 
 ## Code and tests

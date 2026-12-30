@@ -1,3 +1,5 @@
+import { facebookFetch } from '@/lib/facebookLogin/fetch'
+import { ensureFacebookLoginIndexes } from '@/lib/facebookLogin/grants'
 import { ensureSocialIndexes, socialStore } from '@/lib/social/store'
 import { isKillSwitchSurfaceDisabled } from '@/lib/workspace/killSwitch'
 import { getMongoDb } from '@/lib/workspace/mongo'
@@ -17,7 +19,7 @@ export async function bakeryConnections(): Promise<Connections> {
   const facebook = metaConfig('facebook')
   const instagram = metaConfig('instagram')
   if ((config || facebook || instagram) && vault) {
-    ready ??= Promise.all([ensureConnectionIndexes(db), ensureSocialIndexes(db)]).catch(error => {
+    ready ??= Promise.all([ensureConnectionIndexes(db), ensureSocialIndexes(db), ensureFacebookLoginIndexes(db)]).catch(error => {
       ready = undefined
       throw error
     })
@@ -28,7 +30,7 @@ export async function bakeryConnections(): Promise<Connections> {
     vault,
     providers: {
       square: config && { ...squareOAuth(config), ...squareReads(config) },
-      facebook: facebook && facebookOAuth(facebook),
+      facebook: facebook && facebookOAuth(facebook, facebookFetch()),
       instagram: instagram && instagramOAuth(instagram),
     },
     paused: isKillSwitchSurfaceDisabled('connections'),

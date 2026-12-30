@@ -9,7 +9,7 @@ export default function TermsPage() {
     <LegalPage title="Terms" intro="These terms cover using DoughForge, including the demo, bakery workspaces and public bakery pages.">
       <FirstPartyAnalyticsBeacon path="/terms" surface="doughforge" />
       <h2>Your account</h2>
-      <p>Give accurate details and keep your password private. A bakery’s owner is responsible for its workspace and for what its team does there.</p>
+      <p>Give accurate details and keep your password private. If you sign in with Facebook, keep that Facebook account secure. A bakery’s owner is responsible for its workspace and for what its team does there.</p>
 
       <h2>Your content</h2>
       <p>Your bakery’s information stays yours. You let us store and process it to run the features you use, as described in our <a href="/privacy">privacy page</a>. Only add photos, recipes and customer details you have the right to use.</p>

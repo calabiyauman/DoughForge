@@ -1,4 +1,5 @@
 import { getAuth } from '@/lib/auth'
+import { installFacebookMockFetch, rewriteFacebookAuthResponse } from '@/lib/facebookLogin/fetch'
 import { isWorkspaceConfigured } from '@/lib/workspace/config'
 import { WorkspaceConfigError } from '@/lib/workspace/errors'
 import { getMongoWorkspaceStore } from '@/lib/workspace/mongoStore'
@@ -17,13 +18,14 @@ function unconfigured() {
 
 async function handleAuth(request: Request, method: 'GET' | 'POST') {
   if (!isWorkspaceConfigured()) return unconfigured()
+  installFacebookMockFetch()
   try {
     const auth = await getAuth()
     switch (method) {
       case 'GET':
-        return toNextJsHandler(auth).GET(request)
+        return rewriteFacebookAuthResponse(await toNextJsHandler(auth).GET(request))
       case 'POST': {
-        const response = await toNextJsHandler(auth).POST(request)
+        const response = await rewriteFacebookAuthResponse(await toNextJsHandler(auth).POST(request))
         if (response.ok && new URL(request.url).pathname.includes('/sign-up')) {
           try {
             const store = await getMongoWorkspaceStore()

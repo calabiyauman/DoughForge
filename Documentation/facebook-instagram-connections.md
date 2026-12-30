@@ -45,10 +45,13 @@ Create a Business app in the Meta for Developers dashboard. Add Facebook Login f
 | `CONNECTIONS_ENCRYPTION_KEY` | The same key Square uses |
 | `CRON_SECRET` | Needed for renewals |
 
+Facebook Login for signing in to DoughForge is described in [Facebook Login](facebook-login.md). It uses the same app ID and secret, and asks for Page permissions in the same dialog.
+
 Register these addresses in Meta, each after `BETTER_AUTH_URL`:
 
 | Where in Meta | Address |
 | --- | --- |
+| Facebook Login, Valid OAuth Redirect URIs | `/api/auth/callback/facebook` |
 | Facebook Login for Business, Valid OAuth Redirect URIs | `/api/workspace/connections/facebook/callback` |
 | Instagram business login, OAuth redirect URIs | `/api/workspace/connections/instagram/callback` |
 | Facebook deauthorize callback and data deletion request URL | `/api/workspace/connections/facebook/remove` |
@@ -67,7 +70,7 @@ When someone removes DoughForge in their Facebook or Instagram settings, Meta se
 
 ## Limits
 
-- Connecting happens after a bakery exists. The first setup screen still offers pasting from Facebook.
+- Page connecting from Settings happens after a bakery exists. Facebook Login can ask for Page permissions earlier, then wait until the bakery exists before showing the Page picker. The first setup screen still offers pasting from Facebook.
 - If Instagram refuses the bio and website fields, the import falls back to the name and username.
 - The linked Instagram username on a Facebook Page is optional. If Meta refuses it, the rest of the Page still imports.
 

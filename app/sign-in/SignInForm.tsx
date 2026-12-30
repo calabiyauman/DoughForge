@@ -2,18 +2,40 @@
 
 import { FormEvent, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
+import { FacebookContinue } from '@/components/auth/FacebookContinue'
 import { AppChrome } from '@/components/brand/AppChrome'
 import { workspaceStyles } from '@/components/workspace/workspace.css'
 import { authClient } from '@/lib/auth-client'
 import { safeNextPath } from '@/lib/safeNextPath'
 
-export function SignInForm({ inviteOnly, earlyAccessOpen }: { inviteOnly: boolean; earlyAccessOpen: boolean }) {
+function facebookError(code: string | null): string {
+  switch (code) {
+    case 'account_not_linked':
+      return 'This Facebook account isn’t linked yet. Sign in with email and password, then connect Facebook from Your account.'
+    case 'INVITE_REQUIRED':
+      return 'An invite is required to create an account.'
+    case 'email_not_found':
+      return 'Facebook didn’t share an email address.'
+    case 'access_denied':
+      return 'Facebook sign-in was cancelled.'
+    case null:
+    case '':
+      return ''
+    default:
+      return 'Facebook didn’t finish signing you in. Try again.'
+  }
+}
+
+export function SignInForm({ inviteOnly, earlyAccessOpen, facebookLogin = false }: {
+  inviteOnly: boolean; earlyAccessOpen: boolean; facebookLogin?: boolean
+}) {
   const router = useRouter()
   const searchParams = useSearchParams()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
-  const [error, setError] = useState('')
+  const [error, setError] = useState(facebookError(searchParams?.get('error') ?? null))
   const [pending, setPending] = useState(false)
+  const next = safeNextPath(searchParams?.get('next') ?? null)
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault()
@@ -34,6 +56,7 @@ export function SignInForm({ inviteOnly, earlyAccessOpen }: { inviteOnly: boolea
       <main id="main-content">
         <h1>Sign in</h1>
         <p>Pick up where you left off with your products, campaign drafts and orders.</p>
+        {facebookLogin ? <FacebookContinue next={next} /> : null}
         <form onSubmit={onSubmit}>
           <label htmlFor="sign-in-email">Email<input id="sign-in-email" type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} required /></label>
           <label htmlFor="sign-in-password">Password<input id="sign-in-password" type="password" autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} required /></label>

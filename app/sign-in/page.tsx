@@ -5,6 +5,7 @@ import { SignInForm } from '@/app/sign-in/SignInForm'
 import { workspaceStyles } from '@/components/workspace/workspace.css'
 import { isInviteOnly } from '@/lib/admin/invites'
 import { openEarlyAccess } from '@/lib/earlyAccess/gate'
+import { facebookLoginEnabled } from '@/lib/facebookLogin/config'
 
 export const metadata = {
   title: 'Sign in | DoughForge',
@@ -19,7 +20,7 @@ export default function SignInPage() {
       </AppChrome>
     )}>
       <FirstPartyAnalyticsBeacon path="/sign-in" surface="doughforge" />
-      <SignInForm inviteOnly={isInviteOnly()} earlyAccessOpen={openEarlyAccess() !== null} />
+      <SignInForm inviteOnly={isInviteOnly()} earlyAccessOpen={openEarlyAccess() !== null} facebookLogin={facebookLoginEnabled()} />
     </Suspense>
   )
 }

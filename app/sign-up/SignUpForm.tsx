@@ -2,6 +2,7 @@
 
 import { FormEvent, useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
+import { FacebookContinue } from '@/components/auth/FacebookContinue'
 import { hasInviteHash, INVITE_HEADER, inviteFromHash } from '@/lib/admin/inviteLink'
 import { authClient } from '@/lib/auth-client'
 
@@ -29,7 +30,9 @@ export function ByInvitation({ problem, earlyAccessOpen }: { problem: string; ea
   )
 }
 
-export function SignUpForm({ inviteOnly, earlyAccessOpen }: { inviteOnly: boolean; earlyAccessOpen: boolean }) {
+export function SignUpForm({ inviteOnly, earlyAccessOpen, facebookLogin = false }: {
+  inviteOnly: boolean; earlyAccessOpen: boolean; facebookLogin?: boolean
+}) {
   const router = useRouter()
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
@@ -108,6 +111,8 @@ export function SignUpForm({ inviteOnly, earlyAccessOpen }: { inviteOnly: boolea
       {inviteOnly && link?.invite ? <p role="status">Your invite link is ready. It works once, for one account.</p> : null}
       {invited ? <p role="status">We filled in what you told us{invited.bakeryName ? ` about you and ${invited.bakeryName}` : ''}. Change anything that’s out of date.</p> : null}
       {inviteOnly && !link ? <p role="status">Checking your invite link…</p> : (
+        <>
+        {facebookLogin ? <FacebookContinue invite={invite} next="/workspace/onboarding" /> : null}
         <form onSubmit={onSubmit}>
           <label htmlFor="sign-up-name">Your name<input id="sign-up-name" autoComplete="name" aria-describedby="sign-up-name-help" value={name} onChange={(event) => setName(event.target.value)} required /></label>
           <small id="sign-up-name-help" className="muted">Your first and last name. {invited?.bakeryName ? `${invited.bakeryName} is filled in as your bakery name on the next page.` : 'You’ll add your bakery’s name on the next page.'}</small>
@@ -123,6 +128,7 @@ export function SignUpForm({ inviteOnly, earlyAccessOpen }: { inviteOnly: boolea
           <button type="submit" disabled={pending}>{pending ? 'Creating…' : 'Create account'}</button>
           <small>Already registered? <a href="/sign-in">Sign in</a></small>
         </form>
+        </>
       )}
     </>
   )

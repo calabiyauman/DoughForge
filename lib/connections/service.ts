@@ -174,6 +174,44 @@ export async function finishConnection(
   return 'confirm'
 }
 
+// After Facebook Login, hold the Pages this person manages until they pick one.
+export async function holdPendingFacebook(
+  workspace: WorkspaceStore, connections: Connections, actor: WorkspaceActor,
+  input: { bakeryId: string; grant: TokenGrant; accountName: string; scopes: string[]; pages: PageChoice[] },
+): Promise<CallbackResult> {
+  const membership = await requireConnectionRole(workspace, actor, input.bakeryId, 'manage-connections')
+  const { service, vault } = available(connections, 'facebook')
+  if (!service.scopes.every(scope => input.scopes.includes(scope))) return 'failed'
+  const now = new Date()
+  const identity = { bakeryId: membership.bakeryId, provider: 'facebook' as const, environment: service.environment, connectionId: randomUUID() }
+  const record: ConnectionRecord = {
+    pages: input.pages,
+    _id: connectionKey(membership.bakeryId, 'facebook', 'pending'), ...identity,
+    accountId: input.grant.accountId, accountName: input.accountName.trim().slice(0, 200) || 'Facebook', scopes: input.scopes, status: 'pending',
+    tokens: vault.seal(identity, input.grant), expiresAt: input.grant.expiresAt, refreshedAt: now, connectedBy: actor.userId,
+    createdAt: now, updatedAt: now, lockId: '', lockedUntil: new Date(0), locations: [], lastSync: null,
+    purgeAt: new Date(now.getTime() + 2 * DAY),
+  }
+  const earlier = await connections.store.get(membership.bakeryId, 'facebook', 'pending')
+  if (earlier && earlier.accountId !== record.accountId) await endAccess(connections, earlier)
+  await connections.store.put(record)
+  const owner = await connections.store.accountOwner(record)
+  if (owner && owner !== membership.bakeryId) {
+    await endAccess(connections, record)
+    await connections.store.remove(record)
+    return 'in-use'
+  }
+  return 'confirm'
+}
+
+export function openFacebookLoginGrant(connections: Connections, userId: string, grantId: string, tokens: ConnectionRecord['tokens']) {
+  return connections.vault?.open(facebookLoginGrantsOwner(userId, grantId), tokens) ?? null
+}
+
+function facebookLoginGrantsOwner(userId: string, grantId: string) {
+  return { bakeryId: `login:${userId}`, provider: 'facebook' as const, environment: 'production' as const, connectionId: grantId }
+}
+
 async function waiting(connections: Connections, provider: ProviderId, bakeryId: string, actor: WorkspaceActor, connectionId: string) {
   const record = await connections.store.get(bakeryId, provider, 'pending')
   if (!record || record.connectionId !== connectionId || record.connectedBy !== actor.userId || isAbandoned(record)) {

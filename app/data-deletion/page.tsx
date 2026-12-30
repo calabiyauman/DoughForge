@@ -15,7 +15,8 @@ export default function DataDeletionPage() {
         <li>Go to Settings → Connected Accounts.</li>
         <li>Click Disconnect next to your Facebook Page or Instagram account, then confirm.</li>
       </ol>
-      <p>Disconnecting immediately revokes DoughForge’s access tokens for your Page. DoughForge will no longer be able to view your Page list, read engagement, publish posts, or receive and reply to Messenger and Instagram messages. The Page data, post history and inbox messages stored in DoughForge are deleted. Orders you created from a conversation stay in your bakery records until you delete them.</p>
+      <p>Disconnecting immediately revokes DoughForge’s access tokens for your Page. DoughForge will no longer be able to view your Page list, read engagement, publish posts, or receive and reply to Messenger and Instagram messages. The Page data, post history and inbox messages stored in DoughForge are deleted. Orders you created from a conversation stay in your bakery records until you delete them. Disconnecting the Page does not delete your DoughForge account.</p>
+      <p>If you used Facebook Login, DoughForge keeps your Facebook user ID so you can sign in. Unlink Facebook Login from Your account if the account also has a password. If the account has no password, keep Facebook Login to sign in, or request full deletion below.</p>
 
       <h2>Option 2 — Request full data deletion</h2>
       <p>Email <LegalContact /> from the email address on your DoughForge account with the subject line “Delete my data.”</p>
@@ -23,7 +24,7 @@ export default function DataDeletionPage() {
       <p>If you messaged a bakery that uses DoughForge and want your messages deleted, email <LegalContact /> with the bakery’s name and the name on your Facebook or Instagram account.</p>
 
       <h2>Removing DoughForge from Facebook</h2>
-      <p>You can also remove DoughForge’s access directly in Facebook: Settings &amp; Privacy → Settings → Business Integrations (or Apps and Websites) → DoughForge → Remove. This revokes DoughForge’s access to your Facebook account and Pages.</p>
+      <p>You can also remove DoughForge’s access directly in Facebook: Settings &amp; Privacy → Settings → Business Integrations (or Apps and Websites) → DoughForge → Remove. This revokes DoughForge’s access to your Facebook account and Pages. It does not by itself delete your DoughForge sign-in account.</p>
 
       <h2>Removing DoughForge from Instagram</h2>
       <p>Instagram messages are connected through your Facebook Page, so removing DoughForge in Facebook also ends that access. If you connected an Instagram profile separately, open Instagram and go to Settings → Website permissions → Apps and websites → DoughForge → Remove.</p>

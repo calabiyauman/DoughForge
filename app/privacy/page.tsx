@@ -23,6 +23,7 @@ export default function PrivacyPage() {
       <h2>Information we collect</h2>
       <ul>
         <li>Account information: name, email address, and business details you provide when you create a DoughForge account or join early access.</li>
+        <li>Facebook Login (only if you use it): the Facebook account name, the email address if Facebook provides it, and the Facebook user ID. The same Facebook dialog also asks for Page permissions so you can connect a Page you manage. We keep the Facebook user ID with your DoughForge account. A Facebook user access token is encrypted and is not stored in the clear. Signing in with Facebook does not connect a Page until you pick one.</li>
         <li>Bakery business data you enter: recipes, ingredient costs, product prices, orders, inventory, and sales figures you add to DoughForge.</li>
         <li>Facebook Page information (only if you connect a Page): the list of Facebook Pages you manage, the Page ID and name of the Page you select, Page access tokens needed to publish posts you approve, and basic engagement information for posts DoughForge published on your behalf. We request only the permissions needed to show your Pages, read engagement on your Page, publish or schedule posts you explicitly approve, and receive and reply to messages customers send your Page or its linked Instagram account.</li>
         <li>Messenger and Instagram messages (only if you connect a Page and allow messages): the content of messages customers send to your Facebook Page or its linked Instagram professional account, the replies you send, the customer’s name and the ID Meta assigns to that customer, and the ID and username of the linked Instagram account. We store these to show your inbox and order history.</li>
@@ -48,7 +49,8 @@ export default function PrivacyPage() {
 
       <h2>Your choices</h2>
       <ul>
-        <li>Disconnect your Facebook Page in DoughForge settings at any time.</li>
+        <li>Disconnect your Facebook Page in DoughForge settings at any time. Disconnecting the Page does not delete your DoughForge account.</li>
+        <li>If you signed in with Facebook and later unlink Facebook Login, you need another way to sign in, such as a password.</li>
         <li>Request access to, correction of, or deletion of your data by emailing <LegalContact />.</li>
         <li>Opt out of marketing email using the unsubscribe link in any message.</li>
       </ul>
@@ -71,7 +73,7 @@ export default function PrivacyPage() {
       <h2>If you run or work at a bakery</h2>
       <p>We store what you and your team add to your bakery workspace:</p>
       <ul>
-        <li>Your account: name, email, a protected form of your password, and sign-in sessions, which can include an IP address and browser details.</li>
+        <li>Your account: name, email, a protected form of your password if you have one, Facebook Login details if you use them (Facebook account name, email if Facebook provides it, and Facebook user ID), and sign-in sessions, which can include an IP address and browser details.</li>
         <li>Your bakery: profile, business contact details, locations, products, photos and who added them, a picture or logo, campaigns and the days you plan them for, saved ideas, recipes, stock records and team roles.</li>
         <li>Your sales: item name, quantity, amount and date from files you import. Columns recognized as customer, staff or payment details can’t be imported.</li>
         <li>Details from your bakery’s public website, or from a connected Square, Facebook or Instagram account, when you ask us to import them. We show you what we found on a website or in Square and save it only after you choose to. Facebook and Instagram details are saved when you connect. We don’t keep a copy of the web pages.</li>
@@ -118,7 +120,7 @@ export default function PrivacyPage() {
           <tr><th scope="row">Stripe</th><td>Takes plan and credit-pack payments when a bakery owner checks out. It receives the bakery owner’s email and payment details. We store payment IDs, not card numbers.</td></tr>
           <tr><th scope="row">OpenAI</th><td>Answers assistant messages, creates images, and creates recipe and shape drafts. It receives what you type, the last few messages of that chat, any image you attach to a recipe draft, and the bakery records needed to answer, which can include customer names on orders. When the assistant researches a product or a question, OpenAI can search the web with that topic and your bakery’s city and state. We don’t send it customer emails, phone numbers, addresses or order notes from your records. When a bakery owner asks for a suggested inbox reply, it receives the recent messages in that Messenger or Instagram conversation and the bakery’s menu, prices and availability. We ask OpenAI not to store these requests for later retrieval.</td></tr>
           <tr><th scope="row">Resend</th><td>Delivers order emails, only when they are turned on and a staff member chooses to send one. It receives the customer’s email address and the message. It also delivers password reset emails, and receives your account’s email address and the reset link. For early access, it delivers our confirmation, which has a link for booking a demo. For demos, it delivers our emails to you and to us, which hold the time and the details you gave.</td></tr>
-          <tr><th scope="row">Meta</th><td>Optional advertising measurement on the DoughForge landing page, only after you allow it. If a bakery owner connects Facebook or Instagram, Meta shares the Pages the owner manages, the chosen Page’s business details and engagement, and customer messages. Meta receives the posts and replies the owner approves.</td></tr>
+          <tr><th scope="row">Meta</th><td>Optional advertising measurement on the DoughForge landing page, only after you allow it. If you use Facebook Login, Meta shares your Facebook account name, email if Facebook provides it, and Facebook user ID. The same Facebook dialog also asks for Page access. If a bakery owner connects Facebook or Instagram, Meta shares the Pages the owner manages, the chosen Page’s business details and engagement, and customer messages. Meta receives the posts and replies the owner approves.</td></tr>
           <tr><th scope="row">Google Maps</th><td>Suggests street addresses and shows a bakery’s Google Maps listing. It receives the address or bakery search you type and the ID of a listing you choose.</td></tr>
           <tr><th scope="row">Square</th><td>If a bakery owner connects an account, Square shares the sales and business details the owner chooses to import.</td></tr>
         </tbody>
@@ -166,7 +168,8 @@ export default function PrivacyPage() {
       <h2 id="delete">Deleting your data</h2>
       <ul>
         <li><strong>A bakery:</strong> its owner can download a copy and delete the bakery from <a href="/workspace/settings/backup">Backup and deletion</a> in its settings. This removes its records, team roles and everyone’s assistant chats, and asks any connected service to cancel our access.</li>
-        <li><strong>A Facebook or Instagram connection:</strong> disconnect it in Settings → Connected Accounts, or remove DoughForge in your Facebook or Instagram settings. To delete business details you imported, clear them in Business details or email us.</li>
+        <li><strong>A Facebook or Instagram connection:</strong> disconnect it in Settings → Connected Accounts, or remove DoughForge in your Facebook or Instagram settings. Disconnecting a Page does not delete your DoughForge account. To delete business details you imported, clear them in Business details or email us.</li>
+        <li><strong>Facebook Login:</strong> unlink it from Your account if the account also has a password. If the account has no password, keep Facebook Login so you can still sign in, or email us to delete the account.</li>
         <li><strong>Your assistant chats:</strong> delete one, or all of them, from Your chats in the workspace. If you leave a bakery, you can no longer open the chats you had there. Email us to have them deleted sooner.</li>
         <li><strong>Your sign-in account:</strong> deleting a bakery doesn’t delete it. Email us to have it removed.</li>
         <li><strong>An early access request, demo or invite:</strong> email us from the address we have for you and we will delete it.</li>

@@ -62,6 +62,8 @@ export interface PageStats {
 }
 
 export interface Facebook extends Meta {
+  // Turns a user token from Facebook Login into a long-lived grant for Page listing.
+  fromAccessToken(accessToken: string): Promise<TokenGrant>
   // Only Pages this person can post to.
   managedPages(accessToken: string): Promise<ManagedPage[]>
   linkedInstagram(pageId: string, pageToken: string): Promise<{ id: string; name: string } | null>
@@ -269,7 +271,11 @@ export function facebookOAuth(config: MetaConfig, send: typeof fetch = fetch): F
     async exchange(code) {
       const credentials = { client_id: appId, client_secret: secret }
       const short = tokenOf(await call(`${FACEBOOK_GRAPH}/oauth/access_token`, { ...credentials, redirect_uri: redirectUri, code }))
-      const long = await call(`${FACEBOOK_GRAPH}/oauth/access_token`, { ...credentials, grant_type: 'fb_exchange_token', fb_exchange_token: short })
+      return this.fromAccessToken(short)
+    },
+    async fromAccessToken(accessToken) {
+      const credentials = { client_id: appId, client_secret: secret }
+      const long = await call(`${FACEBOOK_GRAPH}/oauth/access_token`, { ...credentials, grant_type: 'fb_exchange_token', fb_exchange_token: accessToken })
       return grant(long, metaId((await inspect(tokenOf(long))).user_id))
     },
     // Facebook doesn’t extend a person’s sign-in from the server. This checks it still works and keeps its end date.

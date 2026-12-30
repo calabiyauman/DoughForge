@@ -1,7 +1,10 @@
 import { redirect } from 'next/navigation'
+import { AccountFacebook } from '@/components/auth/AccountFacebook'
 import { AppChrome } from '@/components/brand/AppChrome'
 import { WorkspaceSignOut } from '@/components/workspace/WorkspaceSignOut'
 import { workspaceStyles } from '@/components/workspace/workspace.css'
+import { facebookLoginEnabled } from '@/lib/facebookLogin/config'
+import { facebookAccountState } from '@/lib/facebookLogin/session'
 import { isWorkspaceConfigured } from '@/lib/workspace/config'
 import { getWorkspaceActor } from '@/lib/workspace/session'
 
@@ -12,6 +15,7 @@ export const metadata = { title: 'Your account | DoughForge', robots: { index: f
 export default async function AccountPage() {
   const actor = isWorkspaceConfigured() ? await getWorkspaceActor() : null
   if (!actor) redirect('/sign-in?next=/account')
+  const linked = await facebookAccountState(actor.userId)
   return (
     <AppChrome className="ws" styles={workspaceStyles} workspaceHref="/workspace" trailing={<WorkspaceSignOut />}>
       <main id="main-content">
@@ -21,6 +25,7 @@ export default async function AccountPage() {
           <p>Account ID: <code style={{ overflowWrap: 'anywhere', userSelect: 'all' }}>{actor.userId}</code></p>
           <p className="muted">DoughForge support may ask for this ID. It isn’t a password and can’t be used to sign in.</p>
         </div>
+        <AccountFacebook facebook={linked.facebook} password={linked.password} facebookLogin={facebookLoginEnabled()} />
       </main>
     </AppChrome>
   )

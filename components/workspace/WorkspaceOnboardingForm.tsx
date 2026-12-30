@@ -171,7 +171,7 @@ export function WorkspaceOnboardingForm({ initial, invitedName = '', places = fa
     }
     // A new bakery goes through the setup guide before the assistant.
     if (!initial) {
-      window.location.assign(setupHref('details'))
+      window.location.assign(typeof payload.next === 'string' && payload.next.startsWith('/workspace/') ? payload.next : setupHref('details'))
       return
     }
     router.push(entries.some(l => l.events?.enabled) ? '/workspace/trends' : '/workspace')

@@ -157,6 +157,9 @@ export function MetaConnection({ provider, view, result, timeZone }: { provider:
   const disconnect = () => act('disconnect', ({ view: next, revoked }) => show(
     next, revoked ? `${name} is disconnected and our access has ended. Details added to Business details are still there.` : `${name} is disconnected. ${notRevoked}`,
   ))
+  const disconnectNote = facebook
+    ? 'Disconnect this Facebook Page? Our access keys, the saved Page details, your DoughForge post history and your inbox messages are deleted. Posts already on Facebook, orders and Business details stay.'
+    : `Disconnect ${name}? Our access key and the copy of your ${name} details saved here are deleted. Details added to Business details stay.`
 
   const reconnecting = state === 'needs-reconnecting' || (state === 'connected' && early)
 
@@ -187,10 +190,9 @@ export function MetaConnection({ provider, view, result, timeZone }: { provider:
 
       {state === 'confirm' && pending?.pages ? (
         <div>
-          <h3>Choose your bakery’s Facebook Page</h3>
+          <h3>Choose a Page</h3>
           {pending.pages.length ? (
             <>
-              <p>Nothing is connected until you pick a Page.</p>
               <fieldset className={social.picker} aria-label="Facebook Pages you manage">
                 {pending.pages.map(choice => (
                   <label key={choice.id} className={social.choice}>
@@ -202,7 +204,7 @@ export function MetaConnection({ provider, view, result, timeZone }: { provider:
               </fieldset>
               <button type="button" disabled={busy || !pageId} onClick={confirm}>{busy ? 'Connecting…' : 'Connect this Page'}</button>{' '}
             </>
-          ) : <p>Facebook didn’t share any Pages you can post to. Start again and select your bakery’s Page in Facebook.</p>}
+          ) : <p>No Pages were shared. Try connecting again.</p>}
           <button type="button" className="secondary" disabled={busy} onClick={cancel}>Cancel</button>
         </div>
       ) : null}
@@ -261,9 +263,7 @@ export function MetaConnection({ provider, view, result, timeZone }: { provider:
       {canManage && current.hasRecord && state !== 'confirm' ? (
         leaving ? (
           <div>
-            <p>{facebook
-              ? 'Disconnect this Facebook Page? Our access keys, the saved Page details, your DoughForge post history and your inbox messages are deleted. Posts already on Facebook, orders and Business details stay.'
-              : `Disconnect ${name}? Our access key and the copy of your ${name} details saved here are deleted. Details added to Business details stay.`}</p>
+            <p>{disconnectNote}</p>
             <button type="button" disabled={busy} onClick={disconnect}>{busy ? 'Disconnecting…' : 'Yes, disconnect'}</button>{' '}
             <button type="button" className="secondary" disabled={busy} onClick={() => setLeaving(false)}>Keep connected</button>
           </div>
