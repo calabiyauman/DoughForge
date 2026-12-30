@@ -1,0 +1,76 @@
+# Facebook and Instagram connections
+
+Added December 29, 2026. A bakery owner can connect Facebook and Instagram on `/workspace/connections` and import business details in Business details.
+
+**Status: built and tested against an invented Meta. Not tried against Meta yet.** Both stay hidden behind the existing “Not available yet” cards until their settings are filled in.
+
+## What each connection does
+
+| | Facebook | Instagram |
+| --- | --- | --- |
+| Sign-in | Facebook Login for Business | Business Login for Instagram, so no Facebook Page is needed |
+| Permissions | `pages_show_list`, `pages_read_engagement` | `instagram_business_basic` |
+| Imports | Name, description, business type, phone, email, address, hours, products, website, Facebook link and the linked Instagram username | Name, bio, website and Instagram link |
+| Access lasts | About 60 days. The owner reconnects after that | About 60 days, renewed automatically |
+| Disconnecting | DoughForge asks Facebook to remove its access | Instagram has no way for an app to remove itself, so the owner is told where to do it |
+
+Both are read-only. DoughForge doesn't read posts, messages or followers and can't post. The account needs to manage a Facebook Page, or be an Instagram business or creator account.
+
+The same rules as [Square](bakery-connections.md) apply: owners connect, owners and managers import, the owner agrees first and confirms the account afterwards, access keys are encrypted, and one outside account serves one bakery.
+
+Importing shows what was found and saves nothing until the user confirms. Up to 10 Facebook Pages are offered to choose from. Page access keys are used only during the import and aren't stored.
+
+## Setup
+
+Create a Business app in the Meta for Developers dashboard. Add Facebook Login for Business and the Instagram API with Instagram Login.
+
+| Name | Value |
+| --- | --- |
+| `FACEBOOK_APP_ID`, `FACEBOOK_APP_SECRET` | App ID and App secret from App settings > Basic |
+| `FACEBOOK_LOGIN_CONFIG_ID` | Optional but recommended. A Facebook Login for Business configuration that issues a **user access token** and includes `pages_show_list` and `pages_read_engagement` |
+| `INSTAGRAM_APP_ID`, `INSTAGRAM_APP_SECRET` | The Instagram app ID and secret shown in the Instagram API setup. These differ from the Facebook ones |
+| `BETTER_AUTH_URL` | The site address. Return addresses are built from it |
+| `CONNECTIONS_ENCRYPTION_KEY` | The same key Square uses |
+| `CRON_SECRET` | Needed for renewals |
+
+Register these addresses in Meta, each after `BETTER_AUTH_URL`:
+
+| Where in Meta | Address |
+| --- | --- |
+| Facebook Login for Business, Valid OAuth Redirect URIs | `/api/workspace/connections/facebook/callback` |
+| Instagram business login, OAuth redirect URIs | `/api/workspace/connections/instagram/callback` |
+| Facebook deauthorize callback and data deletion request URL | `/api/workspace/connections/facebook/remove` |
+| Instagram deauthorize callback and data deletion request URL | `/api/workspace/connections/instagram/remove` |
+| Privacy policy URL | `/privacy` |
+
+Meta expects HTTPS return addresses, so test on a preview deployment with a fixed address. If you turn on Require App Secret, Facebook calls already include `appsecret_proof`.
+
+## Approval
+
+Until Meta approves Advanced Access through App Review, only people with a role on the Meta app can connect. That is enough to test with your own accounts. To serve other bakeries, complete business verification and submit each permission, plus `public_profile`, for Advanced Access.
+
+## Removal requests from Meta
+
+When someone removes DoughForge in their Facebook or Instagram settings, Meta sends a request signed with the app secret. DoughForge checks the signature, deletes that account's connection and keys, and clears the account ID from the connection history. The reply links to `/connection-removed` with a confirmation code. Business details the owner chose to save stay in the bakery until they clear them or ask for deletion.
+
+## Limits
+
+- Connecting happens after a bakery exists. The first setup screen still offers pasting from Facebook.
+- If Instagram refuses the bio and website fields, the import falls back to the name and username.
+- The linked Instagram username on a Facebook Page is optional. If Meta refuses it, the rest of the Page still imports.
+
+## Testing with your own accounts
+
+1. Connect Facebook, cancel once, then connect and confirm the Page name.
+2. Import from Facebook in Business details and compare the details and hours with the Page.
+3. Do the same with an Instagram business or creator account, and check the bio and website come through.
+4. Disconnect Facebook and check DoughForge is gone from Apps and websites in Facebook settings.
+5. Connect again, then remove DoughForge from Facebook's settings. The Connections page should show it as not connected.
+
+## Code and tests
+
+- `lib/connections/meta.ts`: settings and Meta calls, Graph API v27.0.
+- `lib/connections/metaRoutes.ts` and `app/api/workspace/connections/{facebook,instagram}/`.
+- `components/workspace/MetaConnection.tsx`, `components/workspace/BusinessSettingsForm.tsx`.
+- `lib/business-settings/importProfile.ts` and `providerListings.ts`.
+- `tests/stores/meta-connections.test.ts`.

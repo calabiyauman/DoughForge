@@ -1,12 +1,14 @@
 import type { SealedTokens, Tokens } from './vault'
 
-export type ProviderId = 'square'
+export type ProviderId = 'square' | 'facebook' | 'instagram'
 export type ConnectionEnvironment = 'sandbox' | 'production'
 export type ConnectionStatus = 'pending' | 'active' | 'needs-reconnecting' | 'disconnecting'
 
 export function providerName(provider: ProviderId): string {
   switch (provider) {
     case 'square': return 'Square'
+    case 'facebook': return 'Facebook'
+    case 'instagram': return 'Instagram'
     default: {
       const exhaustive: never = provider
       return exhaustive
@@ -80,6 +82,8 @@ export interface ConnectionAudit {
 export interface TokenGrant extends Tokens {
   accountId: string
   expiresAt: Date
+  // When the provider says what was granted only while exchanging the code.
+  scopes?: string[]
 }
 
 export interface OAuthProvider {

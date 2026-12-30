@@ -29,9 +29,9 @@ test('filling in a sample bakery during setup uses the made-up demo bakery', () 
   assert.doesNotMatch(form, /pilotFixture/)
 })
 
-test('pages that help write posts say Facebook and Instagram aren’t connected', () => {
+test('pages that help write posts say DoughForge doesn’t post to Facebook or Instagram', () => {
   for (const file of ['app/page.tsx', 'components/demo/DemoSection.tsx', 'app/workspace/campaigns/page.tsx']) {
-    assert.match(read(file), /Facebook and Instagram aren’t connected/, file)
+    assert.match(read(file), /DoughForge doesn’t post to Facebook or Instagram/, file)
   }
 })
 

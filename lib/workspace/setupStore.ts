@@ -47,14 +47,14 @@ async function view(db: Db, bakeryId: string, doc: Tenant): Promise<SetupView> {
   if (values.phone || values.email || values.address || values.contact) detected.push('details')
   const topics = doc.bakerySpecialties?.preferences
   if (topics?.categories?.length || topics?.items?.length) detected.push('specialties')
-  const [catalog, sales, square] = await Promise.all([
+  const [catalog, sales, connections] = await Promise.all([
     db.collection('catalog').findOne({ bakeryId }, { projection: { _id: 1 } }),
     db.collection('sales').findOne({ bakeryId }, { projection: { _id: 1 } }),
-    bakeryConnections().then(connections => connections.store.get(bakeryId, 'square', 'live')).catch(() => null),
+    bakeryConnections().then(all => all.store.list(bakeryId)).catch(() => []),
   ])
   if (catalog) detected.push('products')
   if (sales) detected.push('sales')
-  if (square) detected.push('connections')
+  if (connections.some(record => record.status !== 'pending')) detected.push('connections')
   return setupView(clean(doc.setupGuide), detected)
 }
 

@@ -3,7 +3,8 @@ import BakerySpecialties from '@/components/bakery-specialties/BakerySpecialties
 import { GoogleListing } from '@/components/google-places/GoogleListing'
 import { placesEnabled } from '@/lib/google-places/client'
 import { placeLinks } from '@/lib/google-places/store'
-import { BusinessSettingsForm, type SquareStatus } from '@/components/workspace/BusinessSettingsForm'
+import { BusinessSettingsForm, type MetaStatus, type SquareStatus } from '@/components/workspace/BusinessSettingsForm'
+import { META_IDS } from '@/lib/connections/meta'
 import { StartSetup } from '@/components/workspace/setup/StartSetup'
 import { setupWaiting } from '@/lib/workspace/setupStore'
 import { loadSettings } from '@/lib/business-settings/service'
@@ -31,6 +32,22 @@ async function squareStatus(actor: WorkspaceActor, bakeryId: string): Promise<Sq
   }
 }
 
+// Only the ones set up here. The rest keep their “coming after approval” card.
+async function metaStatuses(actor: WorkspaceActor, bakeryId: string): Promise<MetaStatus[]> {
+  try {
+    const connections = await bakeryConnections()
+    if (!connections.vault) return []
+    const store = await getMongoWorkspaceStore()
+    return await Promise.all(META_IDS.filter(provider => connections.providers[provider]).map(async provider => {
+      const { state, canManage, environment } = await viewConnection(store, connections, actor, provider, bakeryId)
+      return { provider, state, canManage, environment }
+    }))
+  } catch {
+    console.error('The Facebook and Instagram status could not be read for business settings.')
+    return []
+  }
+}
+
 export default async function BusinessSettingsPage() {
   if (!isWorkspaceConfigured()) return null
   const actor = await getWorkspaceActor()
@@ -50,14 +67,16 @@ export default async function BusinessSettingsPage() {
   const linked = places && !!(await placeLinks(await getMongoDb()).read(initial.bakeryId).catch(() => null))
   const [location] = places ? await (await getMongoWorkspaceStore()).listLocations(initial.bakeryId).catch(() => []) : []
   const search = [initial.profile.values.name, location && `${location.city} ${location.region}`].filter(Boolean).join(', ')
+  const meta = await metaStatuses(actor, initial.bakeryId)
+  const from = meta.length ? 'your website or a connected account' : 'your website or Square'
   return (
     <main id="main-content">
       <h1>Business details</h1>
-      <p>Your name, address, contact details and links in one place. Bring them in from your website or Square, or type them. Saving here doesn’t change your shop or site.</p>
+      <p>Your name, address, contact details and links in one place. Bring them in from {from}, or type them. Saving here doesn’t change your shop or site.</p>
       <p><a href="#bakery-specialties">Specialties and topics ↓</a></p>
       {await setupWaiting(await getMongoWorkspaceStore(), actor).catch(() => null) ? null : <StartSetup />}
       {places ? <GoogleListing bakeryId={initial.bakeryId} linked={linked} search={search} /> : null}
-      <BusinessSettingsForm initial={initial} square={await squareStatus(actor, initial.bakeryId)} places={places} />
+      <BusinessSettingsForm initial={initial} square={await squareStatus(actor, initial.bakeryId)} places={places} meta={meta} />
       <BakerySpecialties bakeryId={initial.bakeryId} />
     </main>
   )

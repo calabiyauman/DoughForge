@@ -18,7 +18,7 @@ export default async function CampaignsPage() {
   return (
     <main id="main-content">
       <h1>Campaigns</h1>
-      <p>Write posts and emails, and pick a day for each. Facebook and Instagram aren’t connected, so when it’s time, copy the text and post it yourself.{canApprove ? '' : ' An owner or manager approves each draft.'}</p>
+      <p>Write posts and emails, and pick a day for each. DoughForge doesn’t post to Facebook or Instagram, so when it’s time, copy the text and post it yourself.{canApprove ? '' : ' An owner or manager approves each draft.'}</p>
       {roleAllows(role, 'update-bakery') ? <StudioImport bakeryId={bakery.id} hasLogo={!!bakery.logoId} campaigns={campaigns} ideas={ideas} /> : null}
       <div className="card">
         <WorkspaceCampaignForm

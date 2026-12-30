@@ -25,7 +25,7 @@ export default function PrivacyPage() {
         <li>Your account: name, email, a protected form of your password, and sign-in sessions, which can include an IP address and browser details.</li>
         <li>Your bakery: profile, business contact details, locations, products, photos and who added them, a picture or logo, campaigns and the days you plan them for, saved ideas, recipes, stock records and team roles.</li>
         <li>Your sales: item name, quantity, amount and date from files you import. Columns recognized as customer, staff or payment details can’t be imported.</li>
-        <li>Details from your bakery’s public website, or from a connected Square account, when you ask us to import them. We show you what we found and save it only after you choose to. We don’t keep a copy of the web pages.</li>
+        <li>Details from your bakery’s public website, or from a connected Square, Facebook or Instagram account, when you ask us to import them. We show you what we found and save it only after you choose to. We don’t keep a copy of the web pages.</li>
         <li>Notes you choose to import from another AI tool, including excerpts of those conversations.</li>
         <li>Your chats with the assistant, including the product plans and the newest images it made in each chat, so you can come back to them. They’re private to you: your bakery’s owner, your team and DoughForge’s admin pages can’t open them. You can delete one or all of them at any time, and they aren’t included in the bakery’s backup file.</li>
         <li>A history of the assistant’s proposed changes and what you decided. It has no chat text or customer details.</li>
@@ -68,7 +68,7 @@ export default function PrivacyPage() {
           <tr><th scope="row">Stripe</th><td>Takes plan and credit-pack payments when a bakery owner checks out. It receives the bakery owner’s email and payment details. We store payment IDs, not card numbers.</td></tr>
           <tr><th scope="row">OpenAI</th><td>Answers assistant messages, creates images, and creates recipe and shape drafts. It receives what you type, the last few messages of that chat, any image you attach to a recipe draft, and the bakery records needed to answer, which can include customer names on orders. When the assistant researches a product or a question, OpenAI can search the web with that topic and your bakery’s city and state. We don’t send it customer emails, phone numbers, addresses or order notes from your records. We ask OpenAI not to store these requests for later retrieval.</td></tr>
           <tr><th scope="row">Resend</th><td>Delivers order emails, only when they are turned on and a staff member chooses to send one. It receives the customer’s email address and the message. It also delivers password reset emails, and receives your account’s email address and the reset link. For early access, it delivers our confirmation, which has a link for booking a demo. For demos, it delivers our emails to you and to us, which hold the time and the details you gave.</td></tr>
-          <tr><th scope="row">Meta</th><td>Optional advertising measurement on the DoughForge landing page, only after you allow it.</td></tr>
+          <tr><th scope="row">Meta</th><td>Optional advertising measurement on the DoughForge landing page, only after you allow it. If a bakery owner connects Facebook or Instagram, Meta shares the business details the owner chooses to import.</td></tr>
           <tr><th scope="row">Google Maps</th><td>Suggests street addresses and shows a bakery’s Google Maps listing. It receives the address or bakery search you type and the ID of a listing you choose.</td></tr>
           <tr><th scope="row">Square</th><td>If a bakery owner connects an account, Square shares the sales and business details the owner chooses to import.</td></tr>
         </tbody>
@@ -80,7 +80,9 @@ export default function PrivacyPage() {
       <ul>
         <li>We store the account’s ID and name, the permissions granted, who connected it, and access keys. The keys are encrypted and are never shown to anyone or sent to the assistant.</li>
         <li>For Square, we ask for read-only access to orders and business details. We save the item, quantity, amount and date of each sale, and any business details you choose to import. Square can send customer and payment details along with an order. We discard them.</li>
-        <li>Disconnecting deletes our copy of the keys and asks the other service to cancel our access. If that request fails, we tell you so you can remove access there. Sales you already imported stay in your workspace.</li>
+        <li>For Facebook, we ask for read-only access to the Pages you manage and their business details, such as the name, description, contact details, address and hours. For Instagram, we ask for read-only access to your professional profile’s name, username, bio and website. We save these details only if you choose to import them. We don’t read your posts or messages, and we can’t post for you.</li>
+        <li>Disconnecting deletes our copy of the keys and asks the other service to cancel our access. If that request fails, or the service doesn’t offer it, we tell you so you can remove access there. Sales and business details you already imported stay in your workspace.</li>
+        <li>If you remove DoughForge in your Facebook or Instagram settings, we delete that connection and its access keys.</li>
       </ul>
 
       <h2 id="google">Google user data</h2>
@@ -111,6 +113,7 @@ export default function PrivacyPage() {
       <h2 id="delete">Deleting your data</h2>
       <ul>
         <li><strong>A bakery:</strong> its owner can download a copy and delete the bakery from <a href="/workspace/settings/backup">Backup and deletion</a> in its settings. This removes its records, team roles and everyone’s assistant chats, and asks any connected service to cancel our access.</li>
+        <li><strong>A Facebook or Instagram connection:</strong> disconnect it on the Connections page, or remove DoughForge in your Facebook or Instagram settings. To delete business details you imported, clear them in Business details or email us.</li>
         <li><strong>Your assistant chats:</strong> delete one, or all of them, from Your chats in the workspace. If you leave a bakery, you can no longer open the chats you had there. Email us to have them deleted sooner.</li>
         <li><strong>Your sign-in account:</strong> deleting a bakery doesn’t delete it. Email us to have it removed.</li>
         <li><strong>An early access request, demo or invite:</strong> email us from the address we have for you and we will delete it.</li>

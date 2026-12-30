@@ -3,7 +3,7 @@ export const SETUP_STEPS = [
   { id: 'profile', title: 'Bakery profile', text: 'Your name, locations, hours and goals.', href: '/workspace/onboarding' },
   { id: 'details', title: 'Business and contact details', text: 'Import your listing or type your phone, email and address.', href: '/workspace/settings' },
   { id: 'specialties', title: 'Specialties and topics', text: 'What you’re known for, and the trends you want to follow.', href: '/workspace/settings#bakery-specialties' },
-  { id: 'connections', title: 'Connections', text: 'Connect Square or see how to bring in your other tools.', href: '/workspace/connections' },
+  { id: 'connections', title: 'Connections', text: 'Connect Square, Facebook or Instagram, or see how to bring in your other tools.', href: '/workspace/connections' },
   { id: 'products', title: 'Products', text: 'Add what you sell, or pick a trending idea.', href: '/workspace/products' },
   { id: 'sales', title: 'Sales history', text: 'Import sales from your register or a spreadsheet.', href: '/workspace/sales/import' },
 ] as const

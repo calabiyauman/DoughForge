@@ -6,7 +6,7 @@ PR #11 refreshed the cream and coral sourdough mark in `public/brand/doughforge-
 
 The landing page can load Meta Pixel `1676988853678523` only on the production hosts `doughforge.com` and `www.doughforge.com`, and only after the visitor allows ad measurement. It records PageView, SignupClick, and Lead after an accepted early-access response. Form fields are not sent to Meta. The ad-measurement choice is stored in the browser and is separate from marketing-email consent. Preview hosts do not load the pixel. The prompt on the home page says ad measurement stays off unless the visitor allows it, and it does not name the ad platform. Privacy wording on `/privacy` still describes what is sent if the visitor allows it.
 
-The home page still links to `/demo`, `/shop`, `/cutter` and `/about`. The hero button says **Try the workspace demo**. Campaign copy still says Facebook and Instagram aren’t connected. The marketing page has no chat.
+The home page still links to `/demo`, `/shop`, `/cutter` and `/about`. The hero button says **Try the workspace demo**. Campaign copy says DoughForge doesn’t post to Facebook or Instagram. The marketing page has no chat.
 
 ## December 26, 2026 — Public home page
 
@@ -38,7 +38,7 @@ The public pages are written for visitors. Privacy no longer describes Google ac
 The shared footer links to `/privacy` and `/terms` on every page that uses it, including the home page.
 
 - Both pages stay hidden from search engines until nothing is missing from `LEGAL` in `lib/legal.ts`: a business name with `businessNameApproved: true` (only once the state has approved it), a contact email, an effective date, and `reviewed: true` (only once a lawyer has read both pages). The contact email shows as soon as it is valid. The pages do not show a draft banner.
-- The page says Facebook and Instagram aren't connected and posts are copied and shared by hand. It names Wikipedia and Mastodon as the trend sources. Change this only when a connection really works.
+- The page says DoughForge doesn't post to Facebook or Instagram and posts are copied and shared by hand. It names Wikipedia and Mastodon as the trend sources. Change this only when a connection really works.
 - The privacy page describes what the code does. Change it together with any new stored data, outside service or retention period. Assistant and analytics periods are read from the code.
 - Google's section says DoughForge does not connect to Google accounts. Update that section, and check it against Google's current rules, before offering a Google connection.
 - Data deletion is at `/privacy#delete`. There is no self-serve way to delete a sign-in account, so the page asks people to email. Someone has to handle those requests.

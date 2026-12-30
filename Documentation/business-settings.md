@@ -2,7 +2,7 @@
 
 Added December 26, 2026. One-click import added December 27, 2026. This is the bakery's own listing, not a customer database.
 
-**Status:** website and Square import are built and tested against invented sites and an invented Square. Neither has run against a real bakery's website, a real Square account or MongoDB. Google, Facebook and Instagram wait for platform approval.
+**Status:** website and Square import are built and tested against invented sites and an invented Square. Neither has run against a real bakery's website, a real Square account or MongoDB. Facebook and Instagram import is built the same way and still needs Meta's approval for other businesses. Google waits for platform approval.
 
 ## Where to edit
 
@@ -41,7 +41,7 @@ On the review screen:
 | Bakery website | Name, description, phone, email, address, hours, order link, social links | Workspace only, owners and managers |
 | Square | Name, phone, email, website, address, hours, description, social links. Asks which location if there are several | Needs a [connected account](bakery-connections.md) |
 | Google Business Profile | | “Coming after approval”, no button. `googleListing` is written and tested |
-| Facebook and Instagram | | “Coming after approval”, no button. `facebookListing` is written and tested |
+| Facebook and Instagram | Page or profile details from a connected account | Each has its own card once [set up](facebook-instagram-connections.md). Otherwise “Coming after approval”, no button |
 | Other ways to import | Pasted text, or one file up to 128 KB | Works everywhere, read in the browser |
 
 Google's Places and Maps services aren't used, because their policy forbids saving names, addresses, phones and hours. No social platform is read automatically. An address on one is saved as a link only.

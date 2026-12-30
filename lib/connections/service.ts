@@ -6,6 +6,7 @@ import { killSwitchMessage } from '@/lib/workspace/killSwitch'
 import { resolveMembership } from '@/lib/workspace/service'
 import type { WorkspaceStore } from '@/lib/workspace/store'
 import type { Membership, WorkspaceActor } from '@/lib/workspace/types'
+import type { Meta, MetaId } from './meta'
 import type { Square } from './square'
 import { connectionKey, type ConnectionStore } from './store'
 import {
@@ -26,7 +27,7 @@ export interface Connections {
   store: ConnectionStore
   vault: TokenVault | null
   // Null unless the provider is implemented and fully configured.
-  providers: { square: Square | null }
+  providers: { square: Square | null; facebook?: Meta | null; instagram?: Meta | null }
   // Kill switch. Stops connecting, syncing and renewing. Disconnecting always works.
   paused: boolean
 }
@@ -112,7 +113,7 @@ async function readAccount(service: OAuthProvider, grant: TokenGrant) {
     const account = await service.account(grant.accessToken)
     if (account.id !== grant.accountId || !account.name.trim()) throw new ProviderError('unexpected', 'account')
     // Square describes this check only for production. Without an answer, what we asked for is recorded.
-    const scopes = await service.grantedScopes(grant.accessToken).catch(ignore) ?? [...service.scopes]
+    const scopes = grant.scopes ?? await service.grantedScopes(grant.accessToken).catch(ignore) ?? [...service.scopes]
     if (!service.scopes.every(scope => scopes.includes(scope))) throw new ProviderError('rejected', 'permissions')
     return { account, scopes }
   } catch (error) {
@@ -227,7 +228,7 @@ export async function cancelConnection(
 // uses, only loses its own access token: ending the whole authorization would also
 // break the connection that is working.
 async function endAccess({ store, vault, providers }: Connections, record: ConnectionRecord): Promise<boolean> {
-  const service: OAuthProvider | null = providers[record.provider]
+  const service: OAuthProvider | null | undefined = providers[record.provider]
   if (!service || service.environment !== record.environment) return false
   const owner = await store.accountOwner(record)
   try {
@@ -254,7 +255,7 @@ async function closeConnections(connections: Connections, bakeryId: string, user
     await audited(connections, record, 'disconnect', userId, async () => {
       // Stops syncs and any renewal in progress. If the rest is interrupted, it can be repeated.
       if (record.status !== 'pending') await store.update(record, { status: 'disconnecting', lockId: '', lockedUntil: new Date(0) })
-      const covered = record.status === 'pending' && live.some(entry => entry.accountId === record.accountId && entry.environment === record.environment)
+      const covered = record.status === 'pending' && live.some(entry => entry.provider === record.provider && entry.accountId === record.accountId && entry.environment === record.environment)
       const revoked = covered || await endAccess(connections, record)
       if (!revoked) notRevoked.push(record)
       if (record.status !== 'pending') await store.releaseAccount(record, bakeryId)
@@ -277,6 +278,27 @@ export async function disconnect(
 // Returns the services that did not confirm access has ended.
 export async function closeBakeryConnections(connections: Connections, bakeryId: string, userId: string): Promise<string[]> {
   return [...new Set((await closeConnections(connections, bakeryId, userId)).map(record => providerName(record.provider)))]
+}
+
+// Meta asks for this when someone removes DoughForge from their Facebook or Instagram settings.
+// The caller has already checked Meta’s signature.
+export async function removeMetaAccount(connections: Connections, provider: MetaId, accountId: string): Promise<number> {
+  const { store } = connections
+  const records = await store.forAccount(provider, accountId)
+  for (const record of records) {
+    await audited(connections, record, 'disconnect', null, async () => {
+      await store.releaseAccount(record, record.bakeryId)
+      await store.remove(record)
+      return { value: undefined, detail: { revoked: true } }
+    })
+  }
+  await store.forgetAccount(provider, accountId)
+  return records.length
+}
+
+// Facebook can’t renew a sign-in, so once it has run out the owner has to connect again.
+function ranOut(record: ConnectionRecord): boolean {
+  return record.provider !== 'square' && record.expiresAt.getTime() <= Date.now()
 }
 
 // ---- Using a connection ----
@@ -329,7 +351,7 @@ export async function liveConnection(connections: Connections, bakeryId: string,
   const record = await connections.store.get(bakeryId, provider, 'live')
   if (!record || record.status === 'disconnecting') throw new WorkspaceNotFoundError(`${providerName(provider)} isn’t connected.`)
   // Tokens from one environment are never sent to the other.
-  if (record.status !== 'active' || record.environment !== service.environment) throw needsReconnecting(provider)
+  if (record.status !== 'active' || record.environment !== service.environment || ranOut(record)) throw needsReconnecting(provider)
   return record
 }
 
@@ -378,7 +400,8 @@ export async function renewDueConnections(connections: Connections, budgetMs = 4
   for (const record of await store.abandoned(new Date(started - CONFIRM_LIFETIME))) {
     if (Date.now() - started > budgetMs) break
     // Keep it for another try if access could not be ended. MongoDB removes it after two days.
-    if (await endAccess(connections, record) && await store.remove(record)) result.abandonedRemoved += 1
+    // Instagram never confirms, so its unused access is simply dropped.
+    if ((await endAccess(connections, record) || record.provider === 'instagram') && await store.remove(record)) result.abandonedRemoved += 1
   }
   for (const record of await store.due(new Date(started - RENEW_AFTER), new Date(started))) {
     if (Date.now() - started > budgetMs || !connections.providers[record.provider]) { result.remaining += 1; continue }
@@ -435,7 +458,7 @@ export async function viewConnection(
     if (pending) return 'confirm'
     if (!live) return 'not-connected'
     if (live.status === 'disconnecting') return 'disconnecting'
-    return live.status === 'active' && live.environment === service.environment ? 'connected' : 'needs-reconnecting'
+    return live.status === 'active' && live.environment === service.environment && !ranOut(live) ? 'connected' : 'needs-reconnecting'
   }
 
   return {

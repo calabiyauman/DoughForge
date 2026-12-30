@@ -1,12 +1,13 @@
+import type { MetaId } from '@/lib/connections/meta'
 import { liveConnection, requireConnectionRole, withAccess, type Connections } from '@/lib/connections/service'
 import { assertMembershipAction } from '@/lib/workspace/authorization'
-import { WorkspaceAuthError, WorkspaceForbiddenError, WorkspaceValidationError } from '@/lib/workspace/errors'
+import { WorkspaceAuthError, WorkspaceError, WorkspaceForbiddenError, WorkspaceValidationError } from '@/lib/workspace/errors'
 import { assertKillSwitchOpen } from '@/lib/workspace/killSwitch'
 import type { WorkspaceStore } from '@/lib/workspace/store'
 import type { WorkspaceActor } from '@/lib/workspace/types'
 import { countImport, type ImportLimits } from './importLimits'
 import type { ImportChoice } from './listing'
-import { squareListing } from './providerListings'
+import { facebookListing, instagramListing, squareListing } from './providerListings'
 import type { Network } from './publicFetch'
 import { resolveBakery } from './service'
 import { importWebsite, parseWebsiteAddress } from './website'
@@ -18,7 +19,7 @@ export interface ImportServices {
   connections: () => Promise<Connections>
 }
 
-const SOURCES = ['website', 'square'] as const
+const SOURCES = ['website', 'square', 'facebook', 'instagram'] as const
 type Source = (typeof SOURCES)[number]
 
 async function importSquare({ store, connections }: ImportServices, actor: WorkspaceActor, bakeryId: string): Promise<ImportChoice[]> {
@@ -33,6 +34,17 @@ async function importSquare({ store, connections }: ImportServices, actor: Works
     const fallback = locations.some(location => !location.businessName) ? (await service.account(token)).name : ''
     return locations.map(location => squareListing({ ...location, businessName: location.businessName || fallback }))
   })
+}
+
+async function importMeta({ store, connections }: ImportServices, actor: WorkspaceActor, bakeryId: string, provider: MetaId): Promise<ImportChoice[]> {
+  await requireConnectionRole(store, actor, bakeryId, 'sync-connections')
+  const all = await connections()
+  const record = await liveConnection(all, bakeryId, provider)
+  const profiles = await withAccess(all, record, actor.userId, async token => all.providers[provider]?.profiles(token) ?? [])
+  if (!profiles.length && provider === 'facebook') {
+    throw new WorkspaceError(404, 'no_facebook_page', 'We didn’t find a Facebook Page on this account. Reconnect Facebook and choose your bakery’s Page.')
+  }
+  return profiles.map(provider === 'facebook' ? facebookListing : instagramListing)
 }
 
 // Finds details to review. It never writes to the bakery: saving is a separate request, with its own revision check.
@@ -52,6 +64,8 @@ export async function importProfile(services: ImportServices, actor: WorkspaceAc
   switch (source) {
     case 'website': return { choices: [await importWebsite(services.network, address)] }
     case 'square': return { choices: await importSquare(services, actor, bakery.id) }
+    case 'facebook':
+    case 'instagram': return { choices: await importMeta(services, actor, bakery.id, source) }
     default: {
       const exhaustive: never = source
       return exhaustive

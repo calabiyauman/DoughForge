@@ -1,5 +1,6 @@
 import { isKillSwitchSurfaceDisabled } from '@/lib/workspace/killSwitch'
 import { getMongoDb } from '@/lib/workspace/mongo'
+import { facebookOAuth, instagramOAuth, metaConfig } from './meta'
 import type { Connections } from './service'
 import { squareConfig, squareOAuth } from './square'
 import { squareReads } from './squareReads'
@@ -12,7 +13,9 @@ export async function bakeryConnections(): Promise<Connections> {
   const db = await getMongoDb()
   const config = squareConfig()
   const vault = tokenVault()
-  if (config && vault) {
+  const facebook = metaConfig('facebook')
+  const instagram = metaConfig('instagram')
+  if ((config || facebook || instagram) && vault) {
     ready ??= ensureConnectionIndexes(db).catch(error => {
       ready = undefined
       throw error
@@ -22,7 +25,11 @@ export async function bakeryConnections(): Promise<Connections> {
   return {
     store: connectionStore(db),
     vault,
-    providers: { square: config && { ...squareOAuth(config), ...squareReads(config) } },
+    providers: {
+      square: config && { ...squareOAuth(config), ...squareReads(config) },
+      facebook: facebook && facebookOAuth(facebook),
+      instagram: instagram && instagramOAuth(instagram),
+    },
     paused: isKillSwitchSurfaceDisabled('connections'),
   }
 }

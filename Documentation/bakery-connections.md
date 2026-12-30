@@ -8,7 +8,8 @@
 | --- | --- |
 | Square | A Connect button once setup is complete, labelled as a test in the sandbox. Otherwise “Not available yet” and the CSV upload |
 | Toast | No button. Toast restaurants add approved partners inside Toast Web, and DoughForge isn't one. Links to the Product mix upload |
-| Google Business Profile, Facebook, Instagram | “Not available yet” and the manual way to do it |
+| Facebook, Instagram | A Connect button once setup is complete. Otherwise “Not available yet”. See [Facebook and Instagram connections](facebook-instagram-connections.md) |
+| Google Business Profile | “Not available yet” and the manual way to do it |
 
 Names are plain text. No logos are used, because the brand rules haven't been checked.
 

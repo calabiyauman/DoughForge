@@ -26,10 +26,11 @@ const OTHERS = [
 type Page = (typeof OTHERS)[number]['page']
 
 // links: where each page is. Leave one out to hide its link.
-export function OtherConnections({ links }: { links: Partial<Record<Page, string>> }) {
+// hidden: names that have a real connection card on this page.
+export function OtherConnections({ links, hidden = [] }: { links: Partial<Record<Page, string>>; hidden?: readonly string[] }) {
   return (
     <>
-      {OTHERS.map(({ name, status, text, page, link }) => (
+      {OTHERS.filter(({ name }) => !hidden.includes(name)).map(({ name, status, text, page, link }) => (
         <section className="card" key={name} aria-label={name}>
           <h2>{name}</h2>
           <p><strong>{status}</strong></p>

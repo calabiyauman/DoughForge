@@ -60,7 +60,7 @@ test('owners and managers can import. Employees, strangers and other bakeries ca
   await assert.rejects(importProfile(services, null, website), { status: 401 })
   await assert.rejects(run({ ...website, ownSite: undefined }), WorkspaceValidationError)
   await assert.rejects(run({ ...website, ownSite: 'yes' }), WorkspaceValidationError)
-  await assert.rejects(run({ source: 'facebook' }), WorkspaceValidationError)
+  await assert.rejects(run({ source: 'tiktok' }), WorkspaceValidationError)
   await assert.rejects(run({ source: 'google' }), WorkspaceValidationError)
   assert.equal(web.visited.length, 0)
 })

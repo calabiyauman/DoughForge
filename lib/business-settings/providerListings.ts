@@ -31,11 +31,6 @@ function secure(link: string): string {
   return link.replace(/^http:\/\//i, 'https://')
 }
 
-// ---- Not connected yet ----
-//
-// Google and Meta have to approve DoughForge before anyone can sign in to them here. These
-// two functions are ready for that day and are only used by tests until then.
-
 // The parser is the one already used for pasted text, so both give the same result.
 function structured(data: Shape, add: Add, from: string) {
   readStructured(data, (key, value) => {
@@ -43,6 +38,7 @@ function structured(data: Shape, add: Add, from: string) {
   })
 }
 
+// Not connected yet. Google has to approve DoughForge before anyone can sign in to it here.
 /** @param location A Location from Google's Business Information service, version 1. */
 export function googleListing(location: unknown): ImportChoice {
   const { title, phoneNumbers, categories, storefrontAddress, websiteUri, regularHours, serviceArea, metadata, profile, serviceItems } = object(location)
@@ -75,6 +71,19 @@ export function facebookListing(page: unknown): ImportChoice {
   // People often list several addresses in this one box.
   for (const address of text(website).split(/[\s,]+/).slice(0, 5)) add('website', secure(address), name)
   const handle = text(object(instagram).username)
+  if (handle) add('instagram', `@${handle}`, name)
+  return { name, found: results(), notes: [] }
+}
+
+/** @param profile An Instagram professional account. */
+export function instagramListing(profile: unknown): ImportChoice {
+  const { name: title, username, biography, website } = object(profile)
+  const handle = text(username)
+  const name = handle ? `@${handle}` : text(title) || 'Instagram'
+  const { add, results } = listing('Instagram')
+  add('name', text(title), name)
+  add('about', text(biography), name)
+  add('website', secure(text(website)), name)
   if (handle) add('instagram', `@${handle}`, name)
   return { name, found: results(), notes: [] }
 }

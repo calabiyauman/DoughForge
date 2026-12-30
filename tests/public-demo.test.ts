@@ -254,8 +254,12 @@ test('the signed-in workspace still needs an account and knows nothing about the
   assert.match(read('middleware.ts'), /\/workspace/)
   // Health reports whether the service is up and holds no bakery data.
   for (const file of all.filter((name) => /^app\/api\/workspace\/(?!health\/).*route\.ts$/.test(name))) {
-    assert.match(read(file), /requireWorkspaceActor\(|requireWorkspaceSession\(|getWorkspaceActor\(|assistantRequest\(/, file)
+    // Meta calls the removal routes itself, signed with the app secret.
+    assert.match(read(file), /requireWorkspaceActor\(|requireWorkspaceSession\(|getWorkspaceActor\(|assistantRequest\(|meta(?:Actions|Callback|Removal)\(/, file)
   }
+  const meta = read('lib/connections/metaRoutes.ts')
+  assert.equal(meta.match(/await requireWorkspaceSession\(\)/g)?.length, 2)
+  assert.match(meta, /signedMetaUser\(/)
 })
 
 test('the demo has the real menu, tabs and page names', () => {

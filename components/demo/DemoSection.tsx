@@ -97,7 +97,7 @@ export function DemoSection({ section, query, demo: { world, view, assistant }, 
     </>
     case 'campaigns': return <>
       <Heading>Campaigns</Heading>
-      <p>Write posts and emails, and pick a day for each. Facebook and Instagram aren’t connected, so when it’s time, copy the text and post it yourself.</p>
+      <p>Write posts and emails, and pick a day for each. DoughForge doesn’t post to Facebook or Instagram, so when it’s time, copy the text and post it yourself.</p>
       <div className="card">
         <WorkspaceCampaignForm
           campaigns={campaigns} catalog={catalog} photos={photos} bakery={bakery.name} today={today} userId={DEMO_ACTOR.userId}

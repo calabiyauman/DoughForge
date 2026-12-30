@@ -19,6 +19,7 @@ export async function ensureConnectionIndexes(db: Db) {
   await Promise.all([
     ...['bakeryConnections', 'connectionStates', 'connectionAccounts', 'connectionAudit'].map(name => db.collection(name).createIndex({ bakeryId: 1 })),
     db.collection('bakeryConnections').createIndex({ status: 1, refreshedAt: 1 }),
+    db.collection('bakeryConnections').createIndex({ provider: 1, accountId: 1 }),
     db.collection('bakeryConnections').createIndex({ purgeAt: 1 }, { expireAfterSeconds: 0 }),
     db.collection('connectionStates').createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 }),
     db.collection('connectionAudit').createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 }),
@@ -43,6 +44,7 @@ export function connectionStore(db: Db) {
 
     get: (bakeryId: string, provider: ProviderId, slot: 'live' | 'pending') => records.findOne({ _id: connectionKey(bakeryId, provider, slot), bakeryId }),
     list: (bakeryId: string) => records.find({ bakeryId }).sort({ _id: 1 }).toArray(),
+    forAccount: (provider: ProviderId, accountId: string) => records.find({ provider, accountId }).toArray(),
     // Includes refused connections until their access runs out, so one bad day on either side can recover.
     due: (refreshedBefore: Date, now: Date) => records.find({
       status: { $in: ['active', 'needs-reconnecting'] }, refreshedAt: { $lt: refreshedBefore }, expiresAt: { $gt: now },
@@ -84,6 +86,9 @@ export function connectionStore(db: Db) {
 
     async openAudit(entry: ConnectionAudit) {
       await audit.insertOne(entry)
+    },
+    async forgetAccount(provider: ProviderId, accountId: string) {
+      await audit.updateMany({ provider, accountId }, { $set: { accountId: '' } })
     },
     async closeAudit({ _id, bakeryId }: ConnectionAudit, outcome: ConnectionAudit['outcome'], detail: ConnectionAudit['detail']) {
       await audit.updateOne({ _id, bakeryId }, { $set: { outcome, detail, updatedAt: new Date() } })

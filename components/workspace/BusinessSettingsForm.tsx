@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from 'react'
 import type { BusinessSettings } from '@/lib/business-settings/store'
+import type { MetaId } from '@/lib/connections/meta'
 import type { ConnectionView } from '@/lib/connections/service'
 import { mountEditor } from '@/public/business-settings/editor.js'
 import { addressSuggestions } from '@/public/google-places/address.js'
@@ -17,23 +18,30 @@ async function send<T>(path: string, method: 'POST' | 'PUT', body: unknown, fall
   return result as T
 }
 
-function squareSource({ state, canManage, environment }: SquareStatus, run: NonNullable<ImportSource['run']>): ImportSource {
-  const title = 'Square'
-  const connections = { href: '/workspace/connections' }
+export type MetaStatus = SquareStatus & { provider: MetaId }
+
+const META_COPY: Record<MetaId, { title: string; text: string }> = {
+  facebook: { title: 'Facebook', text: 'Brings in your name, description, contact details, address, hours and links from your Facebook Page.' },
+  instagram: { title: 'Instagram', text: 'Brings in your name, bio, website and Instagram link from your profile.' },
+}
+
+function connectionSource(
+  { state, canManage, environment }: SquareStatus, run: NonNullable<ImportSource['run']>,
+  title = 'Square', text = 'Brings in your name, contact details, address, hours and links from your connected account.', href = '/workspace/connections',
+): ImportSource {
   switch (state) {
     case 'connected': return {
-      title, ...(environment === 'sandbox' && { badge: 'Test account' }), button: 'Import from Square', busy: 'Reading your Square details…', run,
-      text: 'Brings in your name, contact details, address, hours and links from your connected account.',
+      title, ...(environment === 'sandbox' && { badge: 'Test account' }), button: `Import from ${title}`, busy: `Reading your ${title} details…`, run, text,
     }
     case 'not-connected':
     case 'confirm':
     case 'needs-reconnecting':
     case 'disconnecting': return {
-      title, ...connections, button: canManage ? (state === 'needs-reconnecting' ? 'Reconnect Square' : 'Connect Square') : 'See connections',
-      text: canManage ? 'Connect your account once, then import your details with one click.' : 'The bakery owner needs to connect Square first. Then you can import with one click.',
+      title, href, button: canManage ? `${state === 'needs-reconnecting' ? 'Reconnect' : 'Connect'} ${title}` : 'See connections',
+      text: canManage ? 'Connect your account once, then import your details with one click.' : `The bakery owner needs to connect ${title} first. Then you can import with one click.`,
     }
-    case 'unavailable': return { title, badge: 'Not available yet', text: 'Square isn’t set up in DoughForge yet.' }
-    case 'paused': return { title, badge: 'Paused', text: 'DoughForge has paused Square for now.' }
+    case 'unavailable': return { title, badge: 'Not available yet', text: `${title} isn’t set up in DoughForge yet.` }
+    case 'paused': return { title, badge: 'Paused', text: `DoughForge has paused ${title} for now.` }
     default: {
       const exhaustive: never = state
       return exhaustive
@@ -41,7 +49,11 @@ function squareSource({ state, canManage, environment }: SquareStatus, run: NonN
   }
 }
 
-export function BusinessSettingsForm({ initial, square, places = false }: { initial: BusinessSettings & { bakeryId: string }; square: SquareStatus; places?: boolean }) {
+const NO_META: MetaStatus[] = []
+
+export function BusinessSettingsForm({ initial, square, places = false, meta = NO_META }: {
+  initial: BusinessSettings & { bakeryId: string }; square: SquareStatus; places?: boolean; meta?: MetaStatus[]
+}) {
   const host = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -57,11 +69,23 @@ export function BusinessSettingsForm({ initial, square, places = false }: { init
         confirms: 'By importing, you confirm this is your own bakery’s website.',
         run: address => find({ source: 'website', address, ownSite: true }),
       },
-      squareSource(square, () => find({ source: 'square' })),
-      ...comingSources.map(source => places && source.title === 'Google Business Profile' ? {
-        ...source, href: '#google-listing', button: 'See your Google Maps listing',
-        text: 'Importing from Google Business Profile needs Google’s approval. You can link your Google Maps listing above, or copy your details into “Other ways to import”.',
-      } : source),
+      connectionSource(square, () => find({ source: 'square' })),
+      ...meta.map(status => {
+        const { title, text } = META_COPY[status.provider]
+        return connectionSource(status, () => find({ source: status.provider }), title, text, `/workspace/connections#${status.provider}`)
+      }),
+      ...comingSources.flatMap(source => {
+        if (places && source.title === 'Google Business Profile') return [{
+          ...source, href: '#google-listing', button: 'See your Google Maps listing',
+          text: 'Importing from Google Business Profile needs Google’s approval. You can link your Google Maps listing above, or copy your details into “Other ways to import”.',
+        }]
+        if (meta.length && source.title === 'Facebook and Instagram') {
+          return (Object.keys(META_COPY) as MetaId[]).filter(provider => !meta.some(status => status.provider === provider)).map(provider => ({
+            ...source, title: META_COPY[provider].title, text: 'Meta has to approve DoughForge first. For now, copy your details into “Other ways to import”.',
+          }))
+        }
+        return [source]
+      }),
     ]
     const editor = mountEditor(host.current, initial.profile, async profile => {
       const saved = await send<BusinessSettings>('/api/workspace/settings', 'PUT', { bakeryId, revision, profile }, 'Could not save. Check your connection and try again.')
@@ -81,7 +105,7 @@ export function BusinessSettingsForm({ initial, square, places = false }: { init
       forget()
       window.removeEventListener('beforeunload', warn)
     }
-  }, [initial, square, places])
+  }, [initial, square, places, meta])
 
   return <div ref={host}><p>Loading business settings…</p></div>
 }
