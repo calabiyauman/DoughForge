@@ -1,4 +1,8 @@
 import type { ConsentVersion } from './consent'
+import type { UtmTags } from './utm'
+
+// The same words for a new email and one already on the list, so nobody can check who signed up.
+export const SAVED_MESSAGE = "You're on the list. We'll email you when your spot opens."
 
 // Long enough to reach people before launch and for a good while after it.
 export const RETENTION_MONTHS = 24
@@ -13,6 +17,8 @@ export interface EarlyAccessInput {
   bakeryName: string
   // The marketing wording this person agreed to, or null if they didn't.
   agreedTo: ConsentVersion | null
+  // Campaign tags from the link this person arrived by. Left out when there were none.
+  utm?: UtmTags
 }
 
 export interface MarketingConsent {

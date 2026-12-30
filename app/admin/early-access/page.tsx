@@ -41,7 +41,7 @@ export default async function EarlyAccessAdminPage({ searchParams }: { searchPar
           Emails aren’t verified.
         </p>
       </div>
-      <Search label="Search by email, name or bakery" value={search} />
+      <Search label="Search by email, name, bakery or campaign" value={search} />
       {rows.length === 0 ? <p className="card">{search ? 'Nobody matches that search.' : 'No requests yet.'}</p> : (
         <ul className={styles.list}>
           {rows.slice((page - 1) * PAGE, page * PAGE).map((row) => (
@@ -54,6 +54,7 @@ export default async function EarlyAccessAdminPage({ searchParams }: { searchPar
                 <div><dt>Marketing</dt><dd>{row.marketing}</dd></div>
                 <div><dt>Demo</dt><dd>{row.demo}</dd></div>
                 <div><dt>Invite</dt><dd>{row.invite}</dd></div>
+                <div><dt>Campaign tags</dt><dd>{row.campaign}</dd></div>
                 <div><dt>Deleted after</dt><dd>{showDate(row.expiresAt)}</dd></div>
               </dl>
               <EarlyAccessActions target={row.key} email={row.email} canStop={mayReceiveMarketing(row)} tried={row.welcome !== null} />

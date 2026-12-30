@@ -16,10 +16,10 @@ export type SiteSender = (apiKey: string) => EmailProvider
 const SEND_TIMEOUT = 6_000
 export const siteSender: SiteSender = apiKey => resendProvider(apiKey, fetch, SEND_TIMEOUT)
 
-// Off unless every part is set and valid.
-export function siteEmailConfig(env: Env = process.env) {
+// Off unless every part is set and valid. `fixedFrom` replaces AUTH_EMAIL_FROM for one kind of email.
+export function siteEmailConfig(env: Env = process.env, fixedFrom?: string) {
   const apiKey = env.RESEND_API_KEY?.trim()
-  const from = env.AUTH_EMAIL_FROM?.trim()
+  const from = fixedFrom ?? env.AUTH_EMAIL_FROM?.trim()
   const origin = siteOrigin(env.BETTER_AUTH_URL)
   if (isKillSwitchSurfaceDisabled('email', env) || !apiKey || /\s/.test(apiKey) || !from || !isEmailSender(from) || !origin) return null
   return { apiKey, from, origin }

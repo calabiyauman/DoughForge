@@ -19,15 +19,12 @@ import { openEarlyAccess } from './gate'
 import { HOUR, turnCounter } from './limits'
 import { PRIVATE_HEADERS, readOwnJson, visitorKey } from './request'
 import { createEarlyAccessStore } from './store'
-import type { EarlyAccessStore } from './types'
+import { SAVED_MESSAGE, type EarlyAccessStore } from './types'
 import { unsubscribeKey, unsubscribeLink } from './unsubscribe'
 import { parseEarlyAccess } from './validation'
 import { sendWelcome } from './welcome'
 
 type Env = Record<string, string | undefined>
-
-// The same words for a new email and one already on the list, so nobody can check who signed up.
-const SAVED = 'You’re on the early access list. If you asked before, we kept your first answers.'
 
 const COUNT_DEADLINE_MS = 1_500
 const UNSUBSCRIBES_HOURLY = 30
@@ -77,7 +74,7 @@ export function requestEarlyAccess({ env, contact, store, count, sender = quickS
         wait(afterSavingMs),
       ])
       const demoToken = openDemos(env, contact) ? bookingToken(secret, input) : null
-      return Response.json({ message: SAVED, demoToken }, { headers: PRIVATE_HEADERS })
+      return Response.json({ message: SAVED_MESSAGE, demoToken }, { headers: PRIVATE_HEADERS })
     } catch (error) {
       return workspaceErrorResponse(error)
     }

@@ -2,6 +2,7 @@ import { isEmailAddress } from '@/lib/orderEmail/config'
 import { WorkspaceValidationError } from '@/lib/workspace/errors'
 import { isConsentVersion } from './consent'
 import { TRAP_FIELD, type EarlyAccessInput } from './types'
+import { cleanUtm } from './utm'
 
 export function normalizeEmail(value: unknown): string {
   return typeof value === 'string' ? value.normalize('NFKC').trim().toLowerCase() : ''
@@ -31,5 +32,7 @@ export function parseEarlyAccess(value: unknown): EarlyAccessInput {
   if (issues.length) throw new WorkspaceValidationError(issues)
   // Only an explicit yes to a wording we know counts.
   const agreedTo = record.marketingOptIn === true && isConsentVersion(record.consentVersion) ? record.consentVersion : null
-  return { email, name, bakeryName, agreedTo }
+  // A bad campaign tag never stops someone joining.
+  const utm = cleanUtm(record.utm)
+  return { email, name, bakeryName, agreedTo, ...(utm && { utm }) }
 }

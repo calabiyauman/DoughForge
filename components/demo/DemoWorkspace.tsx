@@ -146,7 +146,7 @@ export function DemoWorkspace({ earlyAccess }: { earlyAccess: EarlyAccessContact
       groups={GROUPS} current={group?.id} bakery="Sample Street Bakery"
       className={styles.demo}
       note="Sample Street Bakery is made up"
-      foot={<><a href="/">About DoughForge</a><a href="#early-access">Get early access</a></>}
+      foot={<><a href="#early-access">Get early access</a><a href="/">About DoughForge</a></>}
       top={
         <div className={styles.bar} role="region" aria-label="Demo controls">
           <div>

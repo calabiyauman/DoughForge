@@ -64,7 +64,7 @@ test('joining sends one short confirmation with nothing the visitor typed', asyn
   assert.equal(emails.length, 1)
   const [email] = emails
   assert.deepEqual([email.to, email.from, email.replyTo, email.subject], [
-    'alex@example.com', 'DoughForge <accounts@example.test>', 'hello@doughforge.com', 'Thank you for joining DoughForge early access',
+    'alex@example.com', 'DoughForge <hello@doughforge.com>', 'hello@doughforge.com', 'Thank you for joining DoughForge early access',
   ])
   assert.equal(email.text, [
     'Hello,',
@@ -78,6 +78,13 @@ test('joining sends one short confirmation with nothing the visitor typed', asyn
   const held = Buffer.from(tokenIn(email).split('.')[0], 'base64url').toString()
   assert.doesNotMatch(email.text + email.html + email.subject + held, /Mallory|Cheap Pills|alex/i)
   assert.equal(welcome('alex@example.com')?.state, 'sent')
+})
+
+test('confirmations come from hello@doughforge.com even without AUTH_EMAIL_FROM', async () => {
+  const { join, env, emails } = setup()
+  delete env.AUTH_EMAIL_FROM
+  await join('alex@example.com')
+  assert.deepEqual(emails.map(({ from }) => from), ['DoughForge <hello@doughforge.com>'])
 })
 
 test('a repeat isn’t sent again until the first link has expired, even when two arrive at once', async () => {
@@ -122,7 +129,7 @@ test('a refused email is tried again next time, and an unconfirmed one after a d
 })
 
 test('with email off or not set up, people still join and can be sent one later', async () => {
-  for (const change of [{ DOUGHFORGE_KILL_SWITCH: 'email' }, { RESEND_API_KEY: '' }, { AUTH_EMAIL_FROM: 'nope' }, { BETTER_AUTH_URL: '' }] as Record<string, string>[]) {
+  for (const change of [{ DOUGHFORGE_KILL_SWITCH: 'email' }, { RESEND_API_KEY: '' }, { RESEND_API_KEY: 'not valid' }, { BETTER_AUTH_URL: '' }] as Record<string, string>[]) {
     const { join, env, emails, people, welcome } = setup()
     Object.assign(env, change)
     assert.equal((await join('alex@example.com')).status, 200, JSON.stringify(change))

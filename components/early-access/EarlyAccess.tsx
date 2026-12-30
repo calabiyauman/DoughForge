@@ -1,11 +1,12 @@
 'use client'
 
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { trackEarlyAccessLead } from '@/components/analytics/LandingMetaPixel'
+import { trackEarlyAccessLead } from '@/components/analytics/landingPixel'
 import { DemoDialog } from '@/components/demo-booking/DemoDialog'
 import { CONSENT_TEXT, CONSENT_VERSION } from '@/lib/earlyAccess/consent'
 import type { EarlyAccessContact } from '@/lib/earlyAccess/contact'
 import { TRAP_FIELD } from '@/lib/earlyAccess/types'
+import { rememberUtm } from '@/lib/earlyAccess/utm'
 import { SignupConfetti } from './SignupConfetti'
 import styles from './early-access.module.css'
 
@@ -20,6 +21,11 @@ export function EarlyAccess({ contact }: { contact: EarlyAccessContact | null })
   const [sending, setSending] = useState(false)
   const [celebrate, setCelebrate] = useState(false)
   const result = useRef<HTMLDivElement>(null)
+  const busy = useRef(false)
+
+  useEffect(() => {
+    if (contact) rememberUtm()
+  }, [contact])
 
   useEffect(() => {
     if (demo !== 'open' && (saved || errors.length)) result.current?.focus()
@@ -35,7 +41,10 @@ export function EarlyAccess({ contact }: { contact: EarlyAccessContact | null })
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (busy.current) return
+    busy.current = true
     const form = new FormData(event.currentTarget)
+    const utm = rememberUtm()
     setErrors([])
     setSending(true)
     try {
@@ -43,7 +52,7 @@ export function EarlyAccess({ contact }: { contact: EarlyAccessContact | null })
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'omit',
-        body: JSON.stringify({ ...Object.fromEntries(form), marketingOptIn: form.get('marketingOptIn') === 'on', consentVersion: CONSENT_VERSION }),
+        body: JSON.stringify({ ...Object.fromEntries(form), marketingOptIn: form.get('marketingOptIn') === 'on', consentVersion: CONSENT_VERSION, ...(utm && { utm }) }),
       })
       const payload = await response.json()
       if (response.ok && typeof payload.message === 'string') {
@@ -55,6 +64,7 @@ export function EarlyAccess({ contact }: { contact: EarlyAccessContact | null })
     } catch {
       setErrors(['We couldn’t confirm that your request was saved. Check your connection and send it again. Sending it twice is fine.'])
     } finally {
+      busy.current = false
       setSending(false)
     }
   }
@@ -64,13 +74,11 @@ export function EarlyAccess({ contact }: { contact: EarlyAccessContact | null })
       <section id="early-access" className={styles.section} aria-labelledby="early-access-title">
         <div>
           <h2 id="early-access-title">Get early access for your bakery</h2>
-          <p>Join the early-access list for a workspace designed to help your bakery discover opportunities, develop products and grow with more informed decisions.</p>
+          <p>Join the list to bring your Messenger and Instagram orders, deposits and pickups into one workspace.</p>
         </div>
         {saved && contact ? (
           <div ref={result} tabIndex={-1} role="status" className={styles.panel}>
-            <h3>Thank you</h3>
-            <p>{saved}</p>
-            <p>We’ll email you when there’s a place for your bakery.</p>
+            <h3>{saved}</h3>
             {/* True for everyone: new, already on the list, or when no email could be sent. */}
             <p>Check your inbox and spam folder for a thank-you email. If there isn’t one, you’re still on the list.</p>
             {demo === 'closed' ? <button type="button" onClick={() => setDemo('open')}>Book a quick demo</button> : null}
@@ -84,10 +92,7 @@ export function EarlyAccess({ contact }: { contact: EarlyAccessContact | null })
               </div>
             ) : null}
             <label>Email<input name="email" type="email" autoComplete="email" maxLength={254} required /></label>
-            <div className={styles.pair}>
-              <label>Your name (optional)<input name="name" autoComplete="name" maxLength={80} /></label>
-              <label>Bakery name (optional)<input name="bakeryName" autoComplete="organization" maxLength={120} /></label>
-            </div>
+            <label>Bakery name (optional)<input name="bakeryName" autoComplete="organization" maxLength={120} /></label>
             <div className={styles.trap} aria-hidden="true">
               <label>Leave this empty<input name={TRAP_FIELD} tabIndex={-1} autoComplete="off" /></label>
             </div>
@@ -105,7 +110,7 @@ export function EarlyAccess({ contact }: { contact: EarlyAccessContact | null })
         )}
       </section>
       <SignupConfetti active={celebrate} />
-      {demo === 'open' && contact ? <DemoDialog token={demoToken} contactEmail={contact.contactEmail} onClose={(finished) => setDemo(finished ? 'finished' : 'closed')} /> : null}
+      {demo === 'open' && contact ? <DemoDialog token={demoToken} note={saved} contactEmail={contact.contactEmail} onClose={(finished) => setDemo(finished ? 'finished' : 'closed')} /> : null}
     </>
   )
 }

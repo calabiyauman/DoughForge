@@ -7,6 +7,7 @@ import { getMongoDb } from '@/lib/workspace/mongo'
 import { isConsentVersion } from './consent'
 import { DAY, HOUR, LIMITS_COLLECTION, retryDuplicate, turnCounter } from './limits'
 import { RETENTION_MONTHS, type EarlyAccessRequest, type EarlyAccessStore, type Welcome } from './types'
+import { cleanUtm } from './utm'
 
 // Site-wide records, not one bakery's, so they aren't in TENANT_COLLECTIONS.
 // Older records have no welcome. Person is the scrambled form of the email, added with the welcome.
@@ -60,17 +61,17 @@ export function createEarlyAccessStore(db: Db, now = () => new Date()): EarlyAcc
       if (await count(`visitor:${visitor}`, HOUR) > VISITOR_HOURLY) return 'visitor-limit'
       return await count('site', DAY) > SITE_DAILY ? 'daily-limit' : 'ok'
     },
-    async save({ email, name, bakeryName, agreedTo }) {
+    async save({ email, name, bakeryName, agreedTo, utm }) {
       const createdAt = now()
       const expiresAt = new Date(createdAt)
       expiresAt.setUTCMonth(expiresAt.getUTCMonth() + RETENTION_MONTHS)
       const consent = agreedTo && { version: agreedTo, at: createdAt }
       // MongoDB can take a minute or more to remove an expired record.
       await requests.deleteOne({ _id: email, expiresAt: { $lt: createdAt } })
-      // Emails aren't verified, so a repeat request must not change the answers already saved.
+      // Emails aren't verified, so a repeat request must not change the answers or campaign tags already saved.
       const saved = await retryDuplicate(() => requests.findOneAndUpdate(
         { _id: email },
-        { $setOnInsert: { name, bakeryName, consent, createdAt, expiresAt } },
+        { $setOnInsert: { name, bakeryName, consent, ...(utm && { utm }), createdAt, expiresAt } },
         { upsert: true, returnDocument: 'after', ...confirmed }
       ))
       if (saved?._id !== email) throw new Error('The early-access request was not stored.')
@@ -114,12 +115,16 @@ export function createEarlyAccessStore(db: Db, now = () => new Date()): EarlyAcc
         optOuts.find({}).toArray(),
       ])
       const stoppedAt = new Map(stopped.map(({ _id, at }) => [_id, at]))
-      return rows.map(({ _id, name, bakeryName, consent, welcome, createdAt, expiresAt }) => ({
-        email: _id, name, bakeryName, createdAt, expiresAt, welcome: welcome ?? null,
-        // Older records have a yes or no with no wording attached. That isn't agreement to this.
-        consent: consent && isConsentVersion(consent.version) ? consent : null,
-        unsubscribedAt: stoppedAt.get(requestKey(_id)) ?? null,
-      }))
+      return rows.map(({ _id, name, bakeryName, consent, utm, welcome, createdAt, expiresAt }) => {
+        const tags = cleanUtm(utm)
+        return {
+          email: _id, name, bakeryName, createdAt, expiresAt, welcome: welcome ?? null,
+          ...(tags && { utm: tags }),
+          // Older records have a yes or no with no wording attached. That isn't agreement to this.
+          consent: consent && isConsentVersion(consent.version) ? consent : null,
+          unsubscribedAt: stoppedAt.get(requestKey(_id)) ?? null,
+        }
+      })
     },
     async remove(email) {
       return (await requests.deleteOne({ _id: email })).deletedCount === 1

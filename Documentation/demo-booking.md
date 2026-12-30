@@ -2,7 +2,7 @@
 
 ## December 27, 2026
 
-After someone joins the early access list, the page thanks them and plays a short confetti burst. Then a window offers them a demo: "Thank you. Want a quick demo?" They pick a day and time or choose **No thanks**. They are already on the list by then, so closing the window loses nothing, and a button lets them open it again. Their thank-you email also has a **Book a demo** link, which opens the same choices at `/book-a-demo` for 30 days. Scheduling is built in and uses no outside booking service.
+After someone joins the early access list, the page confirms it and plays a short confetti burst. Then a window repeats that confirmation and offers them a demo: "Want a quick demo?" They pick a day and time or choose **No thanks**. They are already on the list by then, so closing the window loses nothing, and a button lets them open it again. Their thank-you email also has a **Book a demo** link, which opens the same choices at `/book-a-demo` for 30 days. Scheduling is built in and uses no outside booking service.
 
 ## Setting your hours
 

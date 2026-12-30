@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { adminList } from '../../lib/earlyAccess/adminList'
 import { CONSENT_TEXT, CONSENT_VERSION } from '../../lib/earlyAccess/consent'
 import { EARLY_ACCESS_CONTACT, isContactReady } from '../../lib/earlyAccess/contact'
 import { marketingCsv } from '../../lib/earlyAccess/csv'
@@ -7,7 +8,7 @@ import { isSiteOwner, openEarlyAccess } from '../../lib/earlyAccess/gate'
 import { exportMarketingList, requestEarlyAccess, unsubscribe } from '../../lib/earlyAccess/handlers'
 import { createEarlyAccessStore } from '../../lib/earlyAccess/store'
 import { requestKey } from '../../lib/admin/invites'
-import { mayReceiveMarketing, RETENTION_MONTHS, TRAP_FIELD, type EarlyAccessStore } from '../../lib/earlyAccess/types'
+import { mayReceiveMarketing, RETENTION_MONTHS, SAVED_MESSAGE, TRAP_FIELD, type EarlyAccessStore } from '../../lib/earlyAccess/types'
 import { unsubscribeLink } from '../../lib/earlyAccess/unsubscribe'
 import { parseEarlyAccess } from '../../lib/earlyAccess/validation'
 import { isLegalReady } from '../../lib/legal'
@@ -105,12 +106,38 @@ test('new and repeat emails get the same reply, and a repeat keeps the first ans
   assert.equal(repeat.status, first.status)
   assert.deepEqual([...repeat.headers], [...first.headers])
   const [before, after] = [await first.json(), await repeat.json()]
+  assert.equal(before.message, SAVED_MESSAGE)
   assert.equal(after.message, before.message)
   assert.deepEqual(Object.keys(after), Object.keys(before))
   assert.equal(saved().length, 1)
   assert.equal(saved()[0].name, 'Alex Sample')
   assert.equal(saved()[0].consent, null)
   assert.equal(counted(), 2)
+})
+
+test('campaign tags are cleaned and saved with the first request only', async () => {
+  const { send, saved, store } = setup()
+  const utm = { utm_source: 'facebook', utm_medium: 'paid', utm_campaign: '<spring>', utm_term: 't'.repeat(300), utm_content: '-video' }
+  const kept = { ...utm, utm_campaign: 'spring', utm_term: 't'.repeat(100) }
+  const first = await send(post({ ...answers, marketingOptIn: true, utm: { ...utm, extra: 'x' } }))
+  assert.deepEqual(saved()[0].utm, kept)
+  const repeat = await send(post({ ...answers, utm: { utm_source: 'other' } }))
+  assert.equal((await repeat.json()).message, (await first.json()).message)
+  assert.deepEqual(saved()[0].utm, kept)
+
+  // Unusable tags never stop a signup, and a later visit doesn't add tags to an untagged one.
+  assert.equal((await send(post({ ...answers, email: 'plain@example.com', utm: { utm_source: { $ne: '' } } }))).status, 200)
+  await send(post({ ...answers, email: 'plain@example.com', utm }))
+  assert.ok(!('utm' in saved()[1]))
+
+  const requests = await store.list()
+  const rows = (search: string) => adminList({ requests, states: new Map(), demos: [], timeZone: 'UTC', search, now: new Date() })
+  assert.deepEqual(rows('plain').map(({ campaign }) => campaign), ['None'])
+  assert.match(rows('SPRING')[0].campaign, /^source: facebook · medium: paid · campaign: spring/)
+  assert.match(marketingCsv(requests, () => ''), /"utm_source","utm_medium","utm_campaign","utm_term","utm_content"\r\n.*"facebook","paid","spring","t+","'-video"/)
+
+  await store.remove('alex@example.com')
+  assert.doesNotMatch(JSON.stringify(saved()), /facebook/)
 })
 
 test('an expired request can be made again', async () => {

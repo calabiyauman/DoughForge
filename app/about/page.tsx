@@ -39,7 +39,7 @@ const principles = [
 
 export default function AboutPage() {
   return (
-    <AppChrome className={styles.page} footerNote="DoughForge for independent bakeries">
+    <AppChrome className={styles.page} earlyAccessHref="/#early-access" footerNote="DoughForge for independent bakeries">
       <FirstPartyAnalyticsBeacon path="/about" surface="doughforge" />
       <main id="main-content" className={styles.main}>
         <section className={styles.hero} aria-labelledby="story-title">

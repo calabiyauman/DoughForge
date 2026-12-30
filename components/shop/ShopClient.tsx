@@ -114,6 +114,7 @@ export function ShopClient({
     <AppChrome
       className="shop"
       styles={shopStyles}
+      earlyAccessHref={demo ? '/#early-access' : undefined}
       footerNote={storefront.bakery.locations.map((location) => `${location.name} · ${location.city}, ${location.region}`).join(' · ') || storefront.bakery.name}
     >
       {storefront.bakery.storefront.banner ? <div className="banner">{storefront.bakery.storefront.banner}</div> : null}

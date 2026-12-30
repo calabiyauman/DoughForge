@@ -16,6 +16,8 @@ The loaf wordmark, product navigation, and muted footer appear on shop, sign-in,
 
 Product links: Home `/`, Demo `/demo`, Trends `/demo#popular`, Shop `/shop`, Workspace `/sign-in` or `/workspace`, Cookie cutter `/cutter`.
 
+Since December 30, 2026, marketing pages can pass `earlyAccessHref` to `AppChrome` or `SiteNav`. It adds a filled **Get early access** link (`.df-nav-join`) ahead of the other menu links and a plain one in the footer.
+
 ## Surfaces
 
 - `/` keeps the original landing layout and adds the same product links.

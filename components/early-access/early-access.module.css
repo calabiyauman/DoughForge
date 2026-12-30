@@ -35,8 +35,7 @@
   line-height: 1.5;
 }
 
-.section .panel > *,
-.pair > * {
+.section .panel > * {
   min-width: 0;
 }
 
@@ -83,13 +82,6 @@
 
 .section textarea {
   resize: vertical;
-}
-
-.pair {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 16px;
-  align-items: end;
 }
 
 .section .check {
@@ -159,10 +151,6 @@
 @media (max-width: 480px) {
   .section {
     padding: 24px 16px;
-  }
-
-  .pair {
-    grid-template-columns: minmax(0, 1fr);
   }
 
   .section .panel button {

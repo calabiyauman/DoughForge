@@ -4,10 +4,14 @@ import { openDemos } from '@/lib/demoBooking/handlers'
 import { bookingLink, demoInvitation, INVITATION_DAYS } from '@/lib/demoBooking/tokens'
 import type { EmailMessage, SendResult } from '@/lib/orderEmail/resend'
 import { composeSiteEmail, siteEmailConfig, siteSender, type SiteSender } from '@/lib/siteEmail'
-import type { EarlyAccessContact } from './contact'
+import { EARLY_ACCESS_CONTACT, type EarlyAccessContact } from './contact'
 import type { EarlyAccessStore, WelcomeState } from './types'
 
 type Env = Record<string, string | undefined>
+
+// Confirmations always come from this address, whatever AUTH_EMAIL_FROM says. Resend must have
+// verified its domain.
+export const WELCOME_FROM = `${EARLY_ACCESS_CONTACT.operatorName} <${EARLY_ACCESS_CONTACT.contactEmail}>`
 
 // A confirmation, not marketing: people get it whether or not they ticked the box, so don't add
 // news or offers. It leaves out the name and bakery, because whoever typed them may not own the
@@ -29,7 +33,7 @@ export function welcomeEmail({ from, to, link, id }: { from: string; to: string;
 export async function sendWelcome(email: string, { env, contact, store, visitor, sender = siteSender }: {
   env: Env; contact: EarlyAccessContact; store: EarlyAccessStore; visitor: string | null; sender?: SiteSender
 }): Promise<WelcomeState | 'off' | null> {
-  const config = siteEmailConfig(env)
+  const config = siteEmailConfig(env, WELCOME_FROM)
   if (!config) return 'off'
   const secret = env.BETTER_AUTH_SECRET ?? ''
   const address = createHmac('sha256', secret).update(`welcome:${email}`).digest('hex')

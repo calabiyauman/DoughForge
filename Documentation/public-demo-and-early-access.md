@@ -2,6 +2,16 @@
 
 ## December 30, 2026
 
+The early access form asks for an email and an optional bakery name. The name field is gone from the form. The server still accepts a name, and earlier records keep theirs. After joining, people see "You're on the list. We'll email you when your spot opens." The demo window repeats it. Confirmations always come from `DoughForge <hello@doughforge.com>`.
+
+**Campaign tags.** `utm_source`, `utm_medium`, `utm_campaign`, `utm_term` and `utm_content` are saved with the request as `utm` (`lib/earlyAccess/utm.ts`).
+
+- They are read on `/`, `/about`, `/demo`, `/shop`, `/site`, `/cutter`, `/recipe-lab`, `/sign-in` and `/sign-up`, and kept in the tab's session storage so they survive a visit to another page. A later tagged link replaces the whole set. Real bakery shops and sites and the legal pages don't collect them.
+- The server cleans them again. Each is cut to 100 characters, markup and control characters are removed, and a tag containing `@` is dropped. A bad tag never stops someone joining.
+- Only the first request's tags are kept. They expire and are deleted with the request, and they aren't sent to Meta or put in the email.
+- `/admin/early-access` shows and searches them, and the CSV download has a column for each.
+- `/privacy` doesn't yet say these are saved with a request. See [Decide before launch](landing-page.md#decide-before-launch).
+
 Orders → Inbox is in the demo. It shows made-up Messenger and Instagram conversations. Visitors can open a thread, tap a suggestion above the reply box or type a reply, then **Send**. They can also take over, create a sample order, and delete a conversation. After **Send**, the sample thread and conversation list update in that tab. Nothing is sent to Facebook, Instagram or a customer, and the demo never connects a Page or invents a new inbound Facebook message. Suggested replies are written for the sample bakery. They do not call OpenAI.
 
 ## December 28, 2026
@@ -38,7 +48,7 @@ When you add an action to a shared workspace component, add it to `lib/demo/back
 
 ### Early access requests
 
-The form is on the home page and in the demo. It asks for an email, with name and bakery name optional. The marketing box is separate and starts unticked. After someone joins, the page says thank you and plays a short confetti burst, then a window offers a demo. They are also sent a thank-you email; see below and [Demo booking](demo-booking.md). People who ask for less motion still see the thank-you, without the confetti.
+The form is on the home page and in the demo. It asks for an email, with bakery name optional. The marketing box is separate and starts unticked. After someone joins, the page confirms it and plays a short confetti burst, then a window offers a demo. They are also sent a thank-you email; see below and [Demo booking](demo-booking.md). People who ask for less motion still see the thank-you, without the confetti.
 
 Until it opens, visitors see "Opening soon" and no form. It opens only when all of these are true:
 
@@ -51,7 +61,7 @@ Pages read these when the site is built, so redeploy after a change. The server 
 
 The form doesn't wait for the company or the legal review. The owner had the "How we use your details" section removed from the form on December 27 to keep it short. The same facts are on `/privacy`, linked in the footer. Update that page if the form or its storage changes.
 
-**Thank-you email.** Joining sends one short email from `AUTH_EMAIL_FROM`, with replies to hello@doughforge.com. It's built in `lib/earlyAccess/welcome.ts`:
+**Thank-you email.** Joining sends one short email through Resend from `DoughForge <hello@doughforge.com>` (`WELCOME_FROM`), with replies to the same address. `AUTH_EMAIL_FROM` no longer affects it. It needs `RESEND_API_KEY`, `BETTER_AUTH_URL` and the doughforge.com domain verified in Resend. It's built in `lib/earlyAccess/welcome.ts`:
 
 > **Thank you for joining DoughForge early access**
 >
@@ -116,7 +126,7 @@ Checked December 27, 2026, from the code, documentation and local tests. "Unknow
 | ChatKit domain key for the live site | **Unknown** | A key is set locally. Check that it was made for the live domain. |
 | Model update before January 14, 2027 | **Done in code, unknown in Vercel** | The default is `gpt-6-luna`. Remove any `OPENAI_MODEL` or `OPENAI_RECIPE_MODEL` setting that names `gpt-4.1-mini` or `gpt-4o-mini`. |
 | Test with a real database and a signed-in account | **Partly done** | Sign-up by invite, sign-in and the workspace worked on a throwaway MongoDB server on December 27. The live database hasn’t been tested. |
-| Email provider | **Check in Vercel** | Confirmation, demo and password emails need `RESEND_API_KEY`, `AUTH_EMAIL_FROM` with a sender verified in Resend, and `BETTER_AUTH_URL`. If one is missing, people still join and the admin list says "Not sent". After deploying, fill in the form with your own address to check. |
+| Email provider | **Check in Vercel** | Confirmation, demo and password emails need `RESEND_API_KEY` and `BETTER_AUTH_URL`. Confirmations come from hello@doughforge.com, so doughforge.com must be verified in Resend. Demo and password emails also need `AUTH_EMAIL_FROM` with a verified sender. If one is missing, people still join and the admin list says "Not sent". After deploying, fill in the form with your own address to check. |
 | Square sandbox run | **Not done** | Tested only with made-up replies. See [Bakery connections](bakery-connections.md). |
 | Backups | **Unknown** | The app has only a manual export for each bakery. Check backups in MongoDB Atlas. |
 | Monitoring and alerts | **Not done** | There is a support page to look at, but nothing sends an alert. |
@@ -135,5 +145,6 @@ Better Auth has a similar option, `callbackURL`. Our pages don't send it, and Be
 - `tests/stores/early-access.test.ts`: the opening rules, consent wording and versions, unsubscribing, validation, limits across servers, repeat requests, storage failures, owner access and what the export includes.
 - `tests/stores/early-access-confirmation.test.ts`: the exact email, sending once, trying again, failures and the switches, each limit, the same reply and timing for everyone, and the emailed demo link. `tests/stores/admin.test.ts` covers **Send again**.
 - `tests/stores/demo-booking.test.ts`: see [Demo booking](demo-booking.md).
+- `tests/landing-page.test.ts`: the home page copy and order, cleaning and keeping campaign tags, and the consent-gated Lead event.
 - `tests/sign-up-by-invitation.test.ts`: what the sign-up and sign-in pages say with invite-only and early access on or off.
 - `tests/sign-in-redirect.test.ts`: allowed and refused `next` addresses, that every page reading `next` uses the check, and Better Auth's `callbackURL`.

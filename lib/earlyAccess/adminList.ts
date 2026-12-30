@@ -2,6 +2,7 @@ import { requestKey, type RolloutState } from '@/lib/admin/invites'
 import type { Demo } from '@/lib/demoBooking/store'
 import { showWhen } from '@/lib/demoBooking/when'
 import type { EarlyAccessRequest, Welcome } from './types'
+import { UTM_KEYS, type UtmTags } from './utm'
 
 const day = (at: Date) => new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeZone: 'UTC' }).format(at)
 
@@ -21,6 +22,11 @@ export function welcomeLabel(welcome: Welcome | null): string {
       return exhaustive
     }
   }
+}
+
+export function campaignLabel(utm: UtmTags | undefined): string {
+  const tags = UTM_KEYS.filter(key => utm?.[key]).map(key => `${key.slice(4)}: ${utm?.[key]}`)
+  return tags.length ? tags.join(' · ') : 'None'
 }
 
 export function inviteLabel(state: RolloutState | undefined, now: Date): string {
@@ -69,13 +75,13 @@ export function adminList({ requests, states, demos, timeZone, search, now }: {
 }) {
   const wanted = search.toLowerCase()
   return requests
-    .filter(({ email, name, bakeryName }) => [email, name, bakeryName].some(value => value.toLowerCase().includes(wanted)))
+    .filter(({ email, name, bakeryName, utm }) => [email, name, bakeryName, ...Object.values(utm ?? {})].some(value => value.toLowerCase().includes(wanted)))
     .map(request => {
       const key = requestKey(request.email)
       const demo = mainDemo(demos.filter(({ person }) => person === key), now)
       return {
         ...request, key, marketing: marketingLabel(request), confirmation: welcomeLabel(request.welcome), invite: inviteLabel(states.get(key), now),
-        demo: demo ? demoLabel(demo, timeZone, now) : 'None',
+        demo: demo ? demoLabel(demo, timeZone, now) : 'None', campaign: campaignLabel(request.utm),
       }
     })
 }

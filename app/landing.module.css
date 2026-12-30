@@ -9,7 +9,7 @@
   margin-inline: auto;
   padding-inline: var(--gutter);
 }
-.home nav :global(.df-links) { column-gap: clamp(20px, 2.6vw, 40px); }
+.home nav :global(.df-links) { column-gap: clamp(16px, 2.2vw, 32px); }
 .home nav :global(.df-links) a:last-child {
   padding-inline: 20px;
   border: 1px solid #b7bede;
@@ -40,6 +40,10 @@
   align-items: center;
   padding-block: var(--space);
 }
+.hero {
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, .9fr);
+  padding-block: clamp(36px, 4.5vw, 68px);
+}
 .hero h1 {
   margin: 20px 0 27px;
   font: 400 clamp(45px, 5.2vw, 80px)/1.02 var(--display);
@@ -56,20 +60,26 @@
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 12px 22px;
-  margin: 26px 0 14px;
+  gap: 10px 26px;
+  margin-top: 30px;
+}
+.home main .actions a:global(.df-cta) {
+  min-height: 58px;
+  padding: 16px 32px;
+  font-size: 18px;
+  box-shadow: 0 10px 24px #344bc43d;
 }
 .home main a.second {
   justify-content: center;
   min-height: 44px;
-  padding: 0 20px;
-  border: 1px solid #b7bede;
-  border-radius: 11px;
+  color: var(--quiet);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 4px;
 }
-.home main a.second:hover { background: #eef0ff; text-decoration: none; }
-.hero small { display: block; font-size: 14px; color: var(--quiet); }
+.home main a.second:hover { color: var(--accent); }
 
-/* Authentic bakery photo with an illustrative product journey. */
+/* Authentic bakery photo with an illustrative order. */
 .preview {
   position: relative;
   display: grid;
@@ -94,7 +104,7 @@
 .preview img {
   width: 95%;
   height: auto;
-  aspect-ratio: 1.03;
+  aspect-ratio: 1.12;
   object-fit: cover;
   border-radius: 28px;
 }
@@ -142,8 +152,131 @@
 .journey svg { flex-shrink: 0; color: var(--accent); stroke-width: 1.75; }
 .journey li:nth-child(even) svg { color: #aa4b36; }
 
+/* Inbox section and its still mockup. */
+.inbox {
+  display: grid;
+  grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr);
+  gap: clamp(28px, 5vw, 72px);
+  align-items: center;
+  border-top: 1px solid var(--rule);
+  padding-block: var(--space);
+  scroll-margin-top: 20px;
+}
+.inbox h2, .pricing h2 {
+  font-size: clamp(36px, 4vw, 56px);
+  letter-spacing: -.045em;
+  line-height: 1.06;
+  text-wrap: balance;
+  margin: 16px 0 26px;
+}
+.points { display: grid; gap: 20px; list-style: none; margin: 0; padding: 0; }
+.points li { display: flex; gap: 14px; align-items: start; }
+.points svg { flex-shrink: 0; width: 26px; height: 26px; margin-top: 2px; color: var(--accent); stroke-width: 1.75; }
+.points li:nth-child(even) svg { color: #aa4b36; }
+.points h3, .plan h3 { font: 600 19px/1.25 var(--face); margin: 0 0 4px; }
+.points p { margin: 0; font-size: 16px; max-width: 46ch; }
+.home .promise {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: fit-content;
+  margin: 28px 0 0;
+  padding: 12px 18px;
+  border-radius: 12px;
+  background: #eef0ff;
+  color: #233586;
+  font-weight: 650;
+}
+.promise svg { flex-shrink: 0; }
+
+.mockup {
+  margin: 0;
+  overflow: hidden;
+  border: 1px solid var(--rule);
+  border-radius: 20px;
+  background: white;
+  box-shadow: 0 12px 34px #3025221f, 0 2px 5px #3025220a;
+  font-size: 14px;
+  line-height: 1.45;
+}
+.mockupBar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 14px 20px;
+  border-bottom: 1px solid var(--rule);
+  background: #fff9ee;
+}
+.mockupBar strong, .orderCard strong { display: inline-flex; align-items: center; gap: 8px; font-size: 15px; }
+.mockupBar svg, .orderCard svg { color: var(--accent); }
+.mockupBar .exampleLabel { margin: 0; }
+.mockupBody { display: grid; grid-template-columns: minmax(0, .85fr) minmax(0, 1.3fr); }
+.threads { list-style: none; margin: 0; padding: 8px; border-right: 1px solid var(--rule); }
+.threads li { display: flex; gap: 10px; padding: 12px 10px; border-radius: 12px; }
+.threads .openThread { background: #eef0ff; }
+.avatar {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: #fce6e2;
+  color: #942f36;
+  font-size: 12px;
+  font-weight: 700;
+}
+.threadText { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 8px; min-width: 0; }
+.channel { padding: 1px 8px; border-radius: 20px; background: #f1efe8; color: var(--quiet); font-size: 11px; font-weight: 650; }
+.openThread .channel { background: white; color: var(--accent); }
+.threadPreview { width: 100%; color: var(--quiet); font-size: 13px; }
+.thread { display: grid; gap: 14px; align-content: start; padding: 20px; }
+.home .bubble { justify-self: start; max-width: 90%; margin: 0; padding: 10px 14px; border-radius: 16px 16px 16px 4px; background: #f1efe8; color: var(--ink); }
+.draft { padding: 14px 16px; border: 1px solid #b7bede; border-radius: 14px; background: #f7f8ff; }
+.draftLabel { display: flex; align-items: center; gap: 6px; color: var(--accent); font-size: 12px; font-weight: 700; }
+.home .draft p { margin: 6px 0 12px; color: var(--ink); }
+.approve { display: inline-flex; align-items: center; gap: 6px; padding: 7px 14px; border-radius: 9px; background: var(--accent); color: white; font-size: 13px; font-weight: 650; }
+.orderCard { padding: 14px 16px; border: 1px solid #dedbcf; border-radius: 14px; background: #fff9ee; }
+.orderCard dl { display: grid; gap: 6px; margin: 10px 0 0; }
+.orderCard dl div { display: flex; justify-content: space-between; gap: 12px; }
+.orderCard dt { color: var(--quiet); }
+.orderCard dd { margin: 0; font-weight: 600; text-align: right; }
+
+/* Pricing. */
+.pricing {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, .9fr);
+  gap: clamp(24px, 5vw, 72px);
+  align-items: center;
+  margin-bottom: clamp(32px, 4vw, 56px);
+  padding: clamp(24px, 4.5vw, 60px);
+  border: 1px solid #dedbcf;
+  border-radius: 24px;
+  background: #fff9ee;
+  scroll-margin-top: 20px;
+}
+.pricing h2 { font-size: clamp(30px, 3.2vw, 44px); margin-bottom: 20px; }
+.price { display: block; margin-bottom: 10px; font-size: 1.55em; line-height: 1; }
+.pricing em { display: block; color: var(--accent); }
+.pricing p { max-width: 54ch; margin: 0 0 12px; font-size: 17px; }
+.pricing .fine { color: var(--quiet); font-size: 14px; margin: 0; }
+.plan {
+  display: grid;
+  gap: 18px;
+  padding: clamp(20px, 2.6vw, 32px);
+  border-radius: 18px;
+  background: white;
+  box-shadow: 0 12px 34px #3025221f, 0 2px 5px #3025220a;
+}
+.plan h3 { margin: 0; }
+.plan ul { display: grid; gap: 10px; list-style: none; margin: 0; padding: 0; }
+.plan li { display: flex; align-items: start; gap: 10px; font-size: 15px; }
+.plan li svg { flex: none; margin-top: 2px; color: var(--accent); }
+.home main .plan a:global(.df-cta) { min-height: 50px; }
+
 .growth {
   border-block: 1px solid var(--rule);
+  margin-top: var(--space);
   padding-block: clamp(34px, 4.5vw, 64px);
 }
 .growthIntro { max-width: 720px; margin-bottom: 26px; }
@@ -223,7 +356,7 @@
   background: #fff9ee;
   border-radius: 23px;
   padding: clamp(24px, 4vw, 52px);
-  margin-bottom: clamp(38px, 5vw, 70px);
+  margin-bottom: 8px;
 }
 .originMark {
   min-height: 184px;
@@ -242,15 +375,17 @@
 .originMark span { font-size: 13px; font-weight: 600; }
 .origin h2 { font-size: clamp(32px, 3.7vw, 48px); line-height: 1.08; margin: 0 0 12px; letter-spacing: -.04em; }
 .origin p { max-width: 56ch; margin: 0 0 8px; }
-.home main .cutter { margin-top: 24px; color: var(--quiet); font-size: 14px; }
+.home main .cutter { display: flex; flex-wrap: wrap; gap: 0 28px; margin-top: 24px; color: var(--quiet); font-size: 14px; }
+.home main .cutter a { font-size: 14px; }
 
 @media (max-width: 1120px) {
   .tools { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 @media (max-width: 980px) {
   .home { --gutter: 4vw; }
-  .actions { column-gap: 16px; }
-  .actions :global(.df-cta) { padding-inline: 16px; }
+  .actions { column-gap: 20px; }
+  .home main .actions a:global(.df-cta) { padding-inline: 24px; }
+  .inbox, .pricing { grid-template-columns: minmax(0, 1fr); }
   .workflow { padding: 14px; }
   .planner img { aspect-ratio: 1; }
 }
@@ -262,8 +397,8 @@
     grid-template-columns: 1fr;
     gap: 30px;
   }
-  .hero h1 { font-size: clamp(43px, 9vw, 68px); margin: 16px 0 24px; }
-  .actions { margin: 22px 0 10px; }
+  .hero h1 { font-size: clamp(42px, 9vw, 68px); margin: 14px 0 18px; }
+  .actions { margin-top: 22px; }
   .preview { padding: 0; }
   .preview img { width: 100%; aspect-ratio: 1.35; border-radius: 20px; }
   .workflow { justify-self: center; width: min(440px, 94%); margin: -17% 0 0; padding: 16px; }
@@ -275,21 +410,33 @@
   .planner figcaption { position: relative; inset: auto; margin: -36px auto 0; max-width: 94%; padding: 12px; gap: 10px; }
   .origin { grid-template-columns: 1fr; }
 }
+@media (max-width: 600px) {
+  .mockupBody { grid-template-columns: minmax(0, 1fr); }
+  .threads { border-right: 0; border-bottom: 1px solid var(--rule); }
+  .threads li { padding: 8px 10px; }
+  .threads li:nth-child(3), .threads .openThread .threadPreview { display: none; }
+  .thread { padding: 14px; }
+}
 @media (max-width: 540px) {
   .home :global(.df-nav), .home :global(.df-footer) { gap: 2px; justify-content: center; }
-  .home nav :global(.df-links) { width: 100%; justify-content: center; gap: 6vw; }
+  .home nav :global(.df-links) { width: 100%; justify-content: center; gap: 0 5vw; }
   .home nav :global(.df-links) a:last-child { border: none; padding-inline: 0; }
+  /* The hero button sits just below, so the menu stays on one line. */
+  .home nav :global(.df-links) a:global(.df-nav-join) { display: none; }
+  .home nav :global(.df-links) a:global(.df-nav-join) ~ a[href='/demo#popular'] { display: inline-flex; }
   .home .kicker { font-size: 11px; letter-spacing: .07em; }
-  .hero { padding-top: 28px; }
-  .actions { column-gap: 14px; }
-  .actions :global(.df-cta) { padding-inline: 14px; }
-  .hero small { font-size: 13px; }
+  .hero { padding-top: 22px; }
+  .actions { gap: 4px; }
+  .actions a { width: 100%; justify-content: center; }
+  .pricing { padding: 24px 16px; }
   .tools { grid-template-columns: 1fr; }
   .tools > div:last-child { grid-column: auto; }
   .journey { gap: 10px; }
   .journey li { font-size: 13px; }
 }
 @media (max-width: 350px) {
-  .actions a { width: 100%; justify-content: center; }
+  .hero { padding-top: 14px; }
+  .hero h1 { font-size: 38px; margin: 10px 0 12px; }
+  .actions { margin-top: 16px; }
   .journey { grid-template-columns: 1fr; }
 }

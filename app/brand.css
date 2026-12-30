@@ -100,6 +100,21 @@
   font-size: 14px;
 }
 
+/* Early access leads the menu on marketing pages. The extra selector outranks public/bakery.css. */
+.df-nav .df-links a.df-nav-join {
+  justify-content: center;
+  padding-inline: 16px;
+  border-radius: 11px;
+  background: var(--accent, var(--df-cta));
+  color: #fff;
+}
+
+.df-nav .df-links a.df-nav-join:hover {
+  background: #233692;
+  opacity: 1;
+  text-decoration: none;
+}
+
 .df-cta,
 .df-shell button:where(:not(.cutter *)),
 .ws button:where(:not(.cutter *)),
@@ -163,6 +178,21 @@
 .df-shell p:where(:not(.cutter *)) {
   color: var(--df-muted);
   line-height: 1.55;
+}
+
+@media (max-width: 540px) {
+  .df-nav .df-links:has(.df-nav-join) {
+    column-gap: 12px;
+  }
+
+  .df-nav .df-links a.df-nav-join {
+    padding-inline: 12px;
+  }
+
+  /* Keeps the menu on one line. The footer still links to trends. */
+  .df-nav .df-links a.df-nav-join ~ a[href='/demo#popular'] {
+    display: none;
+  }
 }
 
 @media (max-width: 760px) {

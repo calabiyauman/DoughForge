@@ -1,12 +1,40 @@
 # DoughForge landing page
 
+## December 30, 2026 — Orders from Messenger and Instagram
+
+The home page now leads with turning Messenger and Instagram orders into an organized system. Fonts, colors, the logo and shared components are unchanged. The page runs in this order: hero, inbox, pricing, early access, the earlier sections, then links to the demo, sample shop and cookie cutter.
+
+- **Title:** `DoughForge — Your DMs aren't an order system | Early access for independent bakeries`. The description and Open Graph tags reuse the hero subhead. The default description in `app/layout.tsx` is unchanged.
+- **Hero:** "For independent & cottage bakeries" above "Your DMs aren't an order system." **Get early access** is the main button and scrolls to `#early-access`. **See the sample shop** is a plain link to `/shop`. The photo caption now shows an example order.
+- **One inbox for every order** (`#inbox`): three points, the promise that replies never send without approval, and a still mockup built from text and CSS. The mockup has no photos and no controls.
+- **Pricing** (`#pricing`): "$99/month. The whole workspace. No percentage fees on your orders." The comparison with tools that charge 5% or more names no company, and the $4,000 example is simple arithmetic. A note says deposits go through the owner's own payment link. The add-on note covers prepaid AI credit packs and reads the size and price from `lib/billing/sandboxCatalog.ts`. Planned add-ons stay unmentioned. Billing prices were not changed.
+- **Early access** moved up to follow pricing. See [Public demo and early access](public-demo-and-early-access.md) for the fields, campaign tags, sender and success message.
+- **Menu and footer:** `earlyAccessHref` on `AppChrome` puts **Get early access** ahead of the demo links on `/`, `/about`, `/cutter` and the sample `/shop` and `/site`. Legal pages, sign-in pages and real bakery shops and sites keep the old menu. On phones the home page hides the menu button because the hero button is right below it, and the other marketing pages hide **Trends** to keep the menu on one line.
+- **Meta Pixel:** the logic moved to `components/analytics/landingPixel.ts` so tests can run it. Lead still fires only after an accepted response, only with consent and only on the live home page, now at most once per page load. SignupClick also counts the `nav` and `pricing` buttons.
+- `tests/landing-page.test.ts` covers the copy, the order of sections, menus, campaign tags and the pixel.
+
+### Decide before launch
+
+`/privacy` and `/data-deletion` were left alone on purpose.
+
+| Claim or change | What the product does today |
+| --- | --- |
+| Campaign tags saved with a signup | `/privacy` lists only email, name and bakery name for early access. It mentions campaign tags only for anonymous page views, which are kept for a shorter time. It also doesn't mention keeping the tags in the tab's session storage. |
+| Pickup calendar | There is no calendar of pickups. Requests and pickups is a list sorted by date, What to make covers one day, and Calendar shows marketing posts and holidays. |
+| Deposits | DoughForge takes no payments. The owner pastes their own payment link into a reply and records money received by hand. The inbox order form has no deposit field, and the public shop only says a deposit may be asked for. |
+| AI-drafted replies approved in one tap | In the signed-in inbox the owner presses **Suggest a reply**, taps the suggestion, then presses **Send**. Replies work only within 24 hours of the customer's last message. Approval is always required. |
+| Orders into forms | The owner opens **Create order** and fills it in. Customers aren't sent a form from the inbox. |
+| Messenger and Instagram inbox | Needs a Facebook Page, an Instagram professional account linked to it, and Meta App Review. See [Facebook posts and inbox](facebook-posts-and-inbox.md). |
+| $99/month for the whole workspace | Billing has three sandbox plans: $79, $179 and $299 a month. `bakery-hybrid-billing.md` says not to change them for launch. `/terms` has no billing terms. |
+| Included AI credits and $20 packs | Pack checkout is sandbox-only and metering is off. No included allowance is defined for a $99 plan. |
+
 ## December 28, 2026 — Brand mark, Our story, and landing measurement
 
 PR #11 refreshed the cream and coral sourdough mark in `public/brand/doughforge-mark.png`, the shared logo lockup, and the browser icon. The home page copy now describes DoughForge’s intelligent growth mission. `/about` tells the founding story and links cottage bakers to early access.
 
 The landing page can load Meta Pixel `1676988853678523` only on the production hosts `doughforge.com` and `www.doughforge.com`, and only after the visitor allows ad measurement. It records PageView, SignupClick, and Lead after an accepted early-access response. Form fields are not sent to Meta. The ad-measurement choice is stored in the browser and is separate from marketing-email consent. Preview hosts do not load the pixel. The prompt on the home page says ad measurement stays off unless the visitor allows it, and it does not name the ad platform. Privacy wording on `/privacy` still describes what is sent if the visitor allows it.
 
-The home page still links to `/demo`, `/shop`, `/cutter` and `/about`. The hero button says **Try the workspace demo**. Campaign copy says Facebook posts go out only after the owner reviews and approves them, and Instagram posts are shared by hand. The marketing page has no chat.
+The home page still links to `/demo`, `/shop`, `/cutter` and `/about`. The hero button said **Try the workspace demo** until December 30, 2026. Campaign copy says Facebook posts go out only after the owner reviews and approves them, and Instagram posts are shared by hand. The marketing page has no chat.
 
 ## December 26, 2026 — Public home page
 
@@ -67,6 +95,7 @@ What changed:
 
 ## Regression checklist
 
+- Check that **Get early access** is fully visible on the first screen at 390×844 and 1440×900, including while the ad measurement prompt is open, and that it reaches the form.
 - Check the full page at 1440px and 360px, then check for overflow at 320px. The hero and planner stack on smaller screens. Both photos should load without remote image requests.
 - Tab into the sample draft and use the arrow keys to change channels. Check the visible text, focus outline and accessible name for each selection. Switching channels should not move the page.
 - Verify the planner links include `#planner`, the main landmark remains `#main-content`, and the public demo, shop and cutter links are still present.

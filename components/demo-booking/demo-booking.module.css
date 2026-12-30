@@ -53,6 +53,16 @@ main .dialog.page form {
   overflow-wrap: anywhere;
 }
 
+.dialog .joined {
+  margin: 0 0 18px;
+  padding: 10px 14px;
+  border-radius: 11px;
+  background: #eef0ff;
+  color: #233586;
+  font-size: 15px;
+  font-weight: 600;
+}
+
 .dialog p a {
   color: #344ddb;
   text-decoration: underline;

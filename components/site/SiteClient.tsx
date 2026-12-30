@@ -30,6 +30,7 @@ export function SiteClient({
     <AppChrome
       className="site"
       styles={siteStyles}
+      earlyAccessHref={demo ? '/#early-access' : undefined}
       footerNote={site.bakery.locations.map((location) => `${location.name} · ${location.city}, ${location.region}`).join(' · ') || site.bakery.name}
     >
       {site.bakery.storefront.banner ? <div className="banner">{site.bakery.storefront.banner}</div> : null}
